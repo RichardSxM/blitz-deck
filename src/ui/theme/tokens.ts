@@ -1,0 +1,249 @@
+/**
+ * Blitz Deck design tokens (spec 0003, token model). The single source of truth for every
+ * color, font, size, glow and motion value. RN styles and Skia paints both read this file.
+ *
+ * Rules:
+ *  - Every color is an explicit lowercase `#rrggbb` or `#rrggbbaa` (no derived colors at runtime),
+ *    so `docs/DESIGN.md` can mirror it exactly. Change both in the same commit (drift test).
+ *  - All sizes are design units: the 390 × 844 design space (spec 0001), scaled by `useScale()`.
+ *  - Pure data only: no React, no React Native, so tests and config can import it anywhere.
+ */
+import type { ActionFace, Color, WildFace } from '@/engine';
+
+export type CardColor = Color;
+export type CardSize = 'sm' | 'md' | 'lg';
+export type CardStateName = 'rest' | 'playable' | 'selected' | 'disabled';
+export type DurationName = 'instant' | 'quick' | 'base' | 'slow' | 'hero';
+export type SpringName = 'snappy' | 'bouncy' | 'gentle';
+export type EffectsTier = 'high' | 'low';
+export type TypeVariant = 'hero' | 'title' | 'heading' | 'body' | 'label' | 'caption';
+export type FamilyName = 'display' | 'ui';
+export type FaceKey = 'number' | ActionFace | WildFace;
+
+const card = {
+  a: { base: '#ff2bd6', dim: '#ff2bd659' },
+  b: { base: '#22e4ff', dim: '#22e4ff59' },
+  c: { base: '#b6ff2e', dim: '#b6ff2e59' },
+  d: { base: '#ffb020', dim: '#ffb02059' },
+} as const satisfies Record<CardColor, { base: string; dim: string }>;
+
+export const color = {
+  card,
+  prism: {
+    stops: [card.a.base, card.b.base, card.c.base, card.d.base],
+    edge: '#ffffff',
+  },
+  bomb: { core: '#fff4e0', glow: '#ff4d5e' },
+  ui: {
+    ink: '#edebff',
+    inkDim: '#9c97c9',
+    surface: '#120d2e',
+    surfaceEdge: '#6c5cff',
+    cardBody: '#0e0a22',
+    focus: '#ffffff',
+    success: '#5cffb0',
+    warn: '#ffe14d',
+    danger: '#ff4d5e',
+  },
+} as const;
+
+/** Color shapes, one per card color, so color is never the only cue. 12 × 12 viewBox. */
+export const symbol = {
+  a: { name: 'diamond', path: 'M6 0.6 L11.4 6 L6 11.4 L0.6 6 Z' },
+  b: { name: 'circle', path: 'M6 0.8 A5.2 5.2 0 1 1 5.99 0.8 Z' },
+  c: { name: 'triangle', path: 'M6 0.8 L11.6 11 L0.4 11 Z' },
+  d: { name: 'square', path: 'M1.4 1.4 H10.6 V10.6 H1.4 Z' },
+} as const satisfies Record<CardColor, { name: string; path: string }>;
+
+export const type = {
+  family: {
+    display: { name: 'Chakra Petch', assets: ['ChakraPetch_600SemiBold', 'ChakraPetch_700Bold'] },
+    ui: { name: 'Inter', assets: ['Inter_400Regular', 'Inter_600SemiBold'] },
+  },
+  scale: {
+    hero: { family: 'display', size: 48, weight: 700 },
+    title: { family: 'display', size: 32, weight: 700 },
+    heading: { family: 'display', size: 22, weight: 600 },
+    body: { family: 'ui', size: 16, weight: 400 },
+    label: { family: 'ui', size: 14, weight: 600 },
+    caption: { family: 'ui', size: 12, weight: 400 },
+  },
+  /** Card numerals, display 700. `corner` is the corner mark on `md` and `lg`. */
+  cardNumeral: { sm: 26, md: 46, lg: 74, corner: 13 },
+  maxScale: 1.3,
+} as const satisfies {
+  family: Record<FamilyName, { name: string; assets: readonly [string, string] }>;
+  scale: Record<TypeVariant, { family: FamilyName; size: number; weight: 400 | 600 | 700 }>;
+  cardNumeral: Record<CardSize | 'corner', number>;
+  maxScale: number;
+};
+
+export const space = [2, 4, 8, 12, 16, 24, 32, 48] as const;
+
+export const radius = {
+  card: { sm: 6, md: 10, lg: 14 },
+  button: 14,
+  panel: 18,
+  chip: 999,
+} as const;
+
+export const size = {
+  card: {
+    ratio: 5 / 7,
+    sm: { width: 44, height: 62 },
+    md: { width: 76, height: 106 },
+    lg: { width: 120, height: 168 },
+  },
+  hit: { min: 44 },
+} as const;
+
+export const cardState = {
+  rest: { outline: 1.5, glow: 0.55, bodyOpacity: 1, lift: 0, scale: 1 },
+  playable: { outline: 2.5, glow: 0.85, bodyOpacity: 1, lift: 0, scale: 1 },
+  selected: { outline: 2.5, glow: 1.0, bodyOpacity: 1, lift: 14, scale: 1.06 },
+  disabled: { outline: 1, glow: 0.2, bodyOpacity: 0.45, lift: 0, scale: 1 },
+} as const satisfies Record<
+  CardStateName,
+  { outline: number; glow: number; bodyOpacity: number; lift: number; scale: number }
+>;
+
+/** The `playable` pulse: glow 0.85 to 1.0 over `slow`, looping. */
+export const playablePulse = { from: 0.85, to: 1.0, duration: 'slow' } as const satisfies {
+  from: number;
+  to: number;
+  duration: DurationName;
+};
+
+export const glow = {
+  sigma: { sm: 4, md: 8, lg: 12 },
+  /** pad = 2 × sigma: the sprite extends this far past the card on every side. */
+  pad: { sm: 8, md: 16, lg: 24 },
+  bakeScaleMax: 3,
+  textShadowRadius: { sm: 4, md: 8, lg: 12 },
+} as const satisfies {
+  sigma: Record<CardSize, number>;
+  pad: Record<CardSize, number>;
+  bakeScaleMax: number;
+  textShadowRadius: Record<CardSize, number>;
+};
+
+export const press = {
+  scale: 0.96,
+  flareGlow: { from: 0.55, to: 1.0 },
+  flareOutline: { from: 1.5, to: 2.5 },
+  in: 'instant',
+  out: 'base',
+} as const satisfies {
+  scale: number;
+  flareGlow: { from: number; to: number };
+  flareOutline: { from: number; to: number };
+  in: DurationName;
+  out: DurationName;
+};
+
+const durations = { instant: 90, quick: 160, base: 240, slow: 400, hero: 700 } as const;
+
+export const motion = {
+  duration: durations,
+  spring: {
+    snappy: { damping: 20, stiffness: 320 },
+    bouncy: { damping: 12, stiffness: 220 },
+    gentle: { damping: 26, stiffness: 140 },
+  },
+  /** Reduce Motion: every duration capped at 160, every spring replaced by `quick` timing. */
+  reduced: {
+    duration: { instant: 90, quick: 160, base: 160, slow: 160, hero: 160 },
+    spring: { snappy: 'quick', bouncy: 'quick', gentle: 'quick' },
+  },
+} as const satisfies {
+  duration: Record<DurationName, number>;
+  spring: Record<SpringName, { damping: number; stiffness: number }>;
+  reduced: {
+    duration: Record<DurationName, number>;
+    spring: Record<SpringName, DurationName>;
+  };
+};
+
+export const effects = {
+  high: { particleBudget: 300, gridShimmer: true, screenShake: true },
+  low: { particleBudget: 120, gridShimmer: false, screenShake: false },
+} as const satisfies Record<
+  EffectsTier,
+  { particleBudget: number; gridShimmer: boolean; screenShake: boolean }
+>;
+
+export const jank = {
+  frameMs: 1000 / 60,
+  /** The spike's rule: a frame noticeably over the 60fps budget (1000/60 + 4). */
+  jankMs: 1000 / 60 + 4,
+  /** Gaps longer than this are backgrounding, not jank, and are ignored. */
+  ignoreGapMs: 500,
+  window: 120,
+  badRatio: 0.1,
+  badWindows: 3,
+} as const;
+
+export interface Theme {
+  table: { bg: string; bgCenter: string; grid: string; vignette: string };
+  cardBack: { body: string; frame: string; logo: string };
+}
+
+/**
+ * Swappable themes. `neonGrid` is the default. `galleryAlt` is the Design Gallery's
+ * throwaway second theme that proves the theme seam (AC-12); it never ships to players.
+ */
+export const themes = {
+  neonGrid: {
+    table: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
+    cardBack: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
+  },
+  galleryAlt: {
+    table: { bg: '#04161a', bgCenter: '#0a2e33', grid: '#22e4ff1f', vignette: '#0000009e' },
+    cardBack: { body: '#061417', frame: '#5cffb0', logo: '#5cffb0' },
+  },
+} as const satisfies Record<string, Theme>;
+
+export type ThemeName = keyof typeof themes;
+
+/**
+ * Player facing names. Every user visible color and action name comes from here (AC-15).
+ * Never show the engine's internal face names.
+ */
+export const names = {
+  color: { a: 'Magenta', b: 'Cyan', c: 'Lime', d: 'Amber' },
+  face: {
+    skip: { label: 'Block', spoken: 'Block' },
+    reverse: { label: 'Flip', spoken: 'Flip' },
+    draw2: { label: '+2', spoken: 'plus 2' },
+    wild: { label: 'Prism', spoken: 'Prism' },
+    wild4: { label: 'Prism +4', spoken: 'Prism plus 4' },
+    bomb: { label: 'Bomb', spoken: 'Bomb' },
+  },
+  faceDown: 'Face down card',
+} as const satisfies {
+  color: Record<CardColor, string>;
+  face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
+  faceDown: string;
+};
+
+/** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
+export const neutral = { white: '#ffffff', black: '#000000' } as const;
+
+export const tokens = {
+  color,
+  symbol,
+  type,
+  space,
+  radius,
+  size,
+  cardState,
+  playablePulse,
+  glow,
+  press,
+  motion,
+  effects,
+  jank,
+  themes,
+  names,
+  neutral,
+} as const;

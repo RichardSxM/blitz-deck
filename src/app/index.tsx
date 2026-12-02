@@ -1,10 +1,13 @@
 import Constants from 'expo-constants';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { sendTestError, sentryEnabled, throwTestCrash } from '@/services/sentry';
+import { Button } from '@/ui/Button';
+import { GameText } from '@/ui/GameText';
+import { color, space, useScale, useTheme } from '@/ui/theme';
 
 const variant = String(Constants.expoConfig?.extra?.appVariant ?? 'development');
 const showDevTools = variant !== 'production';
@@ -15,30 +18,53 @@ const showDevTools = variant !== 'production';
  */
 export default function Home() {
   const [status, setStatus] = useState<string | null>(null);
+  const scale = useScale();
+  const theme = useTheme();
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.hero}>
-        <Text style={styles.title} accessibilityRole="header">
+    <SafeAreaView
+      style={[
+        styles.screen,
+        { backgroundColor: theme.table.bg, paddingHorizontal: space[5] * scale },
+      ]}
+    >
+      <View style={[styles.hero, { gap: space[2] * scale }]}>
+        <GameText
+          variant="hero"
+          color={theme.cardBack.logo}
+          glow={{ color: theme.cardBack.logo, radius: 12 }}
+          accessibilityRole="header"
+          style={styles.title}
+        >
           BLITZ DECK
-        </Text>
-        <Text style={styles.subtitle}>Scaffold build · {variant}</Text>
+        </GameText>
+        <GameText variant="label" color={color.ui.inkDim}>
+          Scaffold build · {variant}
+        </GameText>
       </View>
 
       {showDevTools && (
-        <View style={styles.devTools}>
-          <Text style={styles.devHeading}>Scaffold checks</Text>
+        <View style={{ gap: space[3] * scale, paddingBottom: space[5] * scale }}>
+          <GameText variant="caption" color={color.ui.inkDim} style={styles.devHeading}>
+            Scaffold checks
+          </GameText>
 
-          <Link href="/dev/render-spike" asChild>
-            <Pressable style={styles.button} testID="open-render-spike" accessibilityRole="button">
-              <Text style={styles.buttonText}>Open render spike</Text>
-            </Pressable>
-          </Link>
-
-          <Pressable
-            style={styles.button}
+          <Button
+            variant="primary"
+            label="Open design gallery"
+            testID="open-design-gallery"
+            onPress={() => router.push('/dev/design-gallery')}
+          />
+          <Button
+            variant="secondary"
+            label="Open render spike"
+            testID="open-render-spike"
+            onPress={() => router.push('/dev/render-spike')}
+          />
+          <Button
+            variant="secondary"
+            label="Send Sentry test error"
             testID="sentry-test-error"
-            accessibilityRole="button"
             onPress={() => {
               const id = sendTestError();
               setStatus(
@@ -47,20 +73,19 @@ export default function Home() {
                   : 'Sentry is off in dev mode (use a preview build)',
               );
             }}
-          >
-            <Text style={styles.buttonText}>Send Sentry test error</Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.button, styles.danger]}
+          />
+          <Button
+            variant="secondary"
+            label="Throw test crash"
             testID="sentry-test-crash"
-            accessibilityRole="button"
             onPress={throwTestCrash}
-          >
-            <Text style={styles.buttonText}>Throw test crash</Text>
-          </Pressable>
+          />
 
-          {status && <Text style={styles.status}>{status}</Text>}
+          {status && (
+            <GameText variant="caption" color={color.ui.inkDim} align="center">
+              {status}
+            </GameText>
+          )}
         </View>
       )}
     </SafeAreaView>
@@ -68,22 +93,8 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 24, justifyContent: 'space-between' },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { color: '#F5F3FF', fontSize: 44, fontWeight: '900', letterSpacing: 4 },
-  subtitle: { color: '#8B86A8', fontSize: 14 },
-  devTools: { gap: 12, paddingBottom: 24 },
-  devHeading: { color: '#8B86A8', fontSize: 12, textTransform: 'uppercase', letterSpacing: 2 },
-  button: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#3B3363',
-    backgroundColor: '#15122A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  danger: { borderColor: '#7A2E4A' },
-  buttonText: { color: '#F5F3FF', fontSize: 16, fontWeight: '600' },
-  status: { color: '#8B86A8', fontSize: 13, textAlign: 'center' },
+  screen: { flex: 1, justifyContent: 'space-between' },
+  hero: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { letterSpacing: 4 },
+  devHeading: { textTransform: 'uppercase', letterSpacing: 2 },
 });
