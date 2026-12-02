@@ -54,7 +54,7 @@ _Steps derived from spec 0003 acceptance criteria and its Value sourcing table. 
 ## Stress proof record (AC-13)
 | Date | Device | Mode | Seconds | Total janky % | Tier | Result |
 |---|---|---|---|---|---|---|
-| | iPhone 11 | `pnpm start:go:perf` | | | | |
+| 2026-12-02 | iPhone 11 | `pnpm start:go:perf` | 30 | 0 to 0.5 | high | pass |
 
 ## Acceptance-criteria coverage
 - AC-1: Commands (check, lint probe) · AC-2: Owed (PRODUCT.md, DESIGN.md, drift test) · AC-3: Every face, Sizes, Prism chosen, Maestro · AC-4: States · AC-5: glow look, glow fallback test · AC-6: Controls, Maestro · AC-7: Meter, Players · AC-8: VoiceOver, Larger Text, contrast test · AC-9: Reduce Motion · AC-10: tier test, tier source · AC-11: launch, Skia sample · AC-12: theme swap · AC-13: gallery, stress proof, production redirect · AC-14: Owed (critique, sign off) · AC-15: banned names check, card label tests, gallery banned names test

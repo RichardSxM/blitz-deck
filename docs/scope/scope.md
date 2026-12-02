@@ -72,9 +72,9 @@ spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhon
 - [x] Design it (spec): `/architect design system & neon UI foundation`
 - [ ] Build it: `/develop design system & neon UI foundation`
   - [x] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · skills reviewed and installed, `docs/PRODUCT.md` written from your answers
-  - [ ] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · code built; owed: your look on the iPhone 11
+  - [x] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · checked on the iPhone 11 (2026-12-02)
   - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
-  - [ ] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · code built; owed: the 30 s iPhone run, recorded in `verify.md`
+  - [x] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · iPhone 11 run passed: 30 s, 0 to 0.5% janky, tier stayed high (recorded in `verify.md`)
   - [ ] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15)
 - [ ] Verify it: `/check verify design system & neon UI foundation`
 - [ ] Test it: `/test design system & neon UI foundation`
