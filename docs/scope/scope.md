@@ -17,7 +17,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 2 | Coding standards & tooling | Foundation | done |
 | 3 | Game rules engine & state model | Foundation | done |
 | 4 | Design system & neon UI foundation | Foundation | done |
-| 5 | Match table | Release 1 | planned |
+| 5 | Match table | Release 1 | in-progress |
 | 6 | Bot opponents | Release 1 | planned |
 | 7 | Home & match setup | Release 1 | planned |
 | 8 | Combo chains & Blitz Meter | Release 2 | planned |
@@ -83,10 +83,19 @@ spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhon
 
 The smallest version worth shipping: open the app, start a match against bots, play classic match by color or number with action cards, call BLITZ!, and win or lose. No twists yet. This is where we find out whether the game is fun.
 
-### 5. Match table · needs a decision
+### 5. Match table · in-progress
 The main game screen: your hand, opponents, discard and draw piles, turn indicator, BLITZ! button, and win and lose screens, with satisfying card animations.
 **Done when:** you can play a full match start to finish with one thumb; legal cards are highlighted; every move animates smoothly; and a result screen offers a rematch.
-- [ ] Design it (spec): `/architect match table`
+spec [0004](../specs/0004-match-table/index.md)
+- [x] Design it (spec): `/architect match table`
+- [ ] Build it: `/develop match table`
+  - [ ] Starter bots and headless runner: pump, publish, budget, held tap, pause, errors, Jest over many seeds (AC-9, AC-10, AC-11, AC-14, AC-15, AC-16)
+  - [ ] Playable table on your iPhone: `/match`, temp Play button, tap to play and draw, flights, plain result with Rematch (AC-1, AC-2, AC-3, AC-5, AC-6, AC-13)
+  - [ ] Full interaction: flick, Prism picker, Keep, BLITZ! both ways, early tap, two row hand, 2 and 3 seats, turn banner (AC-3 to AC-7, AC-10)
+  - [ ] HUD, feel and safety: color ring, arrows, penalty badge, callouts, win burst, full result, pause, error panel, dev peek (AC-2, AC-8, AC-12 to AC-15, AC-17, AC-18)
+  - [ ] Proof: component tests, Maestro flow written, iPhone checklist and perf run, Impeccable critique (AC-17, AC-18)
+- [ ] Verify it: `/check verify match table`
+- [ ] Test it: `/test match table`
 
 ### 6. Bot opponents · needs a decision
 1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.
@@ -169,11 +178,12 @@ Privacy policy, terms, age rating questionnaires, app icon, screenshots and stor
 ### 20. Build & release pipeline · needs a decision
 Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
 **Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
-Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001).
+Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
 - [ ] Design it (spec): `/architect build & release pipeline`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
+- **Resume after app kill**: save the paused match to MMKV (spec 0001 rule 7) once a dev build runs on a device (#20); until then matches live in memory only · from spec 0004
 - **Online multiplayer**: real time rooms with friends and matchmaking · needs a decision · GA
 - **Accessibility pack**: colorblind safe card symbols, adjustable shot clock, reduced motion · needs a decision
 - **Rule Shifts mode**: modifier cards that change the rules mid match · needs a decision
