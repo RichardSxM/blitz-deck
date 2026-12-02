@@ -48,7 +48,7 @@ _Steps derived from spec 0003 acceptance criteria and its Value sourcing table. 
 
 ## Owed before this feature can close
 - [ ] You read, then install `impeccable`, `expo-animation`, `game-ui-ux`, `mobile-app-ui-design`; then `/impeccable init` writes `docs/PRODUCT.md` → AC-2
-- [ ] Build plan task 7: `/impeccable document` writes `docs/DESIGN.md` with the pinned frontmatter, plus the drift and banned names tests → AC-2, AC-15
+- [ ] Build plan task 7: `/impeccable document` writes `docs/DESIGN.md` with the pinned frontmatter, plus the drift test → AC-2 (the banned names gallery test is already in `src/ui/gallery/__tests__/bannedNames.test.tsx`)
 - [ ] Gallery screenshots on the iPhone, Impeccable `critique` and `audit`, P0 and P1 fixed or waived, your sign off → AC-14
 
 ## Stress proof record (AC-13)
@@ -57,4 +57,4 @@ _Steps derived from spec 0003 acceptance criteria and its Value sourcing table. 
 | | iPhone 11 | `pnpm start:go:perf` | | | | |
 
 ## Acceptance-criteria coverage
-- AC-1: Commands (check, lint probe) · AC-2: Owed (PRODUCT.md, DESIGN.md, drift test) · AC-3: Every face, Sizes, Prism chosen, Maestro · AC-4: States · AC-5: glow look, glow fallback test · AC-6: Controls, Maestro · AC-7: Meter, Players · AC-8: VoiceOver, Larger Text, contrast test · AC-9: Reduce Motion · AC-10: tier test, tier source · AC-11: launch, Skia sample · AC-12: theme swap · AC-13: gallery, stress proof, production redirect · AC-14: Owed (critique, sign off) · AC-15: banned names check, card label tests, Owed (gallery banned names test)
+- AC-1: Commands (check, lint probe) · AC-2: Owed (PRODUCT.md, DESIGN.md, drift test) · AC-3: Every face, Sizes, Prism chosen, Maestro · AC-4: States · AC-5: glow look, glow fallback test · AC-6: Controls, Maestro · AC-7: Meter, Players · AC-8: VoiceOver, Larger Text, contrast test · AC-9: Reduce Motion · AC-10: tier test, tier source · AC-11: launch, Skia sample · AC-12: theme swap · AC-13: gallery, stress proof, production redirect · AC-14: Owed (critique, sign off) · AC-15: banned names check, card label tests, gallery banned names test
