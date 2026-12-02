@@ -1,0 +1,9 @@
+{
+  "tool": "jest",
+  "gate": null,
+  "additionalTools": ["fast-check", "@testing-library/react-native"],
+  "e2eTool": "maestro",
+  "testDir": "__tests__/ beside the source",
+  "filePattern": "*.test.ts",
+  "packageManager": "pnpm"
+}

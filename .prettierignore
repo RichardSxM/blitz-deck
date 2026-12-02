@@ -1,0 +1,12 @@
+# Generated or tool owned
+pnpm-lock.yaml
+skills-lock.json
+.expo/
+dist/
+ios/
+android/
+.agents/
+.claude/
+
+# Prose is written by hand (and by the workflow skills); Prettier would reflow it.
+*.md

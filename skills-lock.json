@@ -1,0 +1,61 @@
+{
+  "version": 2,
+  "skills": {
+    "eas-update": {
+      "source": "expo/skills",
+      "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/eas-update/SKILL.md",
+      "computedHash": "e4b54b70ac607f3750f5518bed83bffee3c0d5a1195753058b84c0f42c21473a"
+    },
+    "eas-workflows": {
+      "source": "expo/skills",
+      "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/eas-workflows/SKILL.md",
+      "computedHash": "ecd2bfd95f4057414cf7bae1e2a1d81757b1906e49dd6386ff0a32ab9c2892f1"
+    },
+    "expo-dev-client": {
+      "source": "expo/skills",
+      "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-dev-client/SKILL.md",
+      "computedHash": "e04d875eff8cbe80ff8179179eea3ed82865c9dbb9eb3172c831dcb4d94e632c"
+    },
+    "expo-router": {
+      "source": "expo/skills",
+      "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-router/SKILL.md",
+      "computedHash": "ee023d92fdf52f8ddf50c267b72e453e592249110e9ad262ed186248bc296199"
+    },
+    "expo-upgrade": {
+      "source": "expo/skills",
+      "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
+      "sourceType": "github",
+      "skillPath": "plugins/expo/skills/expo-upgrade/SKILL.md",
+      "computedHash": "ab15275f751367ffc5ce935e960f6f298e8f0666628fc10e3a50657263bb9be4"
+    },
+    "react-native-skia": {
+      "source": "tristanmanchester/agent-skills",
+      "commit": "2b11ad44d295d6af3687c6b062474a50493fe41e",
+      "sourceType": "github",
+      "skillPath": "react-native-skia/SKILL.md",
+      "computedHash": "30f989f627d842cc9fd04afe330954b31b1880656f567b705b828cf4e13dcbd8"
+    },
+    "reanimated-skia-performance": {
+      "source": "andreev-danila/skills",
+      "commit": "9d12471c607276d2555eb90a3822fca7f14dc550",
+      "sourceType": "github",
+      "skillPath": "skills/reanimated-skia-performance/SKILL.md",
+      "computedHash": "6da22f16ec4ed732e5b07a34a097a843840531a8216fff6ede03cd37dacb8208"
+    },
+    "sentry-sdk-setup": {
+      "source": "getsentry/sentry-for-ai",
+      "commit": "9e5e851780c97bfe188c5b15382cd373c15127fb",
+      "sourceType": "github",
+      "skillPath": "skills-legacy/sentry-sdk-setup/SKILL.md",
+      "computedHash": "8f8e683976b5a99efaf9c0b11715013319e2ef2b9694ae5d6c517ae2ceedbc41"
+    }
+  }
+}

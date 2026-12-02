@@ -1,4 +1,22 @@
+# Blitz Deck
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+## Stack
+
+- **Language / Runtime**: TypeScript 6 (`strict` + `noUncheckedIndexedAccess`), Hermes, New Architecture
+- **Framework**: Expo SDK 58 (React Native 0.88, React 19.3), Expo Router, CNG with a custom dev client (Expo Go is not enough)
+- **Key dependencies**: Reanimated 4.7 + worklets 0.13, @shopify/react-native-skia 2.14, Gesture Handler 3.3, @sentry/react-native 8. Added just in time: Zustand 5 + MMKV 4, jest-expo + fast-check, Maestro
+- **Package manager**: pnpm, `nodeLinker: hoisted` in `pnpm-workspace.yaml`
+- Full decision: [spec 0001](docs/specs/0001-stack-architecture/index.md). Resolved versions: README scaffold notes.
+
+## Build approach
+
+Skateboard: make the core match playable and fun first, then grow it release by release, shippable at every step.
+
+## Specs
+
+Stored in `docs/specs/`, one folder per decision: `docs/specs/NNNN-title/index.md` (plus `rationale.md`, `verify.md`). Scope: `docs/scope/scope.md`.
 
 ## Expo has changed — do not trust your training data
 
@@ -23,6 +41,15 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+Project scripts: `pnpm check` runs lint (zero warnings allowed), the Prettier check and the typecheck. `pnpm format` and `pnpm lint:fix` fix what they can. A husky `pre-commit` hook runs lint-staged and the typecheck on every commit.
+
+## Git
+
+- integration: on
+- branch prefix: feat/
+- commit: per-milestone
+- Never push without asking. Never commit `SENTRY_AUTH_TOKEN` or `.env` files.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
@@ -36,6 +63,32 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.config.ts` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Engine purity: `src/engine/` and `src/bots/` import only from each other and the TS standard library. No `react`, `react-native`, `expo*`, `zustand`, timers, `Date.now()` or `Math.random()` (use the seeded PRNG).
+- Import direction: `src/match/` may import `engine/`, `bots/`, `stores/`, `services/`, never `render/`, `ui/`, `app/`. `render/` and `ui/` never import `bots/` and send moves through the runner, never calling `apply` directly.
+- `eslint.config.js` enforces the engine purity and import direction rules, so a lint error there means the design is being broken: fix the import, don't disable the rule. Keep ESLint on 9 until `eslint-plugin-react` and `eslint-plugin-import` (inside `eslint-config-expo`) support 10.
+- Prettier formats code, JSON and YAML only. It skips `*.md`, so docs, specs and the scope are never reflowed.
+- Match state and moves are plain JSON (no classes, Maps or functions).
+- Per frame motion, particles and gestures run in worklets on the UI thread. React state and Zustand never drive frames.
+- Routes in `src/app/` stay thin; native SDKs are wrapped in `src/services/`. Import with the `@/` alias (`@/*` → `src/*`). Dev only screens redirect away in the production variant.
+- Every interactive control gets a `testID` and an accessibility role (Maestro targets `testID`). Never commit `SENTRY_AUTH_TOKEN`.
+
+## Agent skills
+
+- [expo-dev-client](.agents/skills/expo-dev-client/): `expo/skills`, building and distributing dev clients
+- [expo-router](.agents/skills/expo-router/): `expo/skills`, routes, stacks, modals
+- [expo-upgrade](.agents/skills/expo-upgrade/): `expo/skills`, SDK upgrades and dependency fixes
+- [eas-update](.agents/skills/eas-update/): `expo/skills`, OTA updates, channels, runtime versions
+- [eas-workflows](.agents/skills/eas-workflows/): `expo/skills`, EAS CI workflow YAML
+- [sentry-sdk-setup](.agents/skills/sentry-sdk-setup/): `getsentry/sentry-for-ai`, Sentry setup for React Native
+- [react-native-skia](.agents/skills/react-native-skia/): `tristanmanchester/agent-skills` (community), Skia canvas, Atlas, profiling
+- [reanimated-skia-performance](.agents/skills/reanimated-skia-performance/): `andreev-danila/skills` (community), worklets and jank diagnosis. Written for Reanimated 4.8 / worklets 0.14 / Skia v3: use only what fits the installed 4.7 / 0.13 / Skia 2.14
+
+Declined: limrun-maestro-testing
+MCP servers: expo (connected), sentry (connected), maestro (connected)
+
+## Context files
+
+<!-- Nested AGENTS.md files are listed here as they are created. Area rules live in each `src/<area>/README.md` for now. -->

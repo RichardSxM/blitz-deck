@@ -1,0 +1,108 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+/**
+ * Three app variants install side by side (spec 0001, Config row).
+ * APP_VARIANT is set per build profile in eas.json; local runs default to development.
+ * The final reverse domain ID is decided in feature #20 before the first store build.
+ */
+type Variant = 'development' | 'preview' | 'production';
+
+const variant: Variant = (() => {
+  const raw = process.env.APP_VARIANT;
+  return raw === 'preview' || raw === 'production' ? raw : 'development';
+})();
+
+const BASE_ID = 'com.example.blitzdeck';
+
+// Sentry DSNs are public (they only say where to send events), so they live here, one per variant.
+// EXPO_PUBLIC_SENTRY_DSN overrides them if set.
+const SENTRY_INGEST = 'o4509191793606656.ingest.de.sentry.io/4512529208967248';
+
+const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; sentryDsn: string }> = {
+  development: {
+    name: 'Blitz Deck (Dev)',
+    id: `${BASE_ID}.dev`,
+    scheme: 'blitzdeck-dev',
+    sentryDsn: `https://696a05c00669a8fe0e518bcbb66a703d@${SENTRY_INGEST}`,
+  },
+  preview: {
+    name: 'Blitz Deck (Preview)',
+    id: `${BASE_ID}.preview`,
+    scheme: 'blitzdeck-preview',
+    sentryDsn: `https://b36450b121558e6c654fe3e1277b1dc6@${SENTRY_INGEST}`,
+  },
+  production: {
+    name: 'Blitz Deck',
+    id: BASE_ID,
+    scheme: 'blitzdeck',
+    sentryDsn: `https://674d95e764469866e429358378423edf@${SENTRY_INGEST}`,
+  },
+};
+
+const current = VARIANTS[variant];
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: current.name,
+  slug: 'blitz-deck',
+  owner: 'nonyuhfb',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  scheme: current.scheme,
+  // Neon arcade is a dark only look; feature #4 owns the palette.
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#07060D',
+  ios: {
+    bundleIdentifier: current.id,
+    supportsTablet: false,
+    icon: './assets/expo.icon',
+  },
+  android: {
+    package: current.id,
+    adaptiveIcon: {
+      backgroundColor: '#07060D',
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  plugins: [
+    'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: '#07060D',
+        image: './assets/images/splash-icon.png',
+        imageWidth: 76,
+      },
+    ],
+    [
+      'expo-build-properties',
+      {
+        // Spec 0001: the higher of the SDK floor and API 26 / iOS 15.1.
+        // SDK 58's own floor is iOS 16.4, so only Android needs raising.
+        android: { minSdkVersion: 26 },
+      },
+    ],
+    [
+      '@sentry/react-native/expo',
+      {
+        url: 'https://sentry.io/',
+        // Source map upload authenticates with SENTRY_AUTH_TOKEN (EAS env var, never committed).
+        organization: process.env.SENTRY_ORG ?? 'webapprich',
+        project: process.env.SENTRY_PROJECT ?? 'blitz-deck',
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: true,
+    reactCompiler: true,
+  },
+  extra: {
+    appVariant: variant,
+    sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? current.sentryDsn,
+    eas: { projectId: '5161b2da-f395-400d-8279-90d1c6db2ce0' },
+  },
+});
