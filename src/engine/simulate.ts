@@ -1,0 +1,127 @@
+// Headless simulation with the instant runner (spec 0002, Engine contract details, AC-15).
+// This is the reference runner: #5's real runner must send `settle` and `tick` the same way.
+
+import { cardOf, COLORS, needsColor } from './cards';
+import { apply } from './apply';
+import { createMatch } from './create';
+import { nextDeadline } from './deadline';
+import { deriveSeed, nextFloat, randInt, seedRng } from './rng';
+import type {
+  CardId,
+  EngineEvent,
+  MatchState,
+  Move,
+  MoveIntent,
+  Policy,
+  PlayerView,
+  PlayMove,
+  RngState,
+  Setup,
+} from './types';
+import { legalPlays, view } from './view';
+
+export interface SimulateOptions {
+  /** Time between moves the policy makes. Default 500 ms. */
+  stepMs?: number;
+  /** Safety stop: throws past this many moves. Default 100000. */
+  maxMoves?: number;
+}
+
+export interface SimulateResult {
+  state: MatchState;
+  /** Every move, `settle` and `tick` included: replaying them from the same setup gives `state`. */
+  moves: Move[];
+  events: EngineEvent[];
+}
+
+/**
+ * Drives a match to `phase: 'over'`. Each step it settles a waiting turn at the same `at`,
+ * or ticks when `nextDeadline` is no later than `now + stepMs`, or asks the policy for one
+ * move stamped `now + stepMs`: first each other seat that may call BLITZ! (it may pass with
+ * null), then the current seat (which must move). Each seat's policy gets its own RNG
+ * stream from `deriveSeed`. Throws if `apply` rejects a policy move (a test failure).
+ */
+export function simulate(setup: Setup, policy: Policy, opts: SimulateOptions = {}): SimulateResult {
+  const stepMs = opts.stepMs ?? 500;
+  const maxMoves = opts.maxMoves ?? 100_000;
+  const created = createMatch(setup);
+  let state = created.state;
+  const moves: Move[] = [];
+  const events: EngineEvent[] = [...created.events];
+  const rngs: RngState[] = state.seats.map((_, seat) => seedRng(deriveSeed(setup.seed, seat)));
+
+  const send = (move: Move): void => {
+    const result = apply(state, move);
+    if (!result.ok) {
+      throw new Error(
+        `simulate: apply rejected ${JSON.stringify(move)} with ${result.error} ` +
+          `(seed ${setup.seed}, move ${moves.length})`,
+      );
+    }
+    state = result.state;
+    moves.push(move);
+    events.push(...result.events);
+  };
+  const stamp = (intent: MoveIntent, at: number): Move => ({ ...intent, at }) as Move;
+
+  while (state.phase === 'playing') {
+    if (moves.length >= maxMoves) {
+      throw new Error(`simulate: no result after ${maxMoves} moves (seed ${setup.seed})`);
+    }
+    if (state.turn.stage === 'awaitingSettle') {
+      send({ type: 'settle', at: state.now });
+      continue;
+    }
+    const deadline = nextDeadline(state);
+    if (deadline !== null && deadline <= state.now + stepMs) {
+      send({ type: 'tick', at: deadline });
+      continue;
+    }
+    const at = state.now + stepMs;
+    const n = state.seats.length;
+    let acted = false;
+    for (let k = 1; k < n && !acted; k++) {
+      const seat = (state.current + k) % n;
+      const other = state.seats[seat];
+      // Cheap pre filter on the full state; the policy still only sees the seat's view.
+      if (!other || other.hand.length !== 1 || other.calledBlitz) continue;
+      const intent = policy(view(state, seat), rngs[seat] as RngState);
+      if (intent) {
+        send(stamp(intent, at));
+        acted = true;
+      }
+    }
+    if (acted) continue;
+    const intent = policy(view(state, state.current), rngs[state.current] as RngState);
+    if (!intent)
+      throw new Error(`simulate: the policy passed on its own turn (seed ${setup.seed})`);
+    send(stamp(intent, at));
+  }
+  return { state, moves, events };
+}
+
+function playIntent(v: PlayerView, card: CardId, rng: RngState): MoveIntent {
+  const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: v.seat, cards: [card] };
+  if (needsColor(cardOf(card))) intent.color = COLORS[randInt(rng, COLORS.length)];
+  if (v.hand.length === 2 && nextFloat(rng) < 0.5) intent.blitz = true;
+  return intent;
+}
+
+/**
+ * A uniformly random legal policy. It arms BLITZ! on half the plays that leave 1 card and
+ * calls it late only some of the time, so missed calls get tested too.
+ */
+export const randomPolicy: Policy = (v, rng) => {
+  const legal = legalPlays(v);
+  const myTurn = v.current === v.seat && v.turn.stage !== 'awaitingSettle';
+  if (legal.canCallBlitz && nextFloat(rng) < 0.35) return { type: 'callBlitz', seat: v.seat };
+  if (!myTurn) return null;
+  if (v.turn.stage === 'drawnDecision') {
+    const [drawn] = legal.playable;
+    if (drawn !== undefined && nextFloat(rng) < 0.7) return playIntent(v, drawn, rng);
+    return { type: 'keep', seat: v.seat };
+  }
+  if (legal.playable.length === 0 || nextFloat(rng) < 0.1) return { type: 'draw', seat: v.seat };
+  const card = legal.playable[randInt(rng, legal.playable.length)] as CardId;
+  return playIntent(v, card, rng);
+};
