@@ -239,13 +239,30 @@ export const names = {
     bomb: { label: 'Bomb', spoken: 'Bomb' },
   },
   faceDown: 'Face down card',
-  /** Table banners (spec 0004, AC-4). */
-  banner: { yourTurn: 'Your turn' },
+  /** Table banners (spec 0004, AC-4, AC-13). */
+  banner: { yourTurn: 'Your turn', youWin: 'YOU WIN' },
+  /**
+   * Action callouts over the table (spec 0004, AC-8). A stack shows `stackPrefix` + its total
+   * ("+4"); a Prism's color call shows the color name + `colorSuffix` ("Magenta!").
+   */
+  callout: {
+    block: 'Block!',
+    flip: 'Flip!',
+    stackPrefix: '+',
+    colorSuffix: '!',
+    blitz: 'BLITZ!',
+    missedBlitz: 'Missed BLITZ!',
+    reshuffle: 'Reshuffle!',
+  },
 } as const satisfies {
   color: Record<CardColor, string>;
   face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
   faceDown: string;
-  banner: { yourTurn: string };
+  banner: { yourTurn: string; youWin: string };
+  callout: Record<
+    'block' | 'flip' | 'stackPrefix' | 'colorSuffix' | 'blitz' | 'missedBlitz' | 'reshuffle',
+    string
+  >;
 };
 
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */

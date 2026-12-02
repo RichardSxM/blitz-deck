@@ -11,6 +11,7 @@ import { initialMatchState, matchStore } from '@/stores/matchStore';
 import { MatchScreen } from '../MatchScreen';
 
 jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
+jest.mock('@/render/effects/WinBurst', () => ({ WinBurst: () => null }));
 
 function makeRunner(seed: number): MatchRunner {
   matchStore.setState(initialMatchState, true);
@@ -131,4 +132,68 @@ describe('MatchScreen', () => {
     });
     expect(onHome).not.toHaveBeenCalled();
   }, 120_000);
+
+  it('pauses, confirms restart and quit once, and resumes where it left off', async () => {
+    const runner = makeRunner(11);
+    const onHome = jest.fn();
+    await render(inRoot(<MatchScreen runner={runner} onHome={onHome} />));
+    await advance(2000);
+    const press = async (testID: string) => {
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testID));
+      });
+    };
+
+    const before = matchStore.getState().view;
+    await press('pause-button');
+    expect(matchStore.getState().status).toBe('paused');
+    expect(screen.getByTestId('pause-overlay')).toBeTruthy();
+    expect(screen.queryByTestId('pause-button')).toBeNull();
+
+    // Nothing moves while paused, however long it lasts.
+    await advance(10_000);
+    expect(matchStore.getState().view).toBe(before);
+
+    // Restart asks first; Cancel goes back.
+    await press('restart-button');
+    expect(screen.getByTestId('confirm-restart')).toBeTruthy();
+    await press('cancel-confirm-button');
+    expect(screen.getByTestId('resume-button')).toBeTruthy();
+
+    // Quit asks first, then goes home.
+    await press('quit-button');
+    await press('confirm-quit-button');
+    expect(onHome).toHaveBeenCalledTimes(1);
+
+    // (The real route unmounts here; with a mock `onHome` the confirm step is still open.)
+    await press('cancel-confirm-button');
+    await press('resume-button');
+    expect(matchStore.getState().status).toBe('playing');
+    expect(screen.queryByTestId('pause-overlay')).toBeNull();
+
+    // Restart deals a new match after its confirmation.
+    await press('pause-button');
+    await press('restart-button');
+    await press('confirm-restart-button');
+    expect(matchStore.getState().status).toBe('dealing');
+    expect(screen.queryByTestId('pause-overlay')).toBeNull();
+
+    await act(async () => {
+      runner.dispose();
+    });
+  });
+
+  it('shows the dev peek from the pause overlay outside production', async () => {
+    const runner = makeRunner(13);
+    await render(inRoot(<MatchScreen runner={runner} onHome={jest.fn()} />));
+    await advance(2000);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('pause-button'));
+    });
+    expect(screen.getByTestId('pause-dev-tools')).toBeTruthy();
+    expect(screen.getByTestId('jank-meter')).toBeTruthy();
+    await act(async () => {
+      runner.dispose();
+    });
+  });
 });

@@ -29,7 +29,10 @@ function hash01(n: number): number {
 
 let cachedSprite: SkImage | null | undefined;
 
-function particleSprite(): SkImage | null {
+/** The shared particle sprite (`SPRITE` design points wide), painted once and cached. */
+export const PARTICLE_SPRITE = SPRITE;
+
+export function particleSprite(): SkImage | null {
   if (cachedSprite !== undefined) return cachedSprite;
   const px = Math.ceil(SPRITE * PixelRatio.get());
   const surface = Skia.Surface.Make(px, px);

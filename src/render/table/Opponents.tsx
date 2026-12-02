@@ -4,12 +4,13 @@
  */
 import { StyleSheet, View } from 'react-native';
 
+import type { CardId } from '@/engine';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
 import { PlayerChip } from '@/ui/PlayerChip';
 import { opponent, size, useScale, useStore } from '@/ui/theme';
 
-import { opponentAnchors, type Point } from './layout';
+import { END_Z, opponentAnchors, TABLE, type Point } from './layout';
 import type { Timeline } from './timeline';
 
 const SM = size.card.sm;
@@ -52,11 +53,62 @@ function Fan({ seat, count, at }: { seat: number; count: number; at: Point }) {
   );
 }
 
+/** Dev peek (AC-15): the bot's hand face up in a small strip under its chip. */
+const PEEK = { scale: 0.6, step: 11, gap: 6 } as const;
+
+function PeekStrip({ seat, at, cards }: { seat: number; at: Point; cards: readonly CardId[] }) {
+  const scale = useScale();
+  const w = SM.width * PEEK.scale;
+  const h = SM.height * PEEK.scale;
+  const span = w + PEEK.step * Math.max(0, cards.length - 1);
+  const left = Math.min(TABLE.width - span - 4, Math.max(4, at.x - span / 2));
+  const top = at.y + SM.height / 2 + CHIP_GAP + 36 + PEEK.gap;
+  return (
+    <View
+      pointerEvents="none"
+      testID={`peek-${seat}`}
+      accessible
+      accessibilityLabel={`${cards.length} cards, shown for testing`}
+      style={[
+        styles.abs,
+        { left: left * scale, top: top * scale, width: span * scale, height: h * scale },
+      ]}
+    >
+      {cards.map((id, i) => (
+        <View
+          key={id}
+          style={[
+            styles.abs,
+            {
+              left: (i * PEEK.step + w / 2 - SM.width / 2) * scale,
+              top: (h / 2 - SM.height / 2) * scale,
+              transform: [{ scale: PEEK.scale }],
+            },
+          ]}
+        >
+          <Card cardId={id} faceUp size="sm" state="rest" testID={`peek-${seat}-${id}`} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: number }) {
   const scale = useScale();
   const name = useMatchStore((s) => s.seatNames[seat] ?? `Seat ${seat}`);
   const count = useMatchStore((s) => s.view?.seats[seat]?.handCount ?? 0);
   const active = useMatchStore((s) => s.view?.current === seat && s.status !== 'over');
+  const alert = useMatchStore(
+    (s) => s.status !== 'over' && s.view?.current === seat && s.view.penalty !== null,
+  );
+  const winner = useMatchStore(
+    (s) =>
+      s.status === 'over' &&
+      (s.result?.rows.some((r) => r.seat === seat && r.place === 1) ?? false),
+  );
+  // Above the loss dim only while the match end shows, never above the result panel.
+  const lifted = useMatchStore((s) => winner && s.overlay !== 'result');
+  const peek = useMatchStore((s) => s.peek?.[seat] ?? null);
   return (
     <>
       <Fan seat={seat} count={shownCount} at={at} />
@@ -68,6 +120,7 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
             left: (at.x - CHIP_WIDTH / 2) * scale,
             top: (at.y + SM.height / 2 + CHIP_GAP) * scale,
             width: CHIP_WIDTH * scale,
+            zIndex: lifted ? END_Z.winner : undefined,
           },
         ]}
       >
@@ -77,10 +130,13 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
             name={name}
             cardCount={count}
             active={active}
+            alert={alert}
+            winner={winner}
             testID={`opponent-chip-${seat}`}
           />
         </View>
       </View>
+      {peek && <PeekStrip seat={seat} at={at} cards={peek} />}
     </>
   );
 }

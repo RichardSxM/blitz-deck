@@ -41,6 +41,34 @@ export const BANNER = { y: 296, height: 52 } as const;
 /** Color picker buttons fan around the discard on the diagonals. */
 export const PICKER = { radius: 92, button: 56 } as const;
 
+/** The active color ring around the discard (AC-8): its gap past the card and its stroke. */
+export const RING = { gap: 9, stroke: 3, symbol: 22 } as const;
+
+/**
+ * Direction arrows (AC-8): four arcs on an ellipse around both piles, on the diagonals so they
+ * clear the piles, the seats and the picker. Each arc spans `sweep` degrees.
+ */
+export const ARROWS = {
+  center: { x: (PILES.draw.x + PILES.discard.x) / 2, y: PILES.draw.y },
+  rx: 150,
+  ry: 112,
+  sweep: 34,
+  head: 9,
+  stroke: 2.5,
+} as const;
+
+/** The `+N` penalty badge, on the discard's top right corner (AC-8). */
+export const PENALTY_BADGE = { x: PILES.discard.x + 34, y: PILES.discard.y - 50 } as const;
+
+/** Callouts float up from here (AC-8). BLITZ! calls rise from the caller's seat instead. */
+export const CALLOUT = { y: 262, rise: 28, width: 260 } as const;
+
+/** Stacking while a lost match ends (AC-13): the dim, then the winner's chip above it. */
+export const END_Z = { dim: 1, winner: 2 } as const;
+
+/** The pause button, top left inside the top bar (Layout zones). */
+export const PAUSE = { x: 16, y: 8 } as const;
+
 const HAND = { y: 724, side: 12, gap: 6, maxAngle: 12, arc: 10 } as const;
 
 /** Each opponent's fan center, by seat (index 0, your seat, is unused). */

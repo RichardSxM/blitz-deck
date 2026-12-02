@@ -263,6 +263,12 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | `wild4` | Prism +4 | Prism plus 4 |
 | `bomb` | Bomb | Bomb |
 | banner `yourTurn` | Your turn | same (announced) |
+| banner `youWin` | YOU WIN | same (announced) |
+| callout `block`, `flip` | Block!, Flip! | not spoken |
+| callout stack | `+` and the stack total, like +4 | not spoken (the penalty badge reads it) |
+| callout color call | the color name and `!`, like Magenta! | not spoken (the ring reads it) |
+| callout `blitz`, `missedBlitz` | BLITZ!, Missed BLITZ! | Missed BLITZ! is announced when it is yours |
+| callout `reshuffle` | Reshuffle! | not spoken |
 
 The last card call is always "BLITZ!". A test renders the whole Design Gallery and fails if any text or label says Skip, Reverse, Wild or Draw Two.
 

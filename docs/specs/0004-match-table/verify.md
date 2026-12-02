@@ -81,3 +81,35 @@ _Steps for the flick, the BLITZ! states, the banner, the held draw tap, the two 
 
 ### Acceptance criteria coverage
 - AC-2 → Device 9 · AC-3 → Commands 2 · AC-4 → Commands 2; Device 5, 6 · AC-5 → Device 1, 2 · AC-6 → Device 8 · AC-7 → Commands 2; Device 3, 4 · AC-10 → Device 7 · AC-17 (banner and pulse under Reduce Motion) → Device 6
+
+## Build task 5: HUD, feel and safety (added 2026-12-02)
+
+_Steps for the color ring, direction arrows, penalty badge, callouts, the match end moment, pause, keep awake, the error boundary, the dev peek and the jank readout, from AC-2, AC-8, AC-12 to AC-15, AC-17 and AC-18 and the Value sourcing rows they touch. They add to the device steps above; `/check verify` runs these, `/test` locks the durable ones._
+
+### Commands
+- [ ] `pnpm check` → lint (zero warnings), Prettier and typecheck pass → all
+- [ ] `npx jest src/ui/match` → callouts map to the `names.callout` tokens in event order and start at their event's offset in the batch budget, with no banned name; the ring reads "Color to match: Cyan, circle", the arrows read the direction, the badge reads "plus 4 aimed at Nova" and hides with no stack; YOU WIN shows about 360 ms after a win and clears when the result opens; a loss shows `loss-dim`; pause freezes the view for 10 s, Restart and Quit each ask once, Resume returns to `playing`; the dev tools show outside production → AC-8, AC-12, AC-13, AC-15, AC-18
+
+### Device (iPhone 11, Expo Go, `pnpm start:go`)
+- [ ] Look at the table on any turn → a ring in the active color with its shape on the bottom edge circles the discard; play a Prism and pick Lime → the ring turns Lime with the triangle → AC-8 (Value sourcing: color ring)
+- [ ] Watch for a Flip → the four arrows around the piles flip from clockwise to counterclockwise (and back on the next Flip) → AC-8 (Value sourcing: direction arrows)
+- [ ] Watch for a +2 or Prism +4 → a `+N` badge pops on the discard's top right, the target's chip pulses an amber ring, and stacking again raises N; the badge leaves once the stack is taken → AC-8 (Value sourcing: penalty badge)
+- [ ] Watch several turns → "Block!", "Flip!", "+N", "Magenta!" style color calls and "Reshuffle!" float up over the center as each card lands; "BLITZ!" and "Missed BLITZ!" rise near the seat that called or missed → AC-8 (Value sourcing: callouts)
+- [ ] Miss your own BLITZ! → "Missed BLITZ!" rises above your hand, 2 cards fly to you, and VoiceOver (if on) says "Missed BLITZ!" → AC-7, AC-8
+- [ ] Win a match → once your last card lands, sparks burst from the discard and a large "YOU WIN" grows in (announced); about 1.5 s later the result panel replaces it → AC-13
+- [ ] Lose a match → the table dims, the winner's chip glows green with a trophy above the dim; then the result panel rises → AC-13
+- [ ] Tap `pause-button` (top left) → the pause overlay opens and the match stops; wait 10 s → nothing moved; tap Resume → play continues where it was → AC-12
+- [ ] Mid BLITZ! window, swipe to the home screen for 10 s and come back → the overlay is still up and the countdown ring has not drained further; Resume continues it → AC-12 (Value sourcing: active time)
+- [ ] Pull down Control Center mid match (iOS `inactive`) → the match pauses once → AC-12
+- [ ] In the pause overlay tap Restart → it asks first; Cancel goes back; Restart then confirm → a new deal; Quit then confirm → home → AC-12
+- [ ] Leave the phone untouched on your turn for longer than the auto lock time → the screen stays on; pause, then wait → the screen locks as normal → AC-12 (Value sourcing: keep awake)
+- [ ] On the result panel, the pause button is gone; tapping where it was does nothing → AC-12
+- [ ] Dev mode: pause, tap "Show bot hands" → after Resume each bot's hand shows face up in a small strip under its chip, updating as they play; tap again to hide → AC-15 (Value sourcing: dev peek)
+- [ ] Perf mode (`pnpm start:go:perf`): pause after a full 4 seat match → the jank readout shows fps and the total janky share → AC-17 (the under 1% bar is checked in build task 6)
+- [ ] Turn on Reduce Motion, relaunch → callouts fade in place without rising, the badge appears without a pop, a win shows "YOU WIN" with no sparks → AC-17
+- [ ] VoiceOver: focus the ring, the arrows and the penalty badge → each reads its color and shape, the direction, and "plus N aimed at <name>" → AC-18
+- [ ] Error boundary: in a local edit you don't commit, throw inside `Hud.tsx`'s `ColorRing` render → `/match` shows "Something glitched" with New match and Home, and Sentry gets the error tagged `area: match`, `where: render` → AC-14
+- [ ] (Android, under #20) Press the back button mid match → the pause overlay opens; on the result panel → it goes home → AC-12
+
+### Acceptance criteria coverage
+- AC-2 (pause top left) → Device 8 · AC-7 (missed callout) → Device 5 · AC-8 → Commands 2; Device 1, 2, 3, 4, 5 · AC-12 → Commands 2; Device 8, 9, 10, 11, 12, 13, 19 · AC-13 → Commands 2; Device 6, 7 · AC-14 (boundary) → Device 18 · AC-15 → Commands 2; Device 14 · AC-17 → Device 15, 16 · AC-18 → Commands 2; Device 17
