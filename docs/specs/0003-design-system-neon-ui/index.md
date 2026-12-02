@@ -256,7 +256,7 @@ Skateboard: get one real glowing card on your phone first, then grow the set.
 
 ## Follow-up
 
-- [ ] **Android reference check owed**: run the gallery stress scene on a ~2021 mid range Android (spec 0001 reference) in a preview build, and record it in `verify.md`. If it fails, tune `effects.low` first, never the card glow.
+- [ ] **Android reference check (deferred to #20 Build & release pipeline, 2026-12-02: no Android device yet)**: run the gallery stress scene on a ~2021 mid range Android (spec 0001 reference) in a preview build, and record it in `verify.md`. If it fails, tune `effects.low` first, never the card glow.
 - [ ] **AGENTS.md (`/sync`)**: add `impeccable`, `expo-animation`, `game-ui-ux` and `mobile-app-ui-design` to `## Agent skills`. Add the rules: "colors only from `@/ui/theme`", "UI text uses `GameText`", "animation goes through `useMotion()`", "`tokens.ts` and `docs/DESIGN.md` change together".
 - [ ] **Declined during discovery**: Figma Dev Mode MCP (needs a paid seat for the desktop server, tiny free quota) and Google Stitch (React Native output unconfirmed). Add both to the `Declined:` line, and revisit if the budget allows.
 - [ ] **#5 Match table**: consumes `Card` (states, `chosenColor`, `testID` scheme), `PlayerChip`, `BlitzMeter` and `JankMonitor`. It owns layout, the wild color picker and event durations.

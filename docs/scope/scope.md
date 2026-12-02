@@ -68,7 +68,7 @@ spec [0002](../specs/0002-game-rules-engine-state-model/index.md) (twist rules A
 ### 4. Design system & neon UI foundation · in-progress
 Neon arcade visual language: palette, type, glow and particle style, motion rules, card face design and base components. Research the best design tooling first (impeccable, ui-ux-pro-max and others) and record the choice.
 **Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
-spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is owed, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `docs/DESIGN.md`, `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
+spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is deferred to #20, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `docs/DESIGN.md`, `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
 - [x] Design it (spec): `/architect design system & neon UI foundation`
 - [x] Build it: `/develop design system & neon UI foundation`
   - [x] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · skills reviewed and installed, `docs/PRODUCT.md` written from your answers
@@ -169,6 +169,7 @@ Privacy policy, terms, age rating questionnaires, app icon, screenshots and stor
 ### 20. Build & release pipeline · needs a decision
 Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
 **Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
+Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001).
 - [ ] Design it (spec): `/architect build & release pipeline`
 
 ## Deferred
