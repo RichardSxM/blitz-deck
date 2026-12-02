@@ -78,6 +78,10 @@ The first draft drew every card's glow in one shared Skia Atlas behind all the c
 
 The same cross check settled about 19 smaller gaps (the gallery gate in perf mode, the lint rule, Reduce Motion snapping by default in Reanimated, state numbers, accessibility contract, frontmatter keys, jank counting, human steps), all applied in `index.md`.
 
+### Playable state (changed after the Impeccable critique, 2026-12-02)
+
+The critique on your iPhone screenshots (finding F5) showed `rest` and `playable` were almost the same in a still frame: one extra unit of outline and a little more glow. With Reduce Motion on, the pulse stops and the difference nearly disappears, so a player can't spot their legal cards at a glance. `playable` now sits raised 6 design units, with outline 3 and glow 0.9. A raise is a change of position, so it works without color and without motion, and it reads as "pick me" in a fanned hand. It stays well short of `selected` (raised 14 and scaled 1.06), so the two never blur together. The runner up was a second inner outline (a double tube): also shape based, but it adds a layer to every card and makes the neon busier, and a thin inner line is hard to see on 44 wide cards. (basis: WCAG 2.2 use of color, 1.4.1; Impeccable critique F5)
+
 ## Tooling landscape scan (2026-12-02)
 
 Full notes: `docs/.agent-cache/research/design-system-tooling.md`.

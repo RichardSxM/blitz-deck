@@ -75,7 +75,7 @@ spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhon
   - [x] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · checked on the iPhone 11 (2026-12-02)
   - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
   - [x] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · iPhone 11 run passed: 30 s, 0 to 0.5% janky, tier stayed high (recorded in `verify.md`)
-  - [ ] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots (2026-12-02), P1s F1 to F4 fixed in code; owed: a fresh iPhone look at the fixes, F5 (`/architect`, changes AC-4), your sign off
+  - [ ] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots (2026-12-02), all findings fixed in code (F5 by an AC-4 update: `playable` now raised 6); owed: a fresh iPhone look at the fixes, your sign off
 - [ ] Verify it: `/check verify design system & neon UI foundation`
 - [ ] Test it: `/test design system & neon UI foundation`
 

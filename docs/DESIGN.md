@@ -159,7 +159,7 @@ There are no drop shadows. Depth comes from light: things that matter glow, and 
 
 ## Shapes
 
-Corners are rounded but firm: cards 6, 10 and 14 by size, buttons 14, panels 18, chips fully round. Outlines are thin neon tubes: 1.5 at rest and 2.5 when active, never heavy borders.
+Corners are rounded but firm: cards 6, 10 and 14 by size, buttons 14, panels 18, chips fully round. Outlines are thin neon tubes: 1.5 at rest, 2.5 when selected or pressed and 3 when playable, never heavy borders. A playable card also sits raised 6, so legal cards stand out by position, not by glow or motion alone.
 
 The four color shapes are simple solid marks on a 12 × 12 grid: a diamond (Magenta), a circle (Cyan), a triangle (Lime) and a square (Amber).
 
@@ -186,7 +186,7 @@ A neon sign on a near black body (`ui.cardBody`) with an outline in the card's c
 | State | Outline | Glow | Body opacity | Lift | Scale |
 |---|---|---|---|---|---|
 | `rest` | 1.5 | 0.55 | 1 | 0 | 1 |
-| `playable` | 2.5 | 0.85, pulsing to 1.0 | 1 | 0 | 1 |
+| `playable` | 3 | 0.9, pulsing to 1.0 | 1 | 6 | 1 |
 | `selected` | 2.5 | 1.0 | 1 | 14 | 1.06 |
 | `disabled` | 1 | 0.2 | 0.45 | 0 | 1 |
 

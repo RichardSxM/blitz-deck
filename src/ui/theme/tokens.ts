@@ -99,7 +99,9 @@ export const size = {
 
 export const cardState = {
   rest: { outline: 1.5, glow: 0.55, bodyOpacity: 1, lift: 0, scale: 1 },
-  playable: { outline: 2.5, glow: 0.85, bodyOpacity: 1, lift: 0, scale: 1 },
+  // Raised 6 so it differs from `rest` by position, even in a still frame or under Reduce
+  // Motion, when the pulse stops (critique F5).
+  playable: { outline: 3, glow: 0.9, bodyOpacity: 1, lift: 6, scale: 1 },
   selected: { outline: 2.5, glow: 1.0, bodyOpacity: 1, lift: 14, scale: 1.06 },
   disabled: { outline: 1, glow: 0.2, bodyOpacity: 0.45, lift: 0, scale: 1 },
 } as const satisfies Record<
@@ -107,8 +109,8 @@ export const cardState = {
   { outline: number; glow: number; bodyOpacity: number; lift: number; scale: number }
 >;
 
-/** The `playable` pulse: glow 0.85 to 1.0 over `slow`, looping. */
-export const playablePulse = { from: 0.85, to: 1.0, duration: 'slow' } as const satisfies {
+/** The `playable` pulse: glow 0.9 to 1.0 over `slow`, looping. */
+export const playablePulse = { from: 0.9, to: 1.0, duration: 'slow' } as const satisfies {
   from: number;
   to: number;
   duration: DurationName;

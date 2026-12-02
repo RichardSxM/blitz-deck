@@ -7,7 +7,7 @@ _Steps derived from spec 0003 acceptance criteria and its Value sourcing table. 
 - [ ] Gallery → Every face: 4 rows of 1 to 9 plus Block, Flip, +2 in Magenta, Cyan, Lime, Amber, then Prism, Prism +4, Bomb and a back. Each colored card shows its shape in both corners (diamond, circle, triangle, square) → AC-3
 - [ ] Every card has a soft glow behind it that matches its outline color, with no hard edge or box around the glow → AC-5
 - [ ] Sizes panel: `sm` cards have no corners and a shape under the glyph; `md` and `lg` have corners, the bottom one rotated 180° → AC-3
-- [ ] States panel: rest, playable (thicker outline, slow pulse), selected (lifted and bigger), disabled (thin outline, dimmed body, faint glow) are each clear without relying on color → AC-4
+- [ ] States panel: rest, playable (raised a little, thicker outline, slow pulse; still clearly raised with Reduce Motion on), selected (lifted and bigger), disabled (thin outline, dimmed body, faint glow) are each clear without relying on color → AC-4
 - [ ] Prism with a chosen color: the outline, glow and corner shape take the chosen color → AC-3
 - [ ] Controls: press and hold each button → it shrinks a little, the outline thickens, the glow flares and the tube fills. Disabled is dimmed and does nothing. The BLITZ! button pulses → AC-6
 - [ ] Meter: tap + and − → cells light one by one, the glow rises with fill, and it pulses when full (5 of 5) → AC-7
