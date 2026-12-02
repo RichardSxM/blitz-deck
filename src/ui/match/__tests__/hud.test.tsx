@@ -2,14 +2,16 @@
 // when their event animates; the ring, arrows and penalty badge read the store and speak; a win
 // shows "YOU WIN" and a loss dims the table with the winner's chip glowing.
 import { act, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import { createMatch, legalPlays, resolveRules, view, type PlayerView } from '@/engine';
-import type { FilteredEvent } from '@/match/events';
+import type { EventBatch, FilteredEvent } from '@/match/events';
+import type { MatchRunner } from '@/match/runner';
 import { initialMatchState, matchStore, type ResultSummary } from '@/stores/matchStore';
 import { chipLabel } from '@/ui/PlayerChip';
 import { names } from '@/ui/theme';
 
-import { calloutPoint, calloutsFor } from '../Callouts';
+import { CALLOUT_LIFE_MS, calloutPoint, calloutsFor, Callouts } from '../Callouts';
 import { directionLabel, HudOverlay, HudUnderlay, penaltyLabel, ringLabel } from '../Hud';
 import { MatchEnd } from '../MatchEnd';
 
@@ -77,6 +79,135 @@ describe('calloutsFor', () => {
         expect(x).toBeLessThanOrEqual(310);
       }
     }
+  });
+});
+
+describe('Callouts', () => {
+  type Listener = (batch: EventBatch) => void;
+
+  function subscribingRunner() {
+    const listeners = new Set<Listener>();
+    const runner = {
+      subscribe: (fn: Listener) => {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    } as unknown as MatchRunner;
+    let id = 0;
+    const emit = async (events: FilteredEvent[], durations: number[], generation = 0) => {
+      await act(async () => {
+        for (const fn of listeners) {
+          fn({
+            id: ++id,
+            generation,
+            startAt: 0,
+            events,
+            durations,
+            view: baseView(),
+            immediate: false,
+          });
+        }
+      });
+    };
+    return { runner, emit, listening: () => listeners.size };
+  }
+
+  async function advance(ms: number) {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+  }
+
+  const flip: FilteredEvent = { type: 'directionReversed', at: 0, direction: -1 };
+  const block: FilteredEvent = { type: 'turnSkipped', at: 0, seat: 2 };
+  const shown = () => screen.queryAllByTestId(/^callout-/).map((n) => n.props.testID as string);
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('shows a callout when its event starts animating and clears it after its life', async () => {
+    const { runner, emit } = subscribingRunner();
+    await render(<Callouts runner={runner} />);
+    await emit([{ type: 'cardsPlayed', at: 0, seat: 1, cards: [10] }, flip], [300, 300]);
+
+    expect(shown()).toEqual([]);
+    await advance(299);
+    expect(shown()).toEqual([]);
+    await advance(1);
+    expect(shown()).toEqual(['callout-flip']);
+    expect(screen.getByText(names.callout.flip)).toBeTruthy();
+
+    await advance(CALLOUT_LIFE_MS);
+    expect(shown()).toEqual([]);
+  });
+
+  it('shows at most three at once, letting the oldest give way', async () => {
+    const { runner, emit } = subscribingRunner();
+    await render(<Callouts runner={runner} />);
+    await emit(
+      [
+        block,
+        flip,
+        { type: 'penaltyStacked', at: 0, seat: 1, amount: 2, target: 2 },
+        { type: 'pileReshuffled', at: 0, count: 20 },
+      ],
+      [10, 10, 10, 10],
+    );
+    await advance(40);
+    expect(shown()).toEqual(['callout-flip', 'callout-stack', 'callout-reshuffle']);
+  });
+
+  it('drops pending and shown callouts when a new match generation starts', async () => {
+    const { runner, emit } = subscribingRunner();
+    await render(<Callouts runner={runner} />);
+    // The flip starts once the block's 500 ms have played.
+    await emit([block, flip], [500, 0]);
+    await advance(1);
+    expect(shown()).toEqual(['callout-block']);
+
+    await emit([], [], 1);
+    expect(shown()).toEqual([]);
+    await advance(1000);
+    expect(shown()).toEqual([]);
+  });
+
+  it('announces your own missed BLITZ! to the screen reader, but not a rival’s', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    const { runner, emit } = subscribingRunner();
+    await render(<Callouts runner={runner} />);
+    await emit(
+      [
+        { type: 'blitzMissed', at: 0, seat: 2, penalty: 2 },
+        { type: 'blitzMissed', at: 0, seat: 0, penalty: 2 },
+      ],
+      [0, 0],
+    );
+    await advance(1);
+    expect(announce.mock.calls).toEqual([[names.callout.missedBlitz]]);
+  });
+
+  it('unsubscribes and cancels pending callouts on unmount', async () => {
+    const { runner, emit, listening } = subscribingRunner();
+    const { unmount } = await render(<Callouts runner={runner} />);
+    // Other code keeps timers of its own, so follow the one callout timer by its odd delay.
+    const set = jest.spyOn(globalThis, 'setTimeout');
+    const clear = jest.spyOn(globalThis, 'clearTimeout');
+    await emit([{ type: 'cardsPlayed', at: 0, seat: 1, cards: [10] }, flip], [137, 0]);
+    expect(listening()).toBe(1);
+    const index = set.mock.calls.findIndex((call) => call[1] === 137);
+    const handle: unknown = set.mock.results[index]?.value;
+    expect(handle).toBeDefined();
+
+    await unmount();
+    expect(listening()).toBe(0);
+    expect(clear).toHaveBeenCalledWith(handle);
+    await advance(200);
+    expect(shown()).toEqual([]);
   });
 });
 

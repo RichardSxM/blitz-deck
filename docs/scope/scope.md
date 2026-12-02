@@ -95,7 +95,7 @@ spec [0004](../specs/0004-match-table/index.md) · code in `src/match/`, `src/bo
   - [x] HUD, feel and safety: color ring, arrows, penalty badge, callouts, win burst, full result, pause, error panel, dev peek (AC-2, AC-8, AC-12 to AC-15, AC-17, AC-18)
   - [x] Proof: component tests, Maestro flow written, iPhone checklist and perf run, Impeccable critique (AC-17, AC-18) · 2026-12-02: the Impeccable critique is deferred until the new Mac can run an iOS simulator (verify.md, build task 6)
 - [ ] Verify it: `/check verify match table`
-- [ ] Test it: `/test match table`
+- [x] Test it: `/test match table`
 
 ### 6. Bot opponents · needs a decision
 1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.

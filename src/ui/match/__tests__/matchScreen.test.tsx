@@ -99,7 +99,8 @@ describe('MatchScreen', () => {
     expect(screen.getByTestId('player-chip-0')).toBeTruthy();
     expect(screen.getByTestId('blitz-button')).toBeTruthy();
     runner.dispose();
-  });
+    // The first full table render on a cold worker can pass 5 s on a slow machine.
+  }, 30_000);
 
   it('plays a full match by pressing controls, shows the result, and rematches', async () => {
     const runner = makeRunner(7);

@@ -1,5 +1,7 @@
-// Spec 0004, AC-5, AC-13 and AC-18: the Prism color picker's four spoken buttons and its cancel,
-// and the result panel's place by place rows (shared places), your stats, time and heading.
+// Spec 0004, AC-5, AC-13, AC-14 and AC-18: the Prism color picker's four spoken buttons and its
+// cancel, the result panel's place by place rows (shared places), your stats, time and heading,
+// and the glitch panel plus the crash screen that reports a render crash once.
+import * as Sentry from '@sentry/react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { COLORS } from '@/engine';
@@ -8,6 +10,7 @@ import { initialMatchState, matchStore, type ResultSummary } from '@/stores/matc
 import { names } from '@/ui/theme';
 
 import { ColorPicker } from '../ColorPicker';
+import { ErrorPanel, MatchCrashScreen } from '../ErrorPanel';
 import { formatMatchTime, ordinal, ResultPanel, resultHeading } from '../ResultPanel';
 
 function fakeRunner() {
@@ -114,6 +117,70 @@ describe('ResultPanel', () => {
     await fireEvent.press(screen.getByTestId('rematch-button'));
     await fireEvent.press(screen.getByTestId('home-button'));
     expect(onRematch).toHaveBeenCalledTimes(1);
+    expect(onHome).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ErrorPanel', () => {
+  it('stays hidden until the match freezes on a glitch', async () => {
+    await render(<ErrorPanel onNewMatch={jest.fn()} onHome={jest.fn()} />);
+    expect(screen.queryByTestId('error-panel')).toBeNull();
+  });
+
+  it('offers a new match or home once the error overlay opens', async () => {
+    const onNewMatch = jest.fn();
+    const onHome = jest.fn();
+    await act(async () => matchStore.setState({ status: 'error', overlay: 'error' }));
+    await render(<ErrorPanel onNewMatch={onNewMatch} onHome={onHome} />);
+
+    expect(screen.getByTestId('error-panel')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'New match' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Home' }));
+    expect(onNewMatch).toHaveBeenCalledTimes(1);
+    expect(onHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report again, because the runner already sent the match report', async () => {
+    const capture = Sentry.captureException as jest.Mock;
+    capture.mockClear();
+    await act(async () => matchStore.setState({ status: 'error', overlay: 'error' }));
+    await render(<ErrorPanel onNewMatch={jest.fn()} onHome={jest.fn()} />);
+    expect(capture).not.toHaveBeenCalled();
+  });
+});
+
+describe('MatchCrashScreen', () => {
+  const capture = Sentry.captureException as jest.Mock;
+
+  beforeEach(() => {
+    capture.mockClear();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('reports the render crash once, tagged as a match render error', async () => {
+    const error = new Error('render blew up');
+    const { rerender } = await render(
+      <MatchCrashScreen error={error} onNewMatch={jest.fn()} onHome={jest.fn()} />,
+    );
+    await rerender(<MatchCrashScreen error={error} onNewMatch={jest.fn()} onHome={jest.fn()} />);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(error, { tags: { area: 'match', where: 'render' } });
+  });
+
+  it('shows the glitch panel with working New match and Home buttons', async () => {
+    const onNewMatch = jest.fn();
+    const onHome = jest.fn();
+    await render(
+      <MatchCrashScreen error={new Error('x')} onNewMatch={onNewMatch} onHome={onHome} />,
+    );
+
+    expect(screen.getByTestId('match-crash')).toBeTruthy();
+    expect(screen.getByTestId('error-panel')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('new-match-button'));
+    await fireEvent.press(screen.getByTestId('error-home-button'));
+    expect(onNewMatch).toHaveBeenCalledTimes(1);
     expect(onHome).toHaveBeenCalledTimes(1);
   });
 });
