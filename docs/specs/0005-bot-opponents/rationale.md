@@ -52,3 +52,18 @@ Option 2 would ship a day sooner, but the twists in Release 2 would triple the w
 Memory (Hard tracking what rivals drew on) was weighed and left out. It needs per bot state in the runner session and a change to the Policy shape, while the view alone (hand counts, direction, stack, active color) already supports the awareness terms that make Hard beat casual play. If the playtest shows Hard is too easy, memory is the next lever.
 
 The proof uses two layers. The arena suites keep tuning honest and repeatable, and they catch a change that quietly flattens a style. The iPhone playtest checks the part numbers can't, whether it feels like playing people. The starter bot stays as the casual stand in, because random legal play with occasional BLITZ! slips is a fair floor for "casual".
+
+### Hard goal (revised 2026-12-02, after build task 4)
+
+The first Hard band (stand in wins 5 to 18%) and its fallback (5 to 20%) turned out to be out of reach. The build measured these numbers over fixed seeds:
+
+| Table | Seat 0 wins |
+|---|---|
+| Four starter bots (fair share) | 23.3% |
+| Stand in vs three Hard bots | 24.1% |
+| Stand in vs three Normal bots | 27.6% |
+| A lone Hard bot vs three starter bots | Volt 27.8%, Nova 28.2%, Pixel 22.1% |
+
+No skill dial moved Hard by more than about 1 point. The best Hard bot beats random play by only about 5 points, so the game's luck (the deal, the draw pile, penalty stacks) decides most matches. The earlier claim above, that awareness alone makes Hard "win most of the time", was wrong.
+
+Three answers were weighed. A relative goal (chosen): Hard must be at most 26% and at least 2 points below Normal on the same seeds. It keeps the tests meaningful (Hard can't quietly become Normal) while matching what the game allows. Ordering only (Easy above Normal above Hard) was simpler but let all three drift toward 25%. Card memory for Hard might gain a few points but would change the Policy shape and replay inputs, and 18% would likely still be out of reach. Memory stays the next lever if the playtest finds Hard too easy.
