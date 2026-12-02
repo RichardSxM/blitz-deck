@@ -78,7 +78,7 @@ export function BlitzMeter({ value, max, testID }: { value: number; max: number;
     >
       <View style={styles.header}>
         <GameText variant="label" family="display" weight={700} color={LIT}>
-          BLITZ
+          BLITZ!
         </GameText>
         <GameText variant="caption" fixed tabular color={color.ui.inkDim}>
           {now}/{steps}

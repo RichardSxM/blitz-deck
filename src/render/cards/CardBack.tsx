@@ -8,7 +8,8 @@ import { StyleSheet, View } from 'react-native';
 import { GameText } from '@/ui/GameText';
 import { glow, radius, useScale, useTheme, type CardSize } from '@/ui/theme';
 
-const WORDMARK = { sm: 11, md: 18, lg: 28 } as const;
+// `sm` is 8 so the tilted wordmark stays inside the frame on a 44 wide card (critique F8).
+const WORDMARK = { sm: 8, md: 18, lg: 28 } as const;
 const FRAME_INSET = { sm: 3, md: 5, lg: 8 } as const;
 
 export function CardBack({ size }: { size: CardSize }) {

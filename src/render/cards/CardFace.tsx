@@ -119,6 +119,8 @@ function Glyph({
   const icon = iconOf(card);
   const prism = card.face === 'wild' || card.face === 'wild4';
   if (!icon) {
+    // 6 and 9 get an underline so they never swap when a card lies rotated (critique F6).
+    const turnable = card.face === 6 || card.face === 9;
     return (
       <GameText
         fixed
@@ -127,7 +129,7 @@ function Glyph({
         size={numeral}
         color={accent}
         glow={{ color: accent, radius: glowRadius }}
-        style={styles.numeral}
+        style={[styles.numeral, turnable && styles.underline]}
       >
         {typeof card.face === 'number' ? String(card.face) : '+2'}
       </GameText>
@@ -169,6 +171,20 @@ function Corner({
         accent={accent}
         glowRadius={glow.textShadowRadius.sm}
       />
+      {/* Prism +4 says "+4" in its corner too: in a fanned hand the corner is all you see (F1). */}
+      {card.face === 'wild4' && (
+        <GameText
+          fixed
+          family="display"
+          weight={700}
+          size={corner * 0.8}
+          color={accent}
+          glow={{ color: accent, radius: glow.textShadowRadius.sm / 2 }}
+          style={styles.numeral}
+        >
+          +4
+        </GameText>
+      )}
       {shape && <ColorShape shape={shape} size={corner * 0.7 * scale} />}
     </View>
   );
@@ -233,6 +249,7 @@ export function CardFace({
 const styles = StyleSheet.create({
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   numeral: { includeFontPadding: false },
+  underline: { textDecorationLine: 'underline' },
   cornerBox: { position: 'absolute' },
   corner: { alignItems: 'center' },
   cornerTop: {},

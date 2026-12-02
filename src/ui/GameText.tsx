@@ -55,6 +55,10 @@ export function GameText({
   const fam = family ?? spec.family;
   const wt = weight ?? spec.weight;
   const fontSize = (size ?? spec.size) * scale;
+  // iOS clips a text shadow to the Text's own bounds, which drew a hard rectangle behind every
+  // glowing label (critique F2). Pad the text by the glow radius so the glow has room to paint,
+  // and cancel the padding with an equal negative margin so the layout does not move.
+  const glowRoom = glow ? glow.radius * scale : 0;
 
   const base: TextStyle = {
     color,
@@ -70,6 +74,8 @@ export function GameText({
           textShadowColor: glow.color,
           textShadowRadius: glow.radius * scale,
           textShadowOffset: { width: 0, height: 0 },
+          padding: glowRoom,
+          margin: -glowRoom,
         }
       : null),
   };
