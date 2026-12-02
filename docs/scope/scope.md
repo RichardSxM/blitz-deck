@@ -16,7 +16,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | Stack & architecture | Foundation | in-progress |
 | 2 | Coding standards & tooling | Foundation | done |
 | 3 | Game rules engine & state model | Foundation | done |
-| 4 | Design system & neon UI foundation | Foundation | planned |
+| 4 | Design system & neon UI foundation | Foundation | in-progress |
 | 5 | Match table | Release 1 | planned |
 | 6 | Bot opponents | Release 1 | planned |
 | 7 | Home & match setup | Release 1 | planned |
@@ -65,10 +65,19 @@ spec [0002](../specs/0002-game-rules-engine-state-model/index.md) (twist rules A
 - [x] Review it (fresh model): `/check review game rules engine & state model`
 - [x] Document it: `/document game rules engine & state model`
 
-### 4. Design system & neon UI foundation · needs a decision
+### 4. Design system & neon UI foundation · in-progress
 Neon arcade visual language: palette, type, glow and particle style, motion rules, card face design and base components. Research the best design tooling first (impeccable, ui-ux-pro-max and others) and record the choice.
 **Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
-- [ ] Design it (spec): `/architect design system & neon UI foundation`
+spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is owed, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
+- [x] Design it (spec): `/architect design system & neon UI foundation`
+- [ ] Build it: `/develop design system & neon UI foundation`
+  - [ ] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · code built; owed: you install the 4 skills, then `/impeccable init` writes PRODUCT.md
+  - [ ] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · code built; owed: your look on the iPhone 11
+  - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
+  - [ ] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · code built; owed: the 30 s iPhone run, recorded in `verify.md`
+  - [ ] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15)
+- [ ] Verify it: `/check verify design system & neon UI foundation`
+- [ ] Test it: `/test design system & neon UI foundation`
 
 ## Release 1: Core match vs bots (the skateboard)
 
