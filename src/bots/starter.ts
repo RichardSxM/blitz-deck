@@ -1,33 +1,17 @@
-// Starter bots (spec 0004, AC-11): a plain seeded policy that keeps Release 1 playable until
-// #6 brings personalities. Pure: it imports only the engine and matches its `Policy` type,
-// so `simulate` runs it unchanged.
+// Starter bot (spec 0004, AC-11): a plain seeded policy. Since #6 (spec 0005, AC-15) the
+// runner no longer uses it: it stays as the casual player stand in for the arena tests.
+// Pure: it imports only the engine and matches its `Policy` type, so `simulate` runs it.
 
 import { cardOf, COLORS, legalPlays, nextFloat, randInt } from '../engine';
 import type { CardId, Color, MoveIntent, PlayerView, PlayMove, Policy, RngState } from '../engine';
+import { mostHeldColor } from './hand';
+
+export { mostHeldColor };
 
 /** Plays from a 2 card hand miss BLITZ! when the roll lands under this (20% of the time). */
 export const STARTER_BLITZ_MISS = 0.2;
 export const STARTER_THINK_MIN_MS = 500;
 export const STARTER_THINK_MAX_MS = 1200;
-
-/** The color the hand holds most, ties to the first in `COLORS` order; null if none is colored. */
-export function mostHeldColor(hand: readonly CardId[]): Color | null {
-  const counts = new Map<Color, number>();
-  for (const id of hand) {
-    const color = cardOf(id).color;
-    if (color !== null) counts.set(color, (counts.get(color) ?? 0) + 1);
-  }
-  let best: Color | null = null;
-  let bestCount = 0;
-  for (const color of COLORS) {
-    const count = counts.get(color) ?? 0;
-    if (count > bestCount) {
-      best = color;
-      bestCount = count;
-    }
-  }
-  return best;
-}
 
 /** RNG draws in the fixed order: card pick (by the caller), then color, then the BLITZ! roll. */
 function playIntent(v: PlayerView, card: CardId, rng: RngState): MoveIntent {
