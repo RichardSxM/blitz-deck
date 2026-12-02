@@ -125,8 +125,9 @@ _Steps that close the build, from AC-3 to AC-5, AC-13, AC-17 and AC-18. The comm
 - [ ] (Under #20) `maestro test e2e/match.yaml` on a dev build → home, seeded deep link, pause and resume, a full match by drawing, result panel, rematch → AC-1, AC-6, AC-12, AC-13
 
 ### Device (iPhone 11, Expo Go)
-- [ ] Run every unticked device step above (build tasks 3 to 5, plus the top list) once, and write the date and outcome next to each → AC-1 to AC-18
-- [ ] Perf mode (`pnpm start:go:perf`): play a full 4 seat match, then pause and read the jank readout → under 1% janky frames. Write the fps and janky share here → AC-17
+- [x] Run every unticked device step above (build tasks 3 to 5, plus the top list) once, and write the date and outcome next to each → AC-1 to AC-18 (2026-12-02: you reported all steps passed on the iPhone 11; outcomes not logged per step)
+- [x] Perf mode (`pnpm start:go:perf`): play a full 4 seat match, then pause and read the jank readout → under 1% janky frames. Write the fps and janky share here → AC-17 (2026-12-02: you reported it passed; the exact numbers were not recorded)
+- [ ] Deferred until the new Mac (2026-12-02): the two steps below run on an iOS simulator there instead of the iPhone.
 - [ ] Screenshots for the Impeccable critique (perf mode, portrait): the deal; your turn with playable cards raised; the Prism picker open; a `+N` stack with the target chip pulsing; a two row hand; the pause overlay; YOU WIN; the result panel. Drop them in `docs/reviews/0004-match-table/screenshots/`
 - [ ] Impeccable `critique` of those screenshots → every P0 and P1 finding fixed or waived with a reason, recorded in `docs/reviews/0004-match-table/critique.md` → AC-17, AC-18
 
