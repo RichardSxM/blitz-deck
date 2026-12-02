@@ -71,7 +71,7 @@ Neon arcade visual language: palette, type, glow and particle style, motion rule
 spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is owed, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
 - [x] Design it (spec): `/architect design system & neon UI foundation`
 - [ ] Build it: `/develop design system & neon UI foundation`
-  - [ ] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · code built; owed: you install the 4 skills, then `/impeccable init` writes PRODUCT.md
+  - [x] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · skills reviewed and installed, `docs/PRODUCT.md` written from your answers
   - [ ] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · code built; owed: your look on the iPhone 11
   - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
   - [ ] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · code built; owed: the 30 s iPhone run, recorded in `verify.md`

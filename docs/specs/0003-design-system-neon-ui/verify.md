@@ -47,7 +47,7 @@ _Steps derived from spec 0003 acceptance criteria and its Value sourcing table. 
 - [ ] `maestro test e2e/design-gallery.yaml` on a dev build (or `-e APP_ID=host.exp.Exponent` in Expo Go) → passes → AC-3, AC-6, AC-8, AC-13
 
 ## Owed before this feature can close
-- [ ] You read, then install `impeccable`, `expo-animation`, `game-ui-ux`, `mobile-app-ui-design`; then `/impeccable init` writes `docs/PRODUCT.md` → AC-2
+- [x] You read, then install `impeccable`, `expo-animation`, `game-ui-ux`, `mobile-app-ui-design`; then `/impeccable init` writes `docs/PRODUCT.md` → AC-2 (done 2026-12-02: each skill read before install and diffed after; `docs/PRODUCT.md` holds platform `adaptive` and the custom neon game UI commitment)
 - [ ] Build plan task 7: `/impeccable document` writes `docs/DESIGN.md` with the pinned frontmatter, plus the drift test → AC-2 (the banned names gallery test is already in `src/ui/gallery/__tests__/bannedNames.test.tsx`)
 - [ ] Gallery screenshots on the iPhone, Impeccable `critique` and `audit`, P0 and P1 fixed or waived, your sign off → AC-14
 
