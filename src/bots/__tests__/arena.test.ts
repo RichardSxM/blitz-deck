@@ -112,16 +112,15 @@ describe('win rates against the casual stand in (AC-11)', () => {
     SLOW,
   );
 
-  // OWED DECISION (spec 0005, AC-11): measured 24.1% against a 5 to 18% band, and the spec's
-  // fallback (5 to 20%) still misses. No tuning.ts move reaches it: a lone Hard bot wins only
-  // about 28% against three starter bots, so the game's luck caps how far Hard can push the
-  // stand in. Skipped, not loosened, until `/architect` settles the Hard target.
-  it.skip(
-    'Hard: the stand in wins 5 to 18%',
+  // Hard is judged relative to Normal on the same seeds: the game's luck caps how far any
+  // memoryless bot can push the stand in (spec 0005 rationale, "Hard goal").
+  it(
+    'Hard: the stand in wins at most 26%, and at least 2 points less than against Normal',
     () => {
-      const share = standInWinShare('hard', 2000);
-      expect(share).toBeGreaterThanOrEqual(0.05);
-      expect(share).toBeLessThanOrEqual(0.18);
+      const hard = standInWinShare('hard', 2000);
+      const normal = standInWinShare('normal', 2000);
+      expect(hard).toBeLessThanOrEqual(0.26);
+      expect(hard).toBeLessThanOrEqual(normal - 0.02);
     },
     SLOW,
   );

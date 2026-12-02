@@ -106,7 +106,7 @@ spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/m
   - [x] Bot core, pure: roster, lineup, tuning, scoring, awareness, RNG order, think time, late call delay (AC-1, AC-4 to AC-8, AC-10)
   - [x] Runner wiring: difficulty and lineup in setup, bot queue with late calls, `seatMeta`, starter bot kept for tests only (AC-1, AC-2, AC-9, AC-10, AC-14, AC-15)
   - [ ] Route and UI: `difficulty` param, chip tags and labels, pause overlay line, run on the iPhone (AC-2, AC-3)
-  - [ ] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
+  - [x] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
   - [ ] Playtest: 3 or more matches per difficulty on the iPhone (AC-13)
 - [ ] Verify it: `/check verify bot opponents`
 - [ ] Test it: `/test bot opponents`

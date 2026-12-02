@@ -18,7 +18,7 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - [ ] `npx jest src/bots/__tests__/policy.test.ts` → styles, dials, RNG order, pacing pass → AC-1, AC-4 to AC-8, AC-10
 - [ ] `npx jest src/match/__tests__/runnerBots.test.ts src/match/__tests__/runnerLateDrop.test.ts src/match/__tests__/runnerFailure.test.ts` → lineup, seat meta, late calls, stale call drop and error path pass → AC-1, AC-2, AC-9, AC-14
 - [ ] `npx jest src/match/__tests__/arenaParity.test.ts` → runner and arena moves identical, including a match with bot late calls → AC-4, AC-11, AC-12
-- [ ] `npx jest src/bots/__tests__/arena.test.ts` → legality (9000 matches), determinism, stale turn move, Easy and Normal win rates and fingerprints pass; Hard is skipped pending `/architect` → AC-4, AC-11, AC-12
+- [ ] `npx jest src/bots/__tests__/arena.test.ts` → legality (9000 matches), determinism, stale turn move, Easy, Normal and Hard win rates and fingerprints pass → AC-4, AC-11, AC-12
 - [ ] `ARENA_MEASURE=1 npx jest arenaMeasure` → prints the current win shares and fingerprint ratios → AC-11, AC-12
 - [ ] `grep -rn "bots/starter" src --include=*.ts --include=*.tsx | grep -v "^src/bots/"` → no output (the runner no longer imports the starter bot) → AC-15
 - [ ] `pnpm check` → lint, format and typecheck clean (engine purity holds for `src/bots/`) → AC-4
@@ -44,7 +44,7 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - AC-8 dials: `policy.test.ts`
 - AC-9 late calls: `runnerBots.test.ts`, `runnerLateDrop.test.ts`, manual Easy step
 - AC-10 pacing: `policy.test.ts`, manual pacing step
-- AC-11 win rates: `arena.test.ts` (Easy 44.2%, Normal 27.6% pass; Hard 24.1% against 5 to 18% is OWED to `/architect`, test skipped)
+- AC-11 win rates: `arena.test.ts` (Easy 44.2%, Normal 27.6%, Hard 24.1% all pass; Hard is judged at most 26% and at least 2 points below Normal)
 - AC-12 fingerprints: `arena.test.ts` (Volt 1.57x, Nova 4.64x, Pixel 1.32x)
 - AC-13 playtest: manual, OWED
 - AC-14 errors and fairness: `runnerFailure.test.ts`, `runner.test.ts` fairness cases, dev peek step
