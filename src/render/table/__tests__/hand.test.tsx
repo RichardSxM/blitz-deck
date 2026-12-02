@@ -26,7 +26,12 @@ async function publish(v: PlayerView) {
       status: 'playing',
       view: v,
       hints: legalPlays(v),
-      seatNames: ['You', 'Volt', 'Nova', 'Pixel'],
+      seatMeta: [
+        { name: 'You', tag: null },
+        { name: 'Volt', tag: 'Aggro' },
+        { name: 'Nova', tag: 'Careful' },
+        { name: 'Pixel', tag: 'Chaos' },
+      ],
     });
   });
 }

@@ -10,6 +10,8 @@ import { addBreadcrumb, reportMatchError } from '@/services/sentry';
 import { isProduction } from '@/services/variant';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
 
+import type { Difficulty } from '@/bots/types';
+
 import { createMatchRunner, type MatchRunner, type MatchSetup } from './runner';
 
 /**
@@ -17,7 +19,11 @@ import { createMatchRunner, type MatchRunner, type MatchSetup } from './runner';
  * timeline has subscribed, so the deal batch is never missed. Returns null until the runner
  * exists, and clears the store first, so the screen never paints the previous match.
  */
-export function useMatchRunner(seats: MatchSetup['seats'], seed?: number): MatchRunner | null {
+export function useMatchRunner(
+  seats: MatchSetup['seats'],
+  difficulty: Difficulty,
+  seed?: number,
+): MatchRunner | null {
   // The effect publishes the runner through a tiny external store, not React state.
   const [holder] = useState(() =>
     createStore<{ runner: MatchRunner | null }>(() => ({ runner: null })),
@@ -25,7 +31,7 @@ export function useMatchRunner(seats: MatchSetup['seats'], seed?: number): Match
 
   useEffect(() => {
     matchStore.setState(initialMatchState, true);
-    const setup: MatchSetup = { seats, preset: 'classic' };
+    const setup: MatchSetup = { seats, preset: 'classic', difficulty };
     if (seed !== undefined) setup.seed = seed;
     const created = createMatchRunner(setup, {
       clock: () => performance.now(),
@@ -42,7 +48,7 @@ export function useMatchRunner(seats: MatchSetup['seats'], seed?: number): Match
       created.dispose();
       holder.setState({ runner: null });
     };
-  }, [holder, seats, seed]);
+  }, [holder, seats, difficulty, seed]);
 
   return useStore(holder, (s) => s.runner);
 }

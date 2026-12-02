@@ -95,7 +95,7 @@ function PeekStrip({ seat, at, cards }: { seat: number; at: Point; cards: readon
 
 function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: number }) {
   const scale = useScale();
-  const name = useMatchStore((s) => s.seatNames[seat] ?? `Seat ${seat}`);
+  const name = useMatchStore((s) => s.seatMeta[seat]?.name ?? `Seat ${seat}`);
   const count = useMatchStore((s) => s.view?.seats[seat]?.handCount ?? 0);
   const active = useMatchStore((s) => s.view?.current === seat && s.status !== 'over');
   const alert = useMatchStore(
@@ -142,7 +142,7 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
 }
 
 export function Opponents({ timeline }: { timeline: Timeline }) {
-  const seats = useMatchStore((s) => s.seatNames.length);
+  const seats = useMatchStore((s) => s.seatMeta.length);
   const { shown } = useStore(timeline.store);
   if (seats < 2) return null;
   const anchors = opponentAnchors(seats);

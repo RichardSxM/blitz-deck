@@ -3,7 +3,9 @@
 // match store and pushes filtered event batches to the timeline, sending `settle` when each
 // batch's presentation budget elapses. Truth lives only here (Key invariants).
 
-import { starterPolicy, starterThinkMs } from '@/bots/starter';
+import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
+import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
+import type { BotId, Difficulty } from '@/bots/types';
 import {
   apply,
   cardOf,
@@ -26,7 +28,9 @@ import type {
   Move,
   MoveIntent,
   PlayMove,
+  Policy,
   RngState,
+  SeatMove,
 } from '@/engine';
 import {
   initialMatchState,
@@ -34,20 +38,28 @@ import {
   type MatchStatus,
   type MatchStoreApi,
   type ResultSummary,
+  type SeatMeta,
 } from '@/stores/matchStore';
 
 import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
 import { filterEvents, type EventBatch } from './events';
-import { seatNamesFor } from './roster';
 
 /** The human seat (Key invariants). Only this seat's view leaves `src/match/`. */
 export const HUMAN_SEAT = 0;
+export const HUMAN_NAME = 'You';
 
 export interface MatchSetup {
   seats: 2 | 3 | 4;
   preset: 'classic';
   /** A u32; with none the runner draws one. Restart and rematch always draw a new one. */
   seed?: number;
+  /** One per table (spec 0005, AC-2). */
+  difficulty: Difficulty;
+  /**
+   * Index 0 = seat 1. When absent the runner draws it once from the first session's seed and
+   * keeps it for restart and rematch; every session's `setup` carries it (AC-1).
+   */
+  lineup?: BotId[];
 }
 
 export interface MatchErrorContext {
@@ -119,14 +131,40 @@ interface Session {
   /** Index = seat; seat 0's stream is unused. */
   botRng: RngState[];
   timers: Record<TimerKey, Timer | null>;
-  /** The bot move waiting on the `bot` timer, already stamped. */
-  pendingBot: Move | null;
+  /**
+   * Bot moves already stamped, sorted by `at`, then `late` before `turn`, then seat. The `bot`
+   * timer is always armed for the head (spec 0005, Data model sketch).
+   */
+  botQueue: BotEntry[];
   /** What pause covered, restored on resume. */
   beforePause: { status: MatchStatus; overlay: MatchOverlay } | null;
   batchId: number;
 }
 
+/** A turn decision, or a late BLITZ! call (AC-9). */
+interface BotEntry {
+  kind: 'turn' | 'late';
+  move: SeatMove;
+}
+
+/** Queue order: `at`, then `late` before `turn`, then seat. */
+function entryBefore(a: BotEntry, b: BotEntry): boolean {
+  if (a.move.at !== b.move.at) return a.move.at < b.move.at;
+  if (a.kind !== b.kind) return a.kind === 'late';
+  return a.move.seat < b.move.seat;
+}
+
 type Published = { total: number };
+
+function seatMetaFor(lineup: readonly BotId[]): SeatMeta[] {
+  return [
+    { name: HUMAN_NAME, tag: null },
+    ...lineup.map((id) => {
+      const bot = botProfile(id);
+      return { name: bot.name, tag: bot.tag };
+    }),
+  ];
+}
 
 function needsColorId(id: CardId): boolean {
   const face = cardOf(id).face;
@@ -160,14 +198,29 @@ function resultSummary(
 }
 
 export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRunner {
-  if (![2, 3, 4].includes(setup.seats) || setup.preset !== 'classic') {
+  if (
+    ![2, 3, 4].includes(setup.seats) ||
+    setup.preset !== 'classic' ||
+    !isDifficulty(setup.difficulty)
+  ) {
     throw new Error(`createMatchRunner: bad setup ${JSON.stringify(setup)}`);
   }
+  if (
+    setup.lineup !== undefined &&
+    (setup.lineup.length !== setup.seats - 1 || !setup.lineup.every(isBotId))
+  ) {
+    throw new Error(`createMatchRunner: bad lineup ${JSON.stringify(setup.lineup)}`);
+  }
   const { store } = deps;
+  const { difficulty } = setup;
   const batchListeners = new Set<(batch: EventBatch) => void>();
   const shakeListeners = new Set<(target: ShakeTarget) => void>();
   let generation = 0;
   let session: Session | null = null;
+  /** Resolved once, from the first session's seed when not given, then kept (AC-1). */
+  let lineup: BotId[] | null = setup.lineup ? [...setup.lineup] : null;
+  /** Index = seat; seat 0 has none. Built with the lineup. */
+  let policies: (Policy | null)[] = [];
 
   // ---------------------------------------------------------------------------
   // Clock and timers (every target is active match time, never wall time)
@@ -210,8 +263,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   const timerCallbacks: Record<TimerKey, (s: Session) => void> = {
     deadline: onDeadlineTimer,
-    settle: (s) => runSettle(s, takeTimer(s, 'settle')),
-    bot: (s) => runBot(s, takeTimer(s, 'bot')),
+    settle: (s) => onRunnerTimer(s, 'settle'),
+    bot: (s) => onRunnerTimer(s, 'bot'),
     result: onResultTimer,
   };
 
@@ -257,7 +310,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   function fail(s: Session, error: unknown, where: string): void {
     if (store.getState().status === 'error') return;
     clearAllTimers(s);
-    s.pendingBot = null;
+    s.botQueue = [];
     s.heldTap = null;
     store.setState({ status: 'error', overlay: 'error', pendingPrism: null, blitzArmed: false });
     const err = error instanceof Error ? error : new Error(String(error));
@@ -317,7 +370,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const overEvent = events.find(
       (e): e is Extract<EngineEvent, { type: 'matchOver' }> => e.type === 'matchOver',
     );
-    if (overEvent) result = resultSummary(overEvent, s.state, prev.seatNames);
+    if (overEvent) {
+      const names = prev.seatMeta.map((m) => m.name);
+      result = resultSummary(overEvent, s.state, names);
+    }
 
     store.setState({
       status,
@@ -335,7 +391,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       clearTimer(s, 'settle');
       clearTimer(s, 'bot');
       clearTimer(s, 'deadline');
-      s.pendingBot = null;
+      s.botQueue = [];
       setTimer(s, 'result', overEvent.at + RESULT_DELAY_MS);
     }
 
@@ -390,32 +446,34 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   /**
-   * Runs the runner's own moves (a settle or a bot move) due at or before `until`, earliest
-   * first. Timers can fire late, so a later move (a tick, a human tap) must never overtake
-   * one of them: it would push `state.now` past it and the engine would reject it as stale.
+   * Runs the runner's own moves (settles and queued bot moves) due at or before `until`,
+   * earliest first; at equal times a settle goes first, then the queue in its order. Timers
+   * can fire late, so a later move (a tick, a human tap) must never overtake one of them: it
+   * would push `state.now` past it and the engine would reject it as stale.
    */
   function catchUp(s: Session, until: number): void {
     for (;;) {
       if (s.state.phase !== 'playing') return;
       const settle = s.timers.settle?.targetActiveMs ?? Infinity;
-      const bot = s.timers.bot?.targetActiveMs ?? Infinity;
-      const next = Math.min(settle, bot);
-      if (next > until) return;
+      const bot = s.botQueue[0]?.move.at ?? Infinity;
+      if (Math.min(settle, bot) > until) return;
       if (settle <= bot) runSettle(s, takeTimer(s, 'settle'));
-      else runBot(s, takeTimer(s, 'bot'));
+      else runBotEntry(s);
     }
   }
 
   /**
-   * Due runner moves first, then due ticks, then the move, then publish, then re-arm the
-   * deadline. Returns null when the match ended before the move, else its apply result.
+   * Due runner moves first (unless the caller is `catchUp` itself), then due ticks, then the
+   * move, then publish, then re-arm the deadline. Returns null when the match ended before
+   * the move, else its apply result.
    */
   function pump(
     s: Session,
     move: Move,
     kind: 'seat' | 'settle',
+    caughtUp = false,
   ): (ApplyResult & { published?: Published }) | null {
-    catchUp(s, move.at);
+    if (!caughtUp) catchUp(s, move.at);
     pumpTicks(s, move.at);
     if (s.state.phase !== 'playing') return null;
     const result = applyMove(s, move);
@@ -446,20 +504,78 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (s.state.phase === 'playing') armDeadline(s);
   }
 
+  /**
+   * The `settle` and `bot` timers run everything due by now, in order. A callback that fires
+   * before its target (an early wall timer, or a stale handle for a target that moved) only
+   * re-arms, so nothing ever runs ahead of its time.
+   */
+  function onRunnerTimer(s: Session, key: 'settle' | 'bot'): void {
+    const t = s.timers[key];
+    if (!t) return;
+    const now = activeNow(s);
+    if (t.targetActiveMs > now) {
+      armHandle(s, key);
+      return;
+    }
+    catchUp(s, now);
+  }
+
   function runSettle(s: Session, target: number | null): void {
     if (target === null) return;
     const at = Math.max(s.state.now, target);
-    const result = pump(s, { type: 'settle', at }, 'settle');
+    const result = pump(s, { type: 'settle', at }, 'settle', true);
     if (result === null) return;
     if (!result.ok) throw new Error(`settle at ${at} rejected: ${result.error}`);
     afterSettle(s, at);
   }
 
-  function runBot(s: Session, target: number | null): void {
-    const move = s.pendingBot;
-    s.pendingBot = null;
-    if (target === null || !move) return;
-    const result = pump(s, move, 'seat');
+  // ---------------------------------------------------------------------------
+  // The bot queue (spec 0005, AC-9, Data model sketch)
+
+  /** Points the one `bot` timer at the queue head, or clears it. */
+  function rearmBot(s: Session): void {
+    const head = s.botQueue[0];
+    if (!head) {
+      clearTimer(s, 'bot');
+      return;
+    }
+    const t = s.timers.bot;
+    if (
+      t &&
+      t.targetActiveMs === head.move.at &&
+      (t.handle !== null || s.clock.pausedAtMs !== null)
+    )
+      return;
+    setTimer(s, 'bot', head.move.at);
+  }
+
+  function enqueueBot(s: Session, entry: BotEntry): void {
+    const i = s.botQueue.findIndex((e) => entryBefore(entry, e));
+    if (i < 0) s.botQueue.push(entry);
+    else s.botQueue.splice(i, 0, entry);
+    rearmBot(s);
+  }
+
+  /** A late call still counts only while the seat may call and its window is open at `at`. */
+  function lateCallValid(s: Session, seat: number, at: number): boolean {
+    if (!legalPlays(view(s.state, seat)).canCallBlitz) return false;
+    return s.state.blitzWindows.some(
+      (w) => w.seat === seat && w.deadline !== null && w.deadline > at,
+    );
+  }
+
+  /** Runs the queue head (called from `catchUp`, which already ran everything due before it). */
+  function runBotEntry(s: Session): void {
+    const entry = s.botQueue.shift();
+    rearmBot(s);
+    if (!entry) return;
+    const move = entry.move;
+    if (entry.kind === 'late') {
+      // After catch up and due ticks, right before apply; a stale call is dropped, never an error.
+      pumpTicks(s, move.at);
+      if (s.state.phase !== 'playing' || !lateCallValid(s, move.seat, move.at)) return;
+    }
+    const result = pump(s, move, 'seat', true);
     if (result === null) return;
     if (!result.ok) {
       throw new Error(`bot move ${JSON.stringify(move)} rejected: ${result.error}`);
@@ -475,8 +591,31 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   // ---------------------------------------------------------------------------
   // Turn hand off after a settle
 
+  function botStream(s: Session, seat: number): RngState {
+    const rng = s.botRng[seat];
+    if (!rng) throw new Error(`no bot stream for seat ${seat}`);
+    return rng;
+  }
+
+  /**
+   * Late BLITZ! rolls (AC-9): each bot seat whose window this settle opened and which has not
+   * called draws `lateCallDelay`, in seat order, before any turn decision at this settle.
+   */
+  function rollLateCalls(s: Session, at: number): void {
+    const opened = at + s.state.rules.blitzCallMs;
+    for (let seat = 1; seat < s.state.seats.length; seat++) {
+      if (!s.state.blitzWindows.some((w) => w.seat === seat && w.deadline === opened)) continue;
+      if (s.state.seats[seat]?.calledBlitz) continue;
+      if (s.botQueue.some((e) => e.kind === 'late' && e.move.seat === seat)) continue;
+      const delay = lateCallDelay(difficulty, botStream(s, seat));
+      if (delay === null) continue;
+      enqueueBot(s, { kind: 'late', move: { type: 'callBlitz', seat, at: at + delay } });
+    }
+  }
+
   function afterSettle(s: Session, at: number): void {
     if (s.state.phase !== 'playing') return;
+    rollLateCalls(s, at);
     const seat = s.state.current;
     const stage = s.state.turn.stage;
     if (stage !== 'choose' && stage !== 'drawnDecision') return;
@@ -484,13 +623,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       applyHeldTap(s, at);
       return;
     }
-    const rng = s.botRng[seat];
-    if (!rng) throw new Error(`no bot stream for seat ${seat}`);
-    const intent = starterPolicy(view(s.state, seat), rng);
-    if (!intent) throw new Error(`starter bot on seat ${seat} passed on its own turn`);
-    const moveAt = at + starterThinkMs(rng);
-    s.pendingBot = { ...intent, at: moveAt } as Move;
-    setTimer(s, 'bot', moveAt);
+    const rng = botStream(s, seat);
+    const policy = policies[seat];
+    const id = lineup?.[seat - 1];
+    if (!policy || !id) throw new Error(`no bot for seat ${seat}`);
+    const v = view(s.state, seat);
+    const intent = policy(v, rng);
+    if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
+    // The think time comes from the same stream, right after the decision (AC-10).
+    const moveAt = at + botThinkMs(id, v, rng);
+    enqueueBot(s, { kind: 'turn', move: { ...intent, at: moveAt } as SeatMove });
   }
 
   function applyHeldTap(s: Session, at: number): void {
@@ -570,11 +712,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   function newSession(seed: number): void {
     generation += 1;
+    if (!lineup) lineup = drawLineup(seed, (setup.seats - 1) as 1 | 2 | 3);
+    const seated = lineup;
+    if (policies.length === 0) {
+      policies = [null, ...seated.map((id) => makeBotPolicy(id, difficulty))];
+    }
     const rules = resolveRules(setup.preset, { seats: setup.seats });
     const created = createMatch({ seed, rules });
     const s: Session = {
       generation,
-      setup,
+      setup: { ...setup, difficulty, lineup: [...seated] },
       seed,
       state: created.state,
       moves: [],
@@ -582,12 +729,12 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       heldTap: null,
       botRng: created.state.seats.map((_, seat) => seedRng(deriveSeed(seed, seat))),
       timers: { deadline: null, settle: null, bot: null, result: null },
-      pendingBot: null,
+      botQueue: [],
       beforePause: null,
       batchId: 0,
     };
     session = s;
-    store.setState({ ...initialMatchState, seatNames: seatNamesFor(setup.seats) }, true);
+    store.setState({ ...initialMatchState, seatMeta: seatMetaFor(seated), difficulty }, true);
     guarded(s.generation, 'start', () => {
       const { total } = publish(s, 0, created.events, 'create');
       setTimer(s, 'settle', 0 + total);

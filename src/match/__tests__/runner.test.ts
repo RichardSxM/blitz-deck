@@ -321,7 +321,9 @@ describe('rematch race (AC-12, AC-13)', () => {
     racy.runner.restart();
     playUntil(racy, () => false, { maxMs: 20_000 });
 
-    const clean = makeHarness({ seed: 500 });
+    // Restart keeps the lineup drawn for the first session (spec 0005, AC-1).
+    const lineup = racy.runner.replay()!.setup.lineup;
+    const clean = makeHarness({ seed: 500, lineup });
     clean.runner.start();
     playUntil(clean, () => false, { maxMs: 20_000 });
 

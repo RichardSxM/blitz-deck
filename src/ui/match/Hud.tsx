@@ -204,7 +204,7 @@ function PenaltyBadge() {
   const amount = useMatchStore((s) =>
     s.status === 'over' ? null : (s.view?.penalty?.amount ?? null),
   );
-  const target = useMatchStore((s) => (s.view ? (s.seatNames[s.view.current] ?? '') : ''));
+  const target = useMatchStore((s) => (s.view ? (s.seatMeta[s.view.current]?.name ?? '') : ''));
   const scale = useScale();
   const motion = useMotion();
   const pop = useSharedValue(1);

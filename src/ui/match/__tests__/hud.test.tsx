@@ -225,7 +225,12 @@ describe('HUD', () => {
       status: 'playing',
       view: v,
       hints: legalPlays(v),
-      seatNames: ['You', 'Volt', 'Nova', 'Pixel'],
+      seatMeta: [
+        { name: 'You', tag: null },
+        { name: 'Volt', tag: 'Aggro' },
+        { name: 'Nova', tag: 'Careful' },
+        { name: 'Pixel', tag: 'Chaos' },
+      ],
     });
 
     expect(screen.getByTestId('color-ring').props.accessibilityLabel).toBe(ringLabel('b'));
@@ -243,7 +248,15 @@ describe('HUD', () => {
   it('hides the badge with no stack pending', async () => {
     await render(<HudOverlay />);
     const v = { ...baseView(), penalty: null };
-    await publish({ status: 'playing', view: v, hints: legalPlays(v), seatNames: ['You', 'A'] });
+    await publish({
+      status: 'playing',
+      view: v,
+      hints: legalPlays(v),
+      seatMeta: [
+        { name: 'You', tag: null },
+        { name: 'A', tag: 'Aggro' },
+      ],
+    });
     expect(screen.queryByTestId('penalty-badge')).toBeNull();
   });
 });

@@ -133,22 +133,31 @@ describe('useMatchRunner', () => {
 
   it('creates one runner for the requested table and seed, with the previous match cleared', async () => {
     await act(async () => matchStore.setState({ status: 'over', overlay: 'result' }));
-    const { result } = await renderHook(() => useMatchRunner(4, 77));
+    const { result } = await renderHook(() => useMatchRunner(4, 'hard', 77));
 
     expect(create).toHaveBeenCalledTimes(1);
-    expect(create.mock.calls[0]?.[0]).toEqual({ seats: 4, preset: 'classic', seed: 77 });
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      seats: 4,
+      preset: 'classic',
+      difficulty: 'hard',
+      seed: 77,
+    });
     expect(result.current).toBe(created(0));
     expect(matchStore.getState().overlay).toBe('none');
     expect(matchStore.getState().status).not.toBe('over');
   });
 
   it('leaves the seed out when none is given, so the runner draws a fresh one', async () => {
-    await renderHook(() => useMatchRunner(3));
-    expect(create.mock.calls[0]?.[0]).toEqual({ seats: 3, preset: 'classic' });
+    await renderHook(() => useMatchRunner(3, 'normal'));
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      seats: 3,
+      preset: 'classic',
+      difficulty: 'normal',
+    });
   });
 
   it('disposes the runner on unmount', async () => {
-    const { unmount } = await renderHook(() => useMatchRunner(4, 1));
+    const { unmount } = await renderHook(() => useMatchRunner(4, 'normal', 1));
     const dispose = jest.spyOn(created(0), 'dispose');
     await unmount();
     expect(dispose).toHaveBeenCalledTimes(1);
@@ -156,7 +165,7 @@ describe('useMatchRunner', () => {
 
   it('swaps in a new runner when the seed changes, disposing the old one', async () => {
     const { result, rerender } = await renderHook(
-      ({ seed }: { seed: number }) => useMatchRunner(4, seed),
+      ({ seed }: { seed: number }) => useMatchRunner(4, 'normal', seed),
       { initialProps: { seed: 1 } },
     );
     const first = created(0);
@@ -171,7 +180,7 @@ describe('useMatchRunner', () => {
   });
 
   it('sends runner failures to the Sentry match report', async () => {
-    await renderHook(() => useMatchRunner(4, 9));
+    await renderHook(() => useMatchRunner(4, 'normal', 9));
     const deps = create.mock.calls[0]?.[1] as Parameters<typeof createMatchRunner>[1];
     const capture = Sentry.captureException as jest.Mock;
     capture.mockClear();
@@ -181,7 +190,7 @@ describe('useMatchRunner', () => {
     deps.report(error, {
       where: 'pump',
       seed: 9,
-      setup: { seats: 4, preset: 'classic' } satisfies MatchSetup,
+      setup: { seats: 4, preset: 'classic', difficulty: 'normal' } satisfies MatchSetup,
       engineVersion: 1,
       moves: [],
     });

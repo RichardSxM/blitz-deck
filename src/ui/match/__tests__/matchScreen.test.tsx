@@ -17,7 +17,7 @@ function makeRunner(seed: number): MatchRunner {
   matchStore.setState(initialMatchState, true);
   let next = seed;
   return createMatchRunner(
-    { seats: 4, preset: 'classic', seed },
+    { seats: 4, preset: 'classic', difficulty: 'normal', seed },
     {
       clock: () => performance.now(),
       setTimer: (fn, ms) => setTimeout(fn, ms),

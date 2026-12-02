@@ -10,14 +10,18 @@ function goHome() {
   else router.replace('/');
 }
 
-/** `/match?seats=2|3|4&seed=<u32>` (spec 0004, AC-1). Swipe back is off in `_layout.tsx`. */
+/**
+ * `/match?seats=2|3|4&difficulty=easy|normal|hard&seed=<u32>` (spec 0004, AC-1; spec 0005,
+ * AC-2). Swipe back is off in `_layout.tsx`.
+ */
 export default function MatchRoute() {
-  const params = useLocalSearchParams<{ seats?: string; seed?: string }>();
-  const { seats, seed } = parseMatchParams(params);
-  const runner = useMatchRunner(seats, seed);
+  const params = useLocalSearchParams<{ seats?: string; seed?: string; difficulty?: string }>();
+  const { seats, seed, difficulty } = parseMatchParams(params);
+  const runner = useMatchRunner(seats, difficulty, seed);
 
   if (!runner) return null;
-  return <MatchScreen key={String(seats) + String(seed)} runner={runner} onHome={goHome} />;
+  const key = `${seats}:${difficulty}:${String(seed)}`;
+  return <MatchScreen key={key} runner={runner} onHome={goHome} />;
 }
 
 /** A render crash on `/match` shows the same glitch panel (spec 0004, AC-14). */

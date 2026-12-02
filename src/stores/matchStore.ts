@@ -4,7 +4,10 @@
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import type { Difficulty } from '@/bots/types';
 import type { CardId, LegalPlays, MatchEndReason, PlayerView, Seat } from '@/engine';
+
+export type { Difficulty };
 
 export type MatchStatus = 'dealing' | 'playing' | 'paused' | 'over' | 'error';
 export type MatchOverlay = 'none' | 'colorPicker' | 'pause' | 'result' | 'error';
@@ -25,11 +28,20 @@ export interface ResultSummary {
   youWon: boolean;
 }
 
+/** Who sits in a seat (spec 0005): seat 0 is "You" with no tag, bots carry their style tag. */
+export interface SeatMeta {
+  name: string;
+  tag: string | null;
+}
+
 export interface MatchStoreState {
   status: MatchStatus;
   view: PlayerView | null;
   hints: LegalPlays | null;
-  seatNames: string[];
+  /** Index = seat. */
+  seatMeta: SeatMeta[];
+  /** The table's one difficulty (spec 0005, AC-2). */
+  difficulty: Difficulty;
   overlay: MatchOverlay;
   pendingPrism: CardId | null;
   blitzArmed: boolean;
@@ -43,7 +55,8 @@ export const initialMatchState: MatchStoreState = {
   status: 'dealing',
   view: null,
   hints: null,
-  seatNames: [],
+  seatMeta: [],
+  difficulty: 'normal',
   overlay: 'none',
   pendingPrism: null,
   blitzArmed: false,

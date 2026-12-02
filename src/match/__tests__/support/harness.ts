@@ -86,7 +86,7 @@ export function makeHarness(
   const reports: Harness['reports'] = [];
   const crumbs: Harness['crumbs'] = [];
   const runner = createMatchRunner(
-    { seats: 4, preset: 'classic', ...setup },
+    { seats: 4, preset: 'classic', difficulty: 'normal', ...setup },
     {
       clock: sched.clock,
       setTimer: sched.setTimer,

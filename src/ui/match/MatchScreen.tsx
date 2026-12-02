@@ -37,7 +37,7 @@ const onJankStats = isProduction ? undefined : matchJankStats.set;
 
 function ActionRow({ runner }: { runner: MatchRunner }) {
   const scale = useScale();
-  const name = useMatchStore((s) => s.seatNames[0] ?? 'You');
+  const name = useMatchStore((s) => s.seatMeta[0]?.name ?? 'You');
   const count = useMatchStore((s) => s.view?.hand.length ?? 0);
   const active = useMatchStore((s) => s.view?.current === 0 && s.status !== 'over');
   const alert = useMatchStore(
