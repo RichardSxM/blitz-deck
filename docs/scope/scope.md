@@ -91,7 +91,7 @@ spec [0004](../specs/0004-match-table/index.md) · code in `src/match/`, `src/bo
 - [ ] Build it: `/develop match table`
   - [x] Starter bots and headless runner: pump, publish, budget, held tap, pause, errors, Jest over many seeds (AC-9, AC-10, AC-11, AC-14, AC-15, AC-16)
   - [x] Playable table on your iPhone: `/match`, temp Play button, tap to play and draw, flights, plain result with Rematch (AC-1, AC-2, AC-3, AC-5, AC-6, AC-13)
-  - [ ] Full interaction: flick, Prism picker, Keep, BLITZ! both ways, early tap, two row hand, 2 and 3 seats, turn banner (AC-3 to AC-7, AC-10)
+  - [x] Full interaction: flick, Prism picker, Keep, BLITZ! both ways, early tap, two row hand, 2 and 3 seats, turn banner (AC-3 to AC-7, AC-10)
   - [ ] HUD, feel and safety: color ring, arrows, penalty badge, callouts, win burst, full result, pause, error panel, dev peek (AC-2, AC-8, AC-12 to AC-15, AC-17, AC-18)
   - [ ] Proof: component tests, Maestro flow written, iPhone checklist and perf run, Impeccable critique (AC-17, AC-18)
 - [ ] Verify it: `/check verify match table`

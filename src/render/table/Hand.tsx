@@ -1,10 +1,12 @@
 /**
- * Your hand (spec 0004, AC-3 to AC-5): auto sorted, one fanned row, every card tappable. Each
- * card slides to its slot on the UI thread; a card drawn from the pile makes the flight itself
- * when it mounts. Taps are stamped on the JS thread the moment they arrive (AC-16).
+ * Your hand (spec 0004, AC-3 to AC-6): auto sorted, one fanned row or staggered rows, every card
+ * playable by a tap or an upward flick. Each card slides to its slot on the UI thread; a card
+ * drawn from the pile makes the flight itself when it mounts, and while it waits on Keep it sits
+ * raised. Taps and flicks are stamped on the JS thread the moment they arrive (AC-16).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,6 +14,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import type { CardId } from '@/engine';
 import type { MatchRunner } from '@/match/runner';
@@ -27,11 +30,18 @@ import {
   type CardStateName,
 } from '@/ui/theme';
 
-import { handSlots, sortHand, type Slot } from './layout';
+import { DRAWN_RAISE, handSlots, sortHand, type Slot } from './layout';
 import type { Timeline } from './timeline';
 
 const MD = size.card.md;
 const SHAKE = 6;
+
+/**
+ * Upward flick (AC-5), in points: the pan starts once the finger moves up `start`, and plays
+ * on release past `distance` or faster than `velocity` upward. Sideways drags fail, so they
+ * never steal a tap on a neighbor.
+ */
+const FLICK = { start: 12, distance: 48, velocity: 650, sideways: 28 } as const;
 
 interface HandCardProps {
   cardId: CardId;
@@ -54,7 +64,41 @@ function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: H
   const rotate = useSharedValue(arrival ? 0 : slot.rotate);
   const opacity = useSharedValue(arrival ? 0 : 1);
   const shake = useSharedValue(0);
+  /** Finger lift during a flick, in points (zero or negative). */
+  const lift = useSharedValue(0);
+  /** 1 once this touch became a drag, so the press it ends never also counts as a tap. */
+  const dragged = useSharedValue(0);
   const arrived = useRef(arrival === undefined);
+
+  const settleBack = motion.spring('snappy');
+  const pan = usePanGesture({
+    activeOffsetY: -FLICK.start,
+    failOffsetX: [-FLICK.sideways, FLICK.sideways],
+    onBegin: () => {
+      'worklet';
+      dragged.set(0);
+    },
+    onActivate: () => {
+      'worklet';
+      dragged.set(1);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      lift.set(Math.min(0, e.translationY));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY <= -FLICK.distance || e.velocityY <= -FLICK.velocity) {
+        scheduleOnRN(onTap, cardId);
+      }
+      lift.set(animateTo(0, settleBack));
+    },
+  });
+
+  const onPress = () => {
+    if (dragged.get() === 1) return;
+    onTap(cardId);
+  };
 
   useEffect(() => {
     if (!arrived.current && arrival) {
@@ -94,16 +138,18 @@ function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: H
     opacity: opacity.get(),
     transform: [
       { translateX: (x.get() + shake.get()) * scale - w / 2 },
-      { translateY: y.get() * scale - h / 2 },
+      { translateY: y.get() * scale - h / 2 + lift.get() },
       { rotateZ: `${rotate.get()}deg` },
     ],
   }));
 
   return (
     <Animated.View style={[styles.card, { width: w, height: h, zIndex: order }, style]}>
-      <Pressable accessible={false} onPress={() => onTap(cardId)} style={StyleSheet.absoluteFill}>
-        <Card cardId={cardId} faceUp size="md" state={state} testID={`card-${cardId}`} />
-      </Pressable>
+      <GestureDetector gesture={pan}>
+        <Pressable accessible={false} onPress={onPress} style={StyleSheet.absoluteFill}>
+          <Card cardId={cardId} faceUp size="md" state={state} testID={`card-${cardId}`} />
+        </Pressable>
+      </GestureDetector>
     </Animated.View>
   );
 }
@@ -130,6 +176,8 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const yours = view.current === 0;
   const deciding = view.turn.stage === 'choose' || view.turn.stage === 'drawnDecision';
   const playable = new Set(yours && deciding ? (hints?.playable ?? []) : []);
+  // AC-6: the drawn card waiting on Keep sits raised above its slot, drawn on top.
+  const raised = yours && view.turn.stage === 'drawnDecision' ? view.drawnCard : null;
   const onTap = (cardId: CardId) => runner.tapCard(cardId, performance.now());
 
   return (
@@ -139,14 +187,16 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       testID="hand"
     >
       {order.map((cardId, i) => {
-        const slot = slots[i];
-        if (!slot) return null;
+        const base = slots[i];
+        if (!base) return null;
+        const up = cardId === raised;
+        const slot = up ? { ...base, y: base.y - DRAWN_RAISE, rotate: 0 } : base;
         return (
           <HandCard
             key={`${generation}-${cardId}`}
             cardId={cardId}
             slot={slot}
-            order={i}
+            order={up ? order.length : i}
             state={playable.has(cardId) ? 'playable' : 'rest'}
             shakeToken={shake?.id === cardId ? shake.n : 0}
             timeline={timeline}

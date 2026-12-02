@@ -21,6 +21,7 @@ import { BlitzButton } from './BlitzButton';
 import { ColorPicker } from './ColorPicker';
 import { ErrorPanel } from './ErrorPanel';
 import { ResultPanel } from './ResultPanel';
+import { TurnBanner } from './TurnBanner';
 
 const KEEP_WIDTH = 104;
 
@@ -84,6 +85,7 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           testID="match-table"
         >
           <Table runner={runner} />
+          <TurnBanner />
           <ActionRow runner={runner} />
           <ColorPicker runner={runner} />
           <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />

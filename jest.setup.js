@@ -16,6 +16,9 @@ jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock
   Object.getPrototypeOf(createJSReanimatedModule()).setCSSEventHandler = () => undefined;
 }
 
+// Gesture Handler's official Jest setup: the v3 host detector renders as a plain View.
+require('react-native-gesture-handler/jestSetup');
+
 jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   wrap: (component) => component,

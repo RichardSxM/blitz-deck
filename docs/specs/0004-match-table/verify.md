@@ -59,3 +59,25 @@ _Steps for the skateboard table, from AC-1, AC-2, AC-3, AC-5, AC-6, AC-13 and th
 
 ### Acceptance criteria coverage
 - AC-1 → Commands 2; Device 1, 16 · AC-2 → Device 3, 12 · AC-3 → Commands 2; Device 4, 5 · AC-4 → Device 6 · AC-5 → Commands 2; Device 7, 8 · AC-6 → Device 9, 10 · AC-7 (lit and armed only) → Device 11 · AC-12 (swipe back only) → Device 2 · AC-13 → Commands 2; Device 13, 14, 15
+
+## Build task 4: full interaction (added 2026-12-02)
+
+_Steps for the flick, the BLITZ! states, the banner, the held draw tap, the two row hand and the 2 and 3 seat layouts, from AC-2 to AC-7 and AC-10 and the Value sourcing rows they touch. They add to the device steps above; `/check verify` runs these, `/test` locks the durable ones._
+
+### Commands
+- [ ] `pnpm check` → lint (zero warnings), Prettier and typecheck pass → all
+- [ ] `npx jest src/render/table src/ui/match` → one row up to 12 cards and two rows at 13, strips at least `hand.minStrip` and every card on the table up to 60 cards, adjacent rows staggered by half a step; BLITZ! disabled, lit (not selected), armed (`selected` true), late ("call it now") with `blitz-countdown` only once the deadline is set; "Your turn" announced once per turn key → AC-3, AC-4, AC-7
+
+### Device (iPhone 11, Expo Go, `pnpm start:go`)
+- [ ] Flick a playable card up fast → it plays; drag one up slowly less than about a card's half height and let go → it springs back, nothing is sent; drag sideways across the hand → nothing plays → AC-5
+- [ ] Flick a Prism up → the color picker opens (no play until a color is picked) → AC-5
+- [ ] At 2 cards with one playable, tap BLITZ! → it holds its flare; with VoiceOver on it reads "BLITZ!, armed", selected; play → the `blitz` flag is sent (no penalty at 1 card) → AC-7 (Value sourcing: BLITZ! lit, `blitz` flag)
+- [ ] Play to 1 card unarmed → the button pulses at once; a Magenta ring appears when your turn settles and drains in about 2 s; tap before it empties → BLITZ! is called, no penalty → AC-7 (Value sourcing: BLITZ! pulsing)
+- [ ] Watch several turns → "Your turn" sweeps across once at each turn start, not again after you draw; VoiceOver announces "Your turn" → AC-4 (Value sourcing: turn banner)
+- [ ] Turn on Reduce Motion, relaunch → the banner fades in place instead of sweeping, the BLITZ! pulse stops, the ring still drains → AC-4, AC-17
+- [ ] Tap the draw pile while the card before your turn is still landing → you draw the moment your turn opens; tap Keep during the settle after a draw → nothing happens beyond a shake → AC-10
+- [ ] Draw a playable card → it sits raised above its slot, on top of its neighbors, until you play or keep it → AC-6
+- [ ] Deep link `exp://<Metro address>/--/match?seats=2` → one opponent at top center; `seats=3` → opponents top left and top right; play a few turns in each → AC-2
+
+### Acceptance criteria coverage
+- AC-2 → Device 9 · AC-3 → Commands 2 · AC-4 → Commands 2; Device 5, 6 · AC-5 → Device 1, 2 · AC-6 → Device 8 · AC-7 → Commands 2; Device 3, 4 · AC-10 → Device 7 · AC-17 (banner and pulse under Reduce Motion) → Device 6

@@ -35,6 +35,9 @@ export const KEEP = { x: PILES.draw.x, y: 476 } as const satisfies Point;
 /** Your own chip (bottom left) and the BLITZ! button (bottom right), in the action row. */
 export const ACTION_ROW = { top: 528, side: 16 } as const;
 
+/** The "Your turn" banner: a band across the table, above the piles (Layout zones). */
+export const BANNER = { y: 296, height: 52 } as const;
+
 /** Color picker buttons fan around the discard on the diagonals. */
 export const PICKER = { radius: 92, button: 56 } as const;
 
@@ -53,28 +56,83 @@ export function seatAnchor(seats: number, seat: number): Point {
   return opponentAnchors(seats)[seat] ?? { x: TABLE.width / 2, y: TABLE.height / 2 };
 }
 
-/** One fanned row (AC-3, Release 1: the two row split arrives with build task 4). */
+/** Horizontal room for card centers in one row. */
+const HAND_USABLE = TABLE.width - HAND.side * 2 - MD.width;
+
+/** The hand zone (Layout zones: y 620 to the bottom), as card centers. */
+const HAND_BACK_MIN = 620 + MD.height / 2;
+const HAND_FRONT_MAX = TABLE.height - MD.height / 2 - HAND.arc;
+
+/** How far the drawn card waiting on Keep sits above its slot (AC-6). */
+export const DRAWN_RAISE = 18;
+
+/**
+ * Rows the hand needs (AC-3): one up to `hand.rowMax` cards, then two staggered rows, and a
+ * third only when two would leave a strip under `hand.minStrip`.
+ */
+export function handRows(count: number): number {
+  if (count <= handTokens.rowMax) return 1;
+  let rows = 2;
+  while (rows < count && rowStep(Math.ceil(count / rows), rows) < handTokens.minStrip) rows += 1;
+  return rows;
+}
+
+/** Card spacing in a row. Several rows leave half a step for the stagger. */
+function rowStep(longest: number, rows: number): number {
+  if (longest <= 1) return 0;
+  const steps = rows === 1 ? longest - 1 : longest;
+  return Math.min(MD.width + HAND.gap, HAND_USABLE / steps);
+}
+
+/** Cards per row, back row first. Back rows take the extra cards. */
+function rowCounts(count: number, rows: number): number[] {
+  const base = Math.floor(count / rows);
+  const extra = count % rows;
+  return Array.from({ length: rows }, (_, j) => base + (j < extra ? 1 : 0));
+}
+
+/**
+ * Hand slots in display order (AC-3). One fanned row, or several staggered rows `hand.rowGap`
+ * apart: the first cards go to the back row, so later (front) cards draw on top.
+ */
 export function handSlots(count: number): Slot[] {
   if (count <= 0) return [];
-  const usable = TABLE.width - HAND.side * 2 - MD.width;
-  const step = count === 1 ? 0 : Math.min(MD.width + HAND.gap, usable / (count - 1));
-  const mid = (count - 1) / 2;
-  const spread = Math.min(1, count / 6);
-  return Array.from({ length: count }, (_, i) => {
-    const t = mid === 0 ? 0 : (i - mid) / mid;
-    return {
-      x: TABLE.width / 2 + (i - mid) * step,
-      y: HAND.y + t * t * HAND.arc * spread,
-      rotate: t * Math.min(HAND.maxAngle, count * 1.5),
-    };
+  const rows = handRows(count);
+  const counts = rowCounts(count, rows);
+  const step = rowStep(counts[0] ?? count, rows);
+  // Rows tighten past `hand.rowGap` only when a huge hand would otherwise leave the zone.
+  const gap =
+    rows > 1 ? Math.min(handTokens.rowGap, (HAND_FRONT_MAX - HAND_BACK_MIN) / (rows - 1)) : 0;
+  const frontY = Math.min(HAND.y + ((rows - 1) * gap) / 2, HAND_FRONT_MAX);
+  const slots: Slot[] = [];
+  let prevFrac = -1;
+  counts.forEach((n, j) => {
+    const mid = (n - 1) / 2;
+    // Bricks: a row whose cards would line up with the row behind shifts half a step,
+    // alternating sides so the hand stays centered.
+    const frac = (mid % 1) * 2;
+    const shift = rows > 1 && frac === prevFrac ? (step / 2) * (j % 2 === 0 ? -1 : 1) : 0;
+    prevFrac = shift === 0 ? frac : 1 - frac;
+    const y = frontY - (rows - 1 - j) * gap;
+    const spread = Math.min(1, n / 6);
+    const angle = Math.min(HAND.maxAngle, n * 1.5) / rows;
+    for (let i = 0; i < n; i++) {
+      const t = mid === 0 ? 0 : (i - mid) / mid;
+      slots.push({
+        x: TABLE.width / 2 + (i - mid) * step + shift,
+        y: y + (t * t * HAND.arc * spread) / rows,
+        rotate: t * angle,
+      });
+    }
   });
+  return slots;
 }
 
 /** The strip each card keeps visible, so tests can hold it to `hand.minStrip`. */
 export function handStrip(count: number): number {
   if (count <= 1) return MD.width;
-  const usable = TABLE.width - HAND.side * 2 - MD.width;
-  return Math.min(MD.width, usable / (count - 1));
+  const rows = handRows(count);
+  return Math.min(MD.width, rowStep(Math.ceil(count / rows), rows));
 }
 
 export const HAND_ROW_MAX = handTokens.rowMax;

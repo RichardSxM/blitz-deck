@@ -199,7 +199,7 @@ A neon tube outline with a glowing label. On press it flares (glow 0.55 to 1.0, 
 - **Primary** (height 52): Cyan tube and label.
 - **Secondary** (height 48): Violet Edge tube, Lavender Ink label.
 - **Icon** (height 44, round): Violet Edge tube, a Phosphor icon, and a required spoken label.
-- **Blitz** (height 68): Magenta tube, Chakra Petch 700 label with wide letter spacing, and a slow pulse.
+- **Blitz** (height 68): Magenta tube, Chakra Petch 700 label with wide letter spacing, and a slow pulse. On the match table it glows steady when lit, holds its press flare when armed (and reports itself as selected), pulses only while your late call window is open, and then a Magenta ring drains around it until the window closes.
 - **Disabled**: 0.4 opacity, and it reports itself as disabled to screen readers.
 - Labels stay on one line and shrink to no less than 0.8 to fit.
 
@@ -262,6 +262,7 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | `wild` | Prism | Prism |
 | `wild4` | Prism +4 | Prism plus 4 |
 | `bomb` | Bomb | Bomb |
+| banner `yourTurn` | Your turn | same (announced) |
 
 The last card call is always "BLITZ!". A test renders the whole Design Gallery and fails if any text or label says Skip, Reverse, Wild or Draw Two.
 

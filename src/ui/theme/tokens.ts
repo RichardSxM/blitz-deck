@@ -239,10 +239,13 @@ export const names = {
     bomb: { label: 'Bomb', spoken: 'Bomb' },
   },
   faceDown: 'Face down card',
+  /** Table banners (spec 0004, AC-4). */
+  banner: { yourTurn: 'Your turn' },
 } as const satisfies {
   color: Record<CardColor, string>;
   face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
   faceDown: string;
+  banner: { yourTurn: string };
 };
 
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */

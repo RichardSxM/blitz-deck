@@ -35,6 +35,10 @@ interface CommonProps {
   onPress: () => void;
   disabled?: boolean;
   testID: string;
+  /** Holds the flared look and reports `selected` to screen readers (an armed toggle). */
+  selected?: boolean;
+  /** Overrides the pulse. By default only `blitz` pulses, and only while enabled. */
+  pulse?: boolean;
 }
 
 type ButtonProps =
@@ -55,19 +59,25 @@ type ButtonProps =
 const DISABLED_OPACITY = 0.4;
 
 export function Button(props: ButtonProps) {
-  const { variant, onPress, disabled = false, testID, icon } = props;
+  const { variant, onPress, disabled = false, testID, icon, selected = false } = props;
   const scale = useScale();
   const motion = useMotion();
   const tube = TUBES[variant];
   const pressed = useSharedValue(0);
+  const held = useSharedValue(selected ? 1 : 0);
   const pulse = useSharedValue(0);
+  const pulsing = props.pulse ?? (variant === 'blitz' && !disabled);
 
   const height = HEIGHT[variant] * scale;
   const minHit = Math.max(size.hit.min, size.hit.min * scale);
   const hitSlop = Math.max(0, (minHit - height) / 2);
 
   useEffect(() => {
-    if (variant !== 'blitz' || disabled || motion.reduced) {
+    held.set(withTiming(selected ? 1 : 0, motion.timing('quick')));
+  }, [selected, motion, held]);
+
+  useEffect(() => {
+    if (!pulsing || motion.reduced) {
       cancelAnimation(pulse);
       pulse.set(0);
       return;
@@ -75,10 +85,10 @@ export function Button(props: ButtonProps) {
     const slow = motion.timing('slow');
     pulse.set(withRepeat(withSequence(withTiming(1, slow), withTiming(0, slow)), -1));
     return () => cancelAnimation(pulse);
-  }, [variant, disabled, motion, pulse]);
+  }, [pulsing, motion, pulse]);
 
   const tubeStyle = useAnimatedStyle(() => {
-    const p = pressed.get();
+    const p = Math.max(pressed.get(), held.get());
     return {
       transform: [{ scale: interpolate(p, [0, 1], [1, press.scale]) }],
       borderWidth: interpolate(p, [0, 1], [press.flareOutline.from, press.flareOutline.to]) * scale,
@@ -87,7 +97,7 @@ export function Button(props: ButtonProps) {
   });
 
   const glowStyle = useAnimatedStyle(() => {
-    const level = Math.max(pressed.get(), pulse.get() * 0.6);
+    const level = Math.max(pressed.get(), held.get(), pulse.get() * 0.6);
     return { opacity: interpolate(level, [0, 1], [press.flareGlow.from, press.flareGlow.to]) };
   });
 
@@ -99,7 +109,7 @@ export function Button(props: ButtonProps) {
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPress}

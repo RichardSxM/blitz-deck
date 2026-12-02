@@ -2,6 +2,8 @@
 // is playable to the end by pressing its controls, shows the result, and rematches. Card motion
 // runs on the UI thread and is checked on device (verify.md), not here.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { createMatchRunner, type MatchRunner } from '@/match/runner';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
@@ -26,6 +28,11 @@ function makeRunner(seed: number): MatchRunner {
       },
     },
   );
+}
+
+/** The app's root layout wraps every screen in a gesture root (the hand's flick needs it). */
+function inRoot(ui: ReactElement): ReactElement {
+  return <GestureHandlerRootView style={{ flex: 1 }}>{ui}</GestureHandlerRootView>;
 }
 
 async function advance(ms: number) {
@@ -79,7 +86,7 @@ afterEach(() => jest.useRealTimers());
 describe('MatchScreen', () => {
   it('deals a 4 seat table with your hand, piles, chips and BLITZ!', async () => {
     const runner = makeRunner(42);
-    await render(<MatchScreen runner={runner} onHome={jest.fn()} />);
+    await render(inRoot(<MatchScreen runner={runner} onHome={jest.fn()} />));
     await advance(2000);
 
     const { view, status } = matchStore.getState();
@@ -96,7 +103,7 @@ describe('MatchScreen', () => {
   it('plays a full match by pressing controls, shows the result, and rematches', async () => {
     const runner = makeRunner(7);
     const onHome = jest.fn();
-    await render(<MatchScreen runner={runner} onHome={onHome} />);
+    await render(inRoot(<MatchScreen runner={runner} onHome={onHome} />));
     await advance(2000);
 
     for (let i = 0; i < 3000 && matchStore.getState().status !== 'over'; i++) {
