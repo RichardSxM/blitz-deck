@@ -1,0 +1,94 @@
+# Match table: a seeded 4 seat match through to rematch (spec 0004: AC-1, AC-2, AC-6, AC-12, AC-13).
+# Written in build task 6, run once #20 has a dev build. It plays by drawing every turn (drawing
+# is always legal, and Keep is tapped when it shows), so a bot wins and the result panel opens.
+#
+# Dev build (default):
+#   maestro test e2e/match.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=4&seed=42' e2e/match.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+---
+- launchApp
+# Start from home with the temporary Play button (AC-1).
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+- assertVisible:
+    id: blitz-button
+- assertVisible:
+    id: pause-button
+- assertVisible:
+    id: opponent-chip-1
+- assertVisible:
+    id: opponent-chip-2
+- assertVisible:
+    id: opponent-chip-3
+
+# Then a seeded match through the deep link, so the run is repeatable (AC-1).
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=42'}
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+
+# Pause and resume once (AC-12).
+- tapOn:
+    id: pause-button
+- assertVisible:
+    id: resume-button
+- assertVisible:
+    id: restart-button
+- assertVisible:
+    id: quit-button
+- tapOn:
+    id: resume-button
+- assertNotVisible:
+    id: resume-button
+
+# Play by drawing until the match ends (AC-6). A tap off turn is held until your turn (AC-10).
+- repeat:
+    while:
+      notVisible:
+        id: result-panel
+    times: 400
+    commands:
+      - tapOn:
+          id: draw-pile
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: keep-button
+          commands:
+            - tapOn:
+                id: keep-button
+
+# The result panel rises about 1.5 s after the last card (AC-13).
+- extendedWaitUntil:
+    visible:
+      id: result-panel
+    timeout: 10000
+- assertVisible:
+    id: rematch-button
+- assertVisible:
+    id: home-button
+- assertNotVisible:
+    id: pause-button
+
+# Rematch deals in place (AC-13).
+- tapOn:
+    id: rematch-button
+- assertNotVisible:
+    id: result-panel
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+- assertVisible:
+    id: pause-button

@@ -113,3 +113,22 @@ _Steps for the color ring, direction arrows, penalty badge, callouts, the match 
 
 ### Acceptance criteria coverage
 - AC-2 (pause top left) → Device 8 · AC-7 (missed callout) → Device 5 · AC-8 → Commands 2; Device 1, 2, 3, 4, 5 · AC-12 → Commands 2; Device 8, 9, 10, 11, 12, 13, 19 · AC-13 → Commands 2; Device 6, 7 · AC-14 (boundary) → Device 18 · AC-15 → Commands 2; Device 14 · AC-17 → Device 15, 16 · AC-18 → Commands 2; Device 17
+
+## Build task 6: proof (added 2026-12-02)
+
+_Steps that close the build, from AC-3 to AC-5, AC-13, AC-17 and AC-18. The command steps already passed on the Mac on 2026-12-02. The device and critique steps are yours on the iPhone 11. `/check verify` runs these; `/test` locks the durable ones._
+
+### Commands
+- [x] `pnpm check` → lint (zero warnings), Prettier and typecheck pass → all (2026-12-02)
+- [x] `npx jest src/render/table src/ui/match` → only hinted cards are `playable` on your open turn; all `rest` and dimmed to `hand.idleOpacity` off turn; all `rest` at full opacity while your own turn settles; cards render in sorted order and taps reach the runner; chips read "Nova, 7 cards, their turn"; the picker's four buttons speak Magenta, Cyan, Lime, Amber, a pick sends `chooseColor`, the backdrop cancels; the result panel reads place by place with shared places (1st, 2nd, 2nd, 4th), the five stats, "Nova wins", "You win!" and "Time's up" → AC-3, AC-4, AC-5, AC-13, AC-18 (2026-12-02, 440 tests pass)
+- [x] `npx jest src/ui/match/__tests__/e2eFlow.test.ts` → `e2e/match.yaml` parses as a Maestro flow and every `id` it targets is a `testID` in `src/` (stands in for `maestro check-syntax`, which needs Java this Mac lacks) → build task 6 (2026-12-02)
+- [ ] (Under #20) `maestro test e2e/match.yaml` on a dev build → home, seeded deep link, pause and resume, a full match by drawing, result panel, rematch → AC-1, AC-6, AC-12, AC-13
+
+### Device (iPhone 11, Expo Go)
+- [ ] Run every unticked device step above (build tasks 3 to 5, plus the top list) once, and write the date and outcome next to each → AC-1 to AC-18
+- [ ] Perf mode (`pnpm start:go:perf`): play a full 4 seat match, then pause and read the jank readout → under 1% janky frames. Write the fps and janky share here → AC-17
+- [ ] Screenshots for the Impeccable critique (perf mode, portrait): the deal; your turn with playable cards raised; the Prism picker open; a `+N` stack with the target chip pulsing; a two row hand; the pause overlay; YOU WIN; the result panel. Drop them in `docs/reviews/0004-match-table/screenshots/`
+- [ ] Impeccable `critique` of those screenshots → every P0 and P1 finding fixed or waived with a reason, recorded in `docs/reviews/0004-match-table/critique.md` → AC-17, AC-18
+
+### Acceptance criteria coverage
+- AC-3, AC-4, AC-5, AC-13, AC-18 → Commands 2 · AC-17 → Device 2, 4 · AC-18 → Commands 2; Device 4 · build task 6 (Maestro flow) → Commands 3, 4
