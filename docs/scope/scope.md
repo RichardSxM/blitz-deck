@@ -70,12 +70,12 @@ Neon arcade visual language: palette, type, glow and particle style, motion rule
 **Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
 spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is owed, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `docs/DESIGN.md`, `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
 - [x] Design it (spec): `/architect design system & neon UI foundation`
-- [ ] Build it: `/develop design system & neon UI foundation`
+- [x] Build it: `/develop design system & neon UI foundation`
   - [x] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · skills reviewed and installed, `docs/PRODUCT.md` written from your answers
   - [x] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · checked on the iPhone 11 (2026-12-02)
   - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
   - [x] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · iPhone 11 run passed: 30 s, 0 to 0.5% janky, tier stayed high (recorded in `verify.md`)
-  - [ ] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots (2026-12-02), all findings fixed in code (F5 by an AC-4 update: `playable` now raised 6); owed: a fresh iPhone look at the fixes, your sign off
+  - [x] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots, all findings fixed (F5 by an AC-4 update: `playable` now raised 6); you checked the fixes on the iPhone and signed off (2026-12-02)
 - [ ] Verify it: `/check verify design system & neon UI foundation`
 - [ ] Test it: `/test design system & neon UI foundation`
 
