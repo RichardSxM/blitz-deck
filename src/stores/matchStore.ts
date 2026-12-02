@@ -1,0 +1,68 @@
+// The match store (spec 0004, Data model sketch): seat 0's view and the table's controls,
+// written only by the match runner, at move speed. Per frame motion never lives here.
+
+import { useStore } from 'zustand';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { CardId, LegalPlays, MatchEndReason, PlayerView, Seat } from '@/engine';
+
+export type MatchStatus = 'dealing' | 'playing' | 'paused' | 'over' | 'error';
+export type MatchOverlay = 'none' | 'colorPicker' | 'pause' | 'result' | 'error';
+
+export interface ResultRow {
+  seat: Seat;
+  name: string;
+  place: number;
+  cardsLeft: number;
+}
+
+export interface ResultSummary {
+  rows: ResultRow[];
+  you: { cardsPlayed: number; stacksPassed: number; blitzMisses: number };
+  matchTimeMs: number;
+  turnCount: number;
+  reason: MatchEndReason;
+  youWon: boolean;
+}
+
+export interface MatchStoreState {
+  status: MatchStatus;
+  view: PlayerView | null;
+  hints: LegalPlays | null;
+  seatNames: string[];
+  overlay: MatchOverlay;
+  pendingPrism: CardId | null;
+  blitzArmed: boolean;
+  banner: { kind: 'yourTurn'; key: number } | null;
+  result: ResultSummary | null;
+  /** Dev only: the bots' hands face up (AC-15). Always null in production. */
+  peek: CardId[][] | null;
+}
+
+export const initialMatchState: MatchStoreState = {
+  status: 'dealing',
+  view: null,
+  hints: null,
+  seatNames: [],
+  overlay: 'none',
+  pendingPrism: null,
+  blitzArmed: false,
+  banner: null,
+  result: null,
+  peek: null,
+};
+
+export type MatchStoreApi = StoreApi<MatchStoreState>;
+
+/** A fresh store. The app uses the one instance below; tests make their own. */
+export function createMatchStore(): MatchStoreApi {
+  return createStore<MatchStoreState>(() => ({ ...initialMatchState }));
+}
+
+/** The one match store the `/match` screen's runner writes. */
+export const matchStore = createMatchStore();
+
+/** Reads a slice of the match store. `render/` and `ui/` only read; the runner writes. */
+export function useMatchStore<T>(selector: (state: MatchStoreState) => T): T {
+  return useStore(matchStore, selector);
+}

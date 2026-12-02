@@ -1,7 +1,7 @@
 # 0004. Match table: a runner driven table with a presentation budget, one thumb play and starter bots
 
 **Date**: 2026-12-02
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

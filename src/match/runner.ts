@@ -1,0 +1,760 @@
+// The match runner (spec 0004, Decision and API surface): the imperative shell that owns the
+// engine state, the active match clock and every timer. It publishes seat 0's view to the
+// match store and pushes filtered event batches to the timeline, sending `settle` when each
+// batch's presentation budget elapses. Truth lives only here (Key invariants).
+
+import { starterPolicy, starterThinkMs } from '@/bots/starter';
+import {
+  apply,
+  cardOf,
+  createMatch,
+  deriveSeed,
+  ENGINE_VERSION,
+  legalPlays,
+  nextDeadline,
+  resolveRules,
+  seedRng,
+  view,
+} from '@/engine';
+import type {
+  ApplyResult,
+  CardId,
+  Color,
+  EngineEvent,
+  LegalPlays,
+  MatchState,
+  Move,
+  MoveIntent,
+  PlayMove,
+  RngState,
+} from '@/engine';
+import {
+  initialMatchState,
+  type MatchOverlay,
+  type MatchStatus,
+  type MatchStoreApi,
+  type ResultSummary,
+} from '@/stores/matchStore';
+
+import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
+import { filterEvents, type EventBatch } from './events';
+import { seatNamesFor } from './roster';
+
+/** The human seat (Key invariants). Only this seat's view leaves `src/match/`. */
+export const HUMAN_SEAT = 0;
+
+export interface MatchSetup {
+  seats: 2 | 3 | 4;
+  preset: 'classic';
+  /** A u32; with none the runner draws one. Restart and rematch always draw a new one. */
+  seed?: number;
+}
+
+export interface MatchErrorContext {
+  where: string;
+  seed: number;
+  setup: MatchSetup;
+  engineVersion: number;
+  moves: Move[];
+}
+
+export type TimerHandle = unknown;
+
+export interface RunnerDeps {
+  /** Wall clock in ms (`performance.now()` in the app). */
+  clock(): number;
+  setTimer(fn: () => void, ms: number): TimerHandle;
+  clearTimer(handle: TimerHandle): void;
+  /** A fresh u32 seed (`expo-crypto` in the app). */
+  randomSeed(): number;
+  store: MatchStoreApi;
+  /** A match breaking error (AC-14): freeze already happened, this sends it to Sentry. */
+  report(error: Error, context: MatchErrorContext): void;
+  breadcrumb?(message: string, data?: Record<string, unknown>): void;
+  /** False in the production variant: the dev peek returns null (AC-15). */
+  allowPeek?: boolean;
+}
+
+export type PauseReason = 'button' | 'back' | 'appState';
+export type ShakeTarget = CardId | 'draw';
+
+export interface MatchRunner {
+  start(): void;
+  tapCard(cardId: CardId, stampMs: number): void;
+  chooseColor(color: Color, stampMs: number): void;
+  cancelColor(): void;
+  tapDraw(stampMs: number): void;
+  keep(stampMs: number): void;
+  tapBlitz(stampMs: number): void;
+  pause(reason: PauseReason): void;
+  resume(): void;
+  restart(): void;
+  dispose(): void;
+  subscribe(listener: (batch: EventBatch) => void): () => void;
+  onShake(listener: (target: ShakeTarget) => void): () => void;
+  /** Dev only: every seat's hand (null in production). */
+  peek(): CardId[][] | null;
+  /** Dev only: show or hide the bots' hands in the store. */
+  setPeek(on: boolean): void;
+  /** Seed, setup and moves: enough to replay the match exactly. */
+  replay(): { seed: number; setup: MatchSetup; engineVersion: number; moves: Move[] } | null;
+}
+
+type TimerKey = 'deadline' | 'settle' | 'bot' | 'result';
+const TIMER_KEYS: readonly TimerKey[] = ['deadline', 'settle', 'bot', 'result'];
+
+interface Timer {
+  targetActiveMs: number;
+  handle: TimerHandle | null;
+}
+
+interface Session {
+  generation: number;
+  setup: MatchSetup;
+  seed: number;
+  state: MatchState;
+  moves: Move[];
+  clock: { originMs: number; pausedAtMs: number | null; pausedTotalMs: number };
+  heldTap: { kind: 'card' | 'draw'; cardId: CardId | null } | null;
+  /** Index = seat; seat 0's stream is unused. */
+  botRng: RngState[];
+  timers: Record<TimerKey, Timer | null>;
+  /** The bot move waiting on the `bot` timer, already stamped. */
+  pendingBot: Move | null;
+  /** What pause covered, restored on resume. */
+  beforePause: { status: MatchStatus; overlay: MatchOverlay } | null;
+  batchId: number;
+}
+
+type Published = { total: number };
+
+function needsColorId(id: CardId): boolean {
+  const face = cardOf(id).face;
+  return face === 'wild' || face === 'wild4';
+}
+
+function resultSummary(
+  event: Extract<EngineEvent, { type: 'matchOver' }>,
+  state: MatchState,
+  names: readonly string[],
+): ResultSummary {
+  const stats = event.stats[HUMAN_SEAT];
+  const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
+  return {
+    rows: event.result.map((p) => ({
+      seat: p.seat,
+      name: names[p.seat] ?? `Seat ${p.seat}`,
+      place: p.place,
+      cardsLeft: p.cardsLeft,
+    })),
+    you: {
+      cardsPlayed: stats?.cardsPlayed ?? 0,
+      stacksPassed: stats?.stacksPassed ?? 0,
+      blitzMisses: stats?.blitzMisses ?? 0,
+    },
+    matchTimeMs: state.now,
+    turnCount: state.turnCount,
+    reason: event.reason,
+    youWon: mine?.place === 1,
+  };
+}
+
+export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRunner {
+  if (![2, 3, 4].includes(setup.seats) || setup.preset !== 'classic') {
+    throw new Error(`createMatchRunner: bad setup ${JSON.stringify(setup)}`);
+  }
+  const { store } = deps;
+  const batchListeners = new Set<(batch: EventBatch) => void>();
+  const shakeListeners = new Set<(target: ShakeTarget) => void>();
+  let generation = 0;
+  let session: Session | null = null;
+
+  // ---------------------------------------------------------------------------
+  // Clock and timers (every target is active match time, never wall time)
+
+  function activeNow(s: Session): number {
+    const wall = s.clock.pausedAtMs ?? deps.clock();
+    return wall - s.clock.originMs - s.clock.pausedTotalMs;
+  }
+
+  /** A JS stamp in active time, raised to at least `state.now`. */
+  function stampToActive(s: Session, stampMs: number): { at: number; lagMs: number } {
+    const raw = stampMs - s.clock.originMs - s.clock.pausedTotalMs;
+    return { at: Math.max(raw, s.state.now), lagMs: Math.max(0, s.state.now - raw) };
+  }
+
+  function clearHandle(s: Session, key: TimerKey): void {
+    const t = s.timers[key];
+    if (t && t.handle !== null) {
+      deps.clearTimer(t.handle);
+      t.handle = null;
+    }
+  }
+
+  function clearTimer(s: Session, key: TimerKey): void {
+    clearHandle(s, key);
+    s.timers[key] = null;
+  }
+
+  function clearAllTimers(s: Session): void {
+    for (const key of TIMER_KEYS) clearTimer(s, key);
+  }
+
+  /** Removes a timer and returns its target. */
+  function takeTimer(s: Session, key: TimerKey): number | null {
+    const t = s.timers[key];
+    if (!t) return null;
+    clearTimer(s, key);
+    return t.targetActiveMs;
+  }
+
+  const timerCallbacks: Record<TimerKey, (s: Session) => void> = {
+    deadline: onDeadlineTimer,
+    settle: (s) => runSettle(s, takeTimer(s, 'settle')),
+    bot: (s) => runBot(s, takeTimer(s, 'bot')),
+    result: onResultTimer,
+  };
+
+  /** Sets a wall timer for a stored target. Paused sessions keep the target, not a handle. */
+  function armHandle(s: Session, key: TimerKey): void {
+    const t = s.timers[key];
+    if (!t || s.clock.pausedAtMs !== null) return;
+    clearHandle(s, key);
+    const grace = key === 'deadline' ? INPUT_GRACE_MS : 0;
+    const delay = Math.max(0, t.targetActiveMs - activeNow(s) + grace);
+    const gen = s.generation;
+    t.handle = deps.setTimer(() => {
+      const current = s.timers[key];
+      if (current) current.handle = null;
+      guarded(gen, 'timer:' + key, () => timerCallbacks[key](s));
+    }, delay);
+  }
+
+  function setTimer(s: Session, key: TimerKey, targetActiveMs: number): void {
+    clearHandle(s, key);
+    s.timers[key] = { targetActiveMs, handle: null };
+    armHandle(s, key);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guards and failure
+
+  function live(gen: number): Session | null {
+    if (gen !== generation || !session || session.generation !== gen) return null;
+    return session;
+  }
+
+  function guarded(gen: number, where: string, fn: () => void): void {
+    const s = live(gen);
+    if (!s || store.getState().status === 'error') return;
+    try {
+      fn();
+    } catch (error) {
+      fail(s, error, where);
+    }
+  }
+
+  function fail(s: Session, error: unknown, where: string): void {
+    if (store.getState().status === 'error') return;
+    clearAllTimers(s);
+    s.pendingBot = null;
+    s.heldTap = null;
+    store.setState({ status: 'error', overlay: 'error', pendingPrism: null, blitzArmed: false });
+    const err = error instanceof Error ? error : new Error(String(error));
+    deps.report(err, {
+      where,
+      seed: s.seed,
+      setup: s.setup,
+      engineVersion: ENGINE_VERSION,
+      moves: [...s.moves],
+    });
+  }
+
+  function shake(target: ShakeTarget): void {
+    for (const listener of shakeListeners) listener(target);
+  }
+
+  function crumb(message: string, data?: Record<string, unknown>): void {
+    deps.breadcrumb?.(message, data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Publish
+
+  function publish(
+    s: Session,
+    at: number,
+    events: readonly EngineEvent[],
+    kind: 'create' | 'seat' | 'settle' | 'tick',
+  ): Published {
+    const v = view(s.state, HUMAN_SEAT);
+    const hints = legalPlays(v);
+    const prev = store.getState();
+    const filtered = filterEvents(events, HUMAN_SEAT);
+    const durations = batchDurations(filtered);
+    const over = s.state.phase === 'over';
+    const yours = v.current === HUMAN_SEAT;
+
+    if (!yours) s.heldTap = null;
+
+    const keepArmed = prev.blitzArmed && !over && yours && prev.view?.hand.length === v.hand.length;
+    const pickerValid =
+      prev.pendingPrism !== null && !over && yours && hints.playable.includes(prev.pendingPrism);
+
+    let status = prev.status;
+    if (over) status = 'over';
+    else if (status === 'dealing' && kind === 'settle') status = 'playing';
+
+    let overlay = prev.overlay;
+    if (overlay === 'colorPicker' && !pickerValid) overlay = 'none';
+
+    const banner =
+      kind === 'settle' && yours && v.turn.stage === 'choose'
+        ? { kind: 'yourTurn' as const, key: s.state.turnCount }
+        : prev.banner;
+
+    let result = prev.result;
+    const overEvent = events.find(
+      (e): e is Extract<EngineEvent, { type: 'matchOver' }> => e.type === 'matchOver',
+    );
+    if (overEvent) result = resultSummary(overEvent, s.state, prev.seatNames);
+
+    store.setState({
+      status,
+      view: v,
+      hints,
+      overlay,
+      pendingPrism: pickerValid ? prev.pendingPrism : null,
+      blitzArmed: keepArmed,
+      banner,
+      result,
+      peek: prev.peek !== null ? peekHands(s) : null,
+    });
+
+    if (overEvent) {
+      clearTimer(s, 'settle');
+      clearTimer(s, 'bot');
+      clearTimer(s, 'deadline');
+      s.pendingBot = null;
+      setTimer(s, 'result', overEvent.at + RESULT_DELAY_MS);
+    }
+
+    if (filtered.length > 0) {
+      const batch: EventBatch = {
+        id: ++s.batchId,
+        generation: s.generation,
+        startAt: at,
+        events: filtered,
+        durations,
+        view: v,
+        immediate: kind === 'tick',
+      };
+      for (const listener of batchListeners) listener(batch);
+    }
+    return { total: sumDurations(durations) };
+  }
+
+  // ---------------------------------------------------------------------------
+  // The pump: every move goes through here (spec 0004, The pump)
+
+  function applyMove(s: Session, move: Move): ApplyResult {
+    const result = apply(s.state, move);
+    if (result.ok) {
+      s.state = result.state;
+      s.moves.push(move);
+    }
+    return result;
+  }
+
+  /** Applies a `tick` at each deadline due at or before `until`, in order. */
+  function pumpTicks(s: Session, until: number): void {
+    for (;;) {
+      if (s.state.phase !== 'playing') return;
+      const deadline = nextDeadline(s.state);
+      if (deadline === null || deadline > until) return;
+      const tick: Move = { type: 'tick', at: deadline };
+      const result = applyMove(s, tick);
+      if (!result.ok) throw new Error(`tick at ${deadline} rejected: ${result.error}`);
+      publish(s, deadline, result.events, 'tick');
+    }
+  }
+
+  function armDeadline(s: Session): void {
+    const deadline = nextDeadline(s.state);
+    if (deadline === null) {
+      clearTimer(s, 'deadline');
+      return;
+    }
+    if (s.timers.deadline?.targetActiveMs === deadline && s.timers.deadline.handle !== null) return;
+    setTimer(s, 'deadline', deadline);
+  }
+
+  /**
+   * Runs the runner's own moves (a settle or a bot move) due at or before `until`, earliest
+   * first. Timers can fire late, so a later move (a tick, a human tap) must never overtake
+   * one of them: it would push `state.now` past it and the engine would reject it as stale.
+   */
+  function catchUp(s: Session, until: number): void {
+    for (;;) {
+      if (s.state.phase !== 'playing') return;
+      const settle = s.timers.settle?.targetActiveMs ?? Infinity;
+      const bot = s.timers.bot?.targetActiveMs ?? Infinity;
+      const next = Math.min(settle, bot);
+      if (next > until) return;
+      if (settle <= bot) runSettle(s, takeTimer(s, 'settle'));
+      else runBot(s, takeTimer(s, 'bot'));
+    }
+  }
+
+  /**
+   * Due runner moves first, then due ticks, then the move, then publish, then re-arm the
+   * deadline. Returns null when the match ended before the move, else its apply result.
+   */
+  function pump(
+    s: Session,
+    move: Move,
+    kind: 'seat' | 'settle',
+  ): (ApplyResult & { published?: Published }) | null {
+    catchUp(s, move.at);
+    pumpTicks(s, move.at);
+    if (s.state.phase !== 'playing') return null;
+    const result = applyMove(s, move);
+    const published = result.ok ? publish(s, move.at, result.events, kind) : undefined;
+    if (s.state.phase === 'playing') armDeadline(s);
+    return { ...result, published };
+  }
+
+  /** After a play, draw or keep: the new turn (or drawn decision) waits for its settle. */
+  function scheduleSettle(s: Session, at: number, budgetMs: number): void {
+    if (s.state.phase !== 'playing' || s.state.turn.stage !== 'awaitingSettle') return;
+    setTimer(s, 'settle', Math.max(s.state.now, at + budgetMs));
+  }
+
+  function afterSeatMove(s: Session, move: Move, published: Published | undefined): void {
+    if (move.type === 'play' || move.type === 'draw' || move.type === 'keep') {
+      scheduleSettle(s, move.at, published?.total ?? 0);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Timer callbacks
+
+  function onDeadlineTimer(s: Session): void {
+    const now = activeNow(s);
+    catchUp(s, now);
+    pumpTicks(s, now);
+    if (s.state.phase === 'playing') armDeadline(s);
+  }
+
+  function runSettle(s: Session, target: number | null): void {
+    if (target === null) return;
+    const at = Math.max(s.state.now, target);
+    const result = pump(s, { type: 'settle', at }, 'settle');
+    if (result === null) return;
+    if (!result.ok) throw new Error(`settle at ${at} rejected: ${result.error}`);
+    afterSettle(s, at);
+  }
+
+  function runBot(s: Session, target: number | null): void {
+    const move = s.pendingBot;
+    s.pendingBot = null;
+    if (target === null || !move) return;
+    const result = pump(s, move, 'seat');
+    if (result === null) return;
+    if (!result.ok) {
+      throw new Error(`bot move ${JSON.stringify(move)} rejected: ${result.error}`);
+    }
+    afterSeatMove(s, move, result.published);
+  }
+
+  function onResultTimer(s: Session): void {
+    s.timers.result = null;
+    if (store.getState().status === 'over') store.setState({ overlay: 'result' });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Turn hand off after a settle
+
+  function afterSettle(s: Session, at: number): void {
+    if (s.state.phase !== 'playing') return;
+    const seat = s.state.current;
+    const stage = s.state.turn.stage;
+    if (stage !== 'choose' && stage !== 'drawnDecision') return;
+    if (seat === HUMAN_SEAT) {
+      applyHeldTap(s, at);
+      return;
+    }
+    const rng = s.botRng[seat];
+    if (!rng) throw new Error(`no bot stream for seat ${seat}`);
+    const intent = starterPolicy(view(s.state, seat), rng);
+    if (!intent) throw new Error(`starter bot on seat ${seat} passed on its own turn`);
+    const moveAt = at + starterThinkMs(rng);
+    s.pendingBot = { ...intent, at: moveAt } as Move;
+    setTimer(s, 'bot', moveAt);
+  }
+
+  function applyHeldTap(s: Session, at: number): void {
+    const held = s.heldTap;
+    s.heldTap = null;
+    if (!held) return;
+    const hints = humanHints(s);
+    if (held.kind === 'draw') {
+      if (hints.canDraw) humanMove(s, { type: 'draw', seat: HUMAN_SEAT }, at);
+      else shake('draw');
+      return;
+    }
+    const card = held.cardId as CardId;
+    if (!hints.playable.includes(card)) {
+      shake(card);
+      return;
+    }
+    if (needsColorId(card)) openPicker(card);
+    else humanPlay(s, card, undefined, at);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Human input
+
+  function humanHints(s: Session): LegalPlays {
+    return legalPlays(view(s.state, HUMAN_SEAT));
+  }
+
+  function yourTurnSettling(s: Session): boolean {
+    return s.state.current === HUMAN_SEAT && s.state.turn.stage === 'awaitingSettle';
+  }
+
+  /** Sends a human move at an active time. An unexpected rejection only shakes (AC-14). */
+  function humanMove(s: Session, intent: MoveIntent, at: number, shakeTarget?: ShakeTarget): void {
+    const move = { ...intent, at } as Move;
+    const result = pump(s, move, 'seat');
+    if (result === null) return;
+    if (!result.ok) {
+      crumb('human move rejected', { move, error: result.error });
+      if (shakeTarget !== undefined) shake(shakeTarget);
+      return;
+    }
+    afterSeatMove(s, move, result.published);
+  }
+
+  function humanPlay(s: Session, card: CardId, color: Color | undefined, at: number): void {
+    const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: HUMAN_SEAT, cards: [card] };
+    if (color !== undefined) intent.color = color;
+    if (store.getState().blitzArmed && s.state.seats[HUMAN_SEAT]?.hand.length === 2) {
+      intent.blitz = true;
+    }
+    humanMove(s, intent, at, card);
+  }
+
+  function openPicker(card: CardId): void {
+    store.setState({ overlay: 'colorPicker', pendingPrism: card });
+  }
+
+  /** Runs a human input on the live, unpaused, playable session. */
+  function input(where: string, fn: (s: Session) => void): void {
+    const s = session;
+    if (!s) return;
+    guarded(s.generation, where, () => {
+      if (s.clock.pausedAtMs !== null) return;
+      if (s.state.phase !== 'playing') return;
+      fn(s);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sessions
+
+  function peekHands(s: Session): CardId[][] | null {
+    if (!deps.allowPeek) return null;
+    return s.state.seats.map((seat) => [...seat.hand]);
+  }
+
+  function newSession(seed: number): void {
+    generation += 1;
+    const rules = resolveRules(setup.preset, { seats: setup.seats });
+    const created = createMatch({ seed, rules });
+    const s: Session = {
+      generation,
+      setup,
+      seed,
+      state: created.state,
+      moves: [],
+      clock: { originMs: deps.clock(), pausedAtMs: null, pausedTotalMs: 0 },
+      heldTap: null,
+      botRng: created.state.seats.map((_, seat) => seedRng(deriveSeed(seed, seat))),
+      timers: { deadline: null, settle: null, bot: null, result: null },
+      pendingBot: null,
+      beforePause: null,
+      batchId: 0,
+    };
+    session = s;
+    store.setState({ ...initialMatchState, seatNames: seatNamesFor(setup.seats) }, true);
+    guarded(s.generation, 'start', () => {
+      const { total } = publish(s, 0, created.events, 'create');
+      setTimer(s, 'settle', 0 + total);
+      armDeadline(s);
+    });
+  }
+
+  function endSession(): void {
+    if (session) clearAllTimers(session);
+    session = null;
+    generation += 1;
+  }
+
+  return {
+    start() {
+      if (session) return;
+      newSession(setup.seed ?? deps.randomSeed() >>> 0);
+    },
+
+    tapCard(cardId, stampMs) {
+      input('tapCard', (s) => {
+        if (yourTurnSettling(s)) {
+          s.heldTap = { kind: 'card', cardId };
+          return;
+        }
+        if (!humanHints(s).playable.includes(cardId)) {
+          shake(cardId);
+          return;
+        }
+        if (needsColorId(cardId)) {
+          openPicker(cardId);
+          return;
+        }
+        if (store.getState().overlay === 'colorPicker') {
+          store.setState({ overlay: 'none', pendingPrism: null });
+        }
+        humanPlay(s, cardId, undefined, stampToActive(s, stampMs).at);
+      });
+    },
+
+    chooseColor(color, stampMs) {
+      input('chooseColor', (s) => {
+        const card = store.getState().pendingPrism;
+        if (card === null) return;
+        store.setState({ overlay: 'none', pendingPrism: null });
+        if (!humanHints(s).playable.includes(card)) {
+          shake(card);
+          return;
+        }
+        humanPlay(s, card, color, stampToActive(s, stampMs).at);
+      });
+    },
+
+    cancelColor() {
+      const s = session;
+      if (!s) return;
+      guarded(s.generation, 'cancelColor', () => {
+        if (store.getState().overlay !== 'colorPicker') return;
+        store.setState({ overlay: 'none', pendingPrism: null });
+      });
+    },
+
+    tapDraw(stampMs) {
+      input('tapDraw', (s) => {
+        if (yourTurnSettling(s)) {
+          s.heldTap = { kind: 'draw', cardId: null };
+          return;
+        }
+        if (!humanHints(s).canDraw) return;
+        humanMove(s, { type: 'draw', seat: HUMAN_SEAT }, stampToActive(s, stampMs).at, 'draw');
+      });
+    },
+
+    keep(stampMs) {
+      input('keep', (s) => {
+        if (yourTurnSettling(s)) {
+          shake('draw');
+          return;
+        }
+        if (!humanHints(s).canKeep) return;
+        humanMove(s, { type: 'keep', seat: HUMAN_SEAT }, stampToActive(s, stampMs).at);
+      });
+    },
+
+    tapBlitz(stampMs) {
+      input('tapBlitz', (s) => {
+        const v = view(s.state, HUMAN_SEAT);
+        const { at, lagMs } = stampToActive(s, stampMs);
+        const windowOpen = v.blitzDeadlines.some((w) => w.seat === HUMAN_SEAT);
+        if (windowOpen && v.hand.length === 1 && !v.calledBlitz) {
+          humanMove(s, { type: 'callBlitz', seat: HUMAN_SEAT }, at);
+          return;
+        }
+        const stage = v.turn.stage;
+        const lit =
+          v.current === HUMAN_SEAT &&
+          (stage === 'choose' || stage === 'drawnDecision') &&
+          v.hand.length === 2 &&
+          legalPlays(v).playable.length > 0;
+        if (lit) {
+          store.setState({ blitzArmed: true });
+          return;
+        }
+        if (lagMs > 0) crumb('BLITZ! tap arrived after its deadline', { lagMs });
+      });
+    },
+
+    pause(reason) {
+      const s = session;
+      if (!s) return;
+      guarded(s.generation, 'pause', () => {
+        const { status, overlay } = store.getState();
+        if (status === 'over' || status === 'error' || s.clock.pausedAtMs !== null) return;
+        s.clock.pausedAtMs = deps.clock();
+        for (const key of TIMER_KEYS) clearHandle(s, key);
+        s.beforePause = { status, overlay };
+        store.setState({ status: 'paused', overlay: 'pause' });
+        crumb('match paused', { reason });
+      });
+    },
+
+    resume() {
+      const s = session;
+      if (!s) return;
+      guarded(s.generation, 'resume', () => {
+        if (s.clock.pausedAtMs === null) return;
+        s.clock.pausedTotalMs += deps.clock() - s.clock.pausedAtMs;
+        s.clock.pausedAtMs = null;
+        const before = s.beforePause ?? { status: 'playing' as const, overlay: 'none' as const };
+        s.beforePause = null;
+        store.setState({ status: before.status, overlay: before.overlay });
+        for (const key of TIMER_KEYS) armHandle(s, key);
+      });
+    },
+
+    restart() {
+      endSession();
+      newSession(deps.randomSeed() >>> 0);
+    },
+
+    dispose() {
+      endSession();
+    },
+
+    subscribe(listener) {
+      batchListeners.add(listener);
+      return () => batchListeners.delete(listener);
+    },
+
+    onShake(listener) {
+      shakeListeners.add(listener);
+      return () => shakeListeners.delete(listener);
+    },
+
+    peek() {
+      return session ? peekHands(session) : null;
+    },
+
+    setPeek(on) {
+      const s = session;
+      store.setState({ peek: on && s ? peekHands(s) : null });
+    },
+
+    replay() {
+      const s = session;
+      if (!s) return null;
+      return { seed: s.seed, setup: s.setup, engineVersion: ENGINE_VERSION, moves: [...s.moves] };
+    },
+  };
+}

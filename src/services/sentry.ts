@@ -37,6 +37,37 @@ export function reportError(error: unknown, tags: Record<string, string>): void 
   if (__DEV__) console.warn(`[${Object.values(tags).join('/')}]`, err.message);
 }
 
+/**
+ * A match breaking error (spec 0004, AC-14): the seed, setup and engine version as context,
+ * the full move list as a JSON attachment, so the match replays exactly.
+ */
+export function reportMatchError(
+  error: Error,
+  match: { where: string; seed: number; setup: unknown; engineVersion: number; moves: unknown[] },
+): void {
+  Sentry.captureException(error, {
+    captureContext: {
+      tags: { area: 'match', where: match.where },
+      contexts: {
+        match: {
+          seed: match.seed,
+          setup: JSON.stringify(match.setup),
+          engineVersion: match.engineVersion,
+          moveCount: match.moves.length,
+        },
+      },
+    },
+    attachments: [
+      {
+        filename: `match-${match.seed}-moves.json`,
+        data: JSON.stringify(match.moves),
+        contentType: 'application/json',
+      },
+    ],
+  });
+  if (__DEV__) console.warn(`[match/${match.where}]`, error.message, `seed ${match.seed}`);
+}
+
 /** Leaves a breadcrumb, so a later crash report shows what happened before it. */
 export function addBreadcrumb(category: string, message: string, data?: Record<string, unknown>) {
   Sentry.addBreadcrumb({ category, message, data, level: 'info' });
