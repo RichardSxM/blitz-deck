@@ -59,6 +59,19 @@ export default function Home() {
             Scaffold checks
           </GameText>
 
+          {/* Bot playtest at each difficulty (spec 0005, AC-13). #7 setup replaces these. */}
+          {(['easy', 'normal', 'hard'] as const).map((difficulty) => (
+            <Button
+              key={difficulty}
+              variant="secondary"
+              label={`Play ${difficulty[0]?.toUpperCase()}${difficulty.slice(1)}`}
+              testID={`play-${difficulty}`}
+              onPress={() =>
+                router.push({ pathname: '/match', params: { seats: '4', difficulty } })
+              }
+            />
+          ))}
+
           <Button
             variant="primary"
             label="Open design gallery"
