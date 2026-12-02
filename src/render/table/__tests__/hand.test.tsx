@@ -126,7 +126,7 @@ describe('Hand', () => {
 });
 
 describe('Opponents', () => {
-  it('reads each chip as name, card count and turn', async () => {
+  it('reads each chip as name, style tag, card count and turn', async () => {
     const v = baseView();
     await publish({
       ...v,
@@ -137,8 +137,8 @@ describe('Opponents', () => {
     const label = (seat: number) =>
       screen.getByTestId(`opponent-chip-${seat}`).props.accessibilityLabel as string;
     const count = v.seats[1]?.handCount ?? 0;
-    expect(label(1)).toBe(`Volt, ${count} cards`);
-    expect(label(2)).toBe(`Nova, ${v.seats[2]?.handCount ?? 0} cards, their turn`);
-    expect(label(3)).toBe('Pixel, 1 card');
+    expect(label(1)).toBe(`Volt, Aggro, ${count} cards`);
+    expect(label(2)).toBe(`Nova, Careful, ${v.seats[2]?.handCount ?? 0} cards, their turn`);
+    expect(label(3)).toBe('Pixel, Chaos, 1 card');
   });
 });

@@ -192,7 +192,8 @@ describe('MatchScreen', () => {
     await act(async () => {
       runner.dispose();
     });
-  });
+    // A full table render on a loaded worker (the arena suites run alongside) can pass 5 s.
+  }, 30_000);
 
   it('shows the dev peek from the pause overlay outside production', async () => {
     const runner = makeRunner(13);
