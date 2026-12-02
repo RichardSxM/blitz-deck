@@ -1,5 +1,6 @@
 /**
- * `PlayerChip` (AC-7): name, card count and whose turn it is. The active player gets a thicker
+ * `PlayerChip` (AC-7): name, card count and whose turn it is. A bot's chip also shows its
+ * style tag ("Aggro", "Careful", "Chaos") under the name (spec 0005, AC-3). The active player gets a thicker
  * outline, a glow and a turn marker, so the turn never reads by color alone. The name scales
  * (one line, tail ellipsis); the count stays fixed size in Inter tabular figures.
  *
@@ -31,10 +32,10 @@ export function chipLabel(
   name: string,
   cardCount: number,
   active: boolean,
-  extra: { winner?: boolean } = {},
+  extra: { winner?: boolean; tag?: string } = {},
 ): string {
   const cards = `${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`;
-  const parts = [name, cards];
+  const parts = extra.tag ? [name, extra.tag, cards] : [name, cards];
   if (active) parts.push('their turn');
   if (extra.winner) parts.push('winner');
   return parts.join(', ');
@@ -87,9 +88,12 @@ export function PlayerChip({
   active,
   alert = false,
   winner = false,
+  tag,
   testID,
 }: {
   name: string;
+  /** A bot's style tag, shown under the name. */
+  tag?: string;
   cardCount: number;
   active: boolean;
   /** A penalty stack is aimed at this seat. */
@@ -106,7 +110,7 @@ export function PlayerChip({
       testID={testID}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={chipLabel(name, cardCount, active, { winner })}
+      accessibilityLabel={chipLabel(name, cardCount, active, { winner, tag })}
       accessibilityState={{ selected: active }}
       style={{
         flexDirection: 'row',
@@ -116,6 +120,7 @@ export function PlayerChip({
         gap: space[2] * scale,
         minHeight: 36 * scale,
         paddingHorizontal: space[3] * scale,
+        paddingVertical: tag ? space[0] * scale : 0,
         borderRadius: radius.chip,
         backgroundColor: color.ui.surface,
         borderWidth: (lit ? 2 : 1) * scale,
@@ -130,9 +135,22 @@ export function PlayerChip({
           <Path d="M0 0 L8 5 L0 10 Z" fill={ACTIVE} />
         </Svg>
       )}
-      <GameText variant="label" numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1 }}>
-        {name}
-      </GameText>
+      <View style={{ flexShrink: 1 }}>
+        <GameText variant="label" numberOfLines={1} ellipsizeMode="tail">
+          {name}
+        </GameText>
+        {tag ? (
+          <GameText
+            variant="caption"
+            color={color.ui.inkDim}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            testID={`${testID}-tag`}
+          >
+            {tag}
+          </GameText>
+        ) : null}
+      </View>
       <View
         style={{
           minWidth: 24 * scale,

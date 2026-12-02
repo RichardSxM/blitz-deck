@@ -95,7 +95,17 @@ describe('MatchScreen', () => {
     for (const id of view?.hand ?? []) expect(screen.getByTestId(`card-${id}`)).toBeTruthy();
     expect(screen.getByTestId('draw-pile')).toBeTruthy();
     expect(screen.getByTestId(`card-${view?.topCard}`)).toBeTruthy();
-    for (const seat of [1, 2, 3]) expect(screen.getByTestId(`opponent-chip-${seat}`)).toBeTruthy();
+    const meta = matchStore.getState().seatMeta;
+    for (const seat of [1, 2, 3]) {
+      const chip = screen.getByTestId(`opponent-chip-${seat}`);
+      // Each opponent chip names its rival and style tag (spec 0005, AC-3).
+      expect(chip.props.accessibilityLabel).toMatch(
+        new RegExp(`^${meta[seat]!.name}, ${meta[seat]!.tag}, \\d+ cards?`),
+      );
+    }
+    expect(new Set(meta.slice(1).map((m) => m.tag))).toEqual(
+      new Set(['Aggro', 'Careful', 'Chaos']),
+    );
     expect(screen.getByTestId('player-chip-0')).toBeTruthy();
     expect(screen.getByTestId('blitz-button')).toBeTruthy();
     runner.dispose();

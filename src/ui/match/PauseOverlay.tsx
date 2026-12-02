@@ -1,6 +1,7 @@
 /**
  * Pause (spec 0004, AC-12, AC-15, AC-17): the top left pause button and the pause overlay. The
- * overlay stays until you tap Resume. Restart and Quit each ask once to confirm. Outside the
+ * overlay stays until you tap Resume. It names the table, for example "Hard · 4 players"
+ * (spec 0005, AC-2). Restart and Quit each ask once to confirm. Outside the
  * production variant it also holds the dev peek toggle and the jank readout.
  */
 import { useState } from 'react';
@@ -47,6 +48,21 @@ const CONFIRM_TEXT = {
   quit: { question: 'Quit this match? It will not be saved.', action: 'Quit' },
 } as const;
 
+/** "Hard · 4 players": the difficulty, capitalized, and the seat count. */
+export function tableLine(difficulty: string, players: number): string {
+  const level = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+  return `${level} · ${players} players`;
+}
+
+function TableLine() {
+  const line = useMatchStore((s) => tableLine(s.difficulty, s.seatMeta.length));
+  return (
+    <GameText variant="caption" color={color.ui.inkDim} testID="pause-table-line">
+      {line}
+    </GameText>
+  );
+}
+
 function DevTools({ runner }: { runner: MatchRunner }) {
   const scale = useScale();
   const peeking = useMatchStore((s) => s.peek !== null);
@@ -90,6 +106,9 @@ function PauseBody({ runner, onQuit }: { runner: MatchRunner; onQuit: () => void
     >
       <View style={styles.full}>
         <Panel title="Paused" testID="pause-panel">
+          <View style={{ marginBottom: space[3] * scale }}>
+            <TableLine />
+          </View>
           {confirm === null ? (
             <View style={{ gap: space[3] * scale }}>
               <Button

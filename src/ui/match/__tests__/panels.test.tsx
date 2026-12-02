@@ -11,6 +11,7 @@ import { names } from '@/ui/theme';
 
 import { ColorPicker } from '../ColorPicker';
 import { ErrorPanel, MatchCrashScreen } from '../ErrorPanel';
+import { PauseOverlay, tableLine } from '../PauseOverlay';
 import { formatMatchTime, ordinal, ResultPanel, resultHeading } from '../ResultPanel';
 
 function fakeRunner() {
@@ -209,5 +210,32 @@ describe('result text', () => {
       '22nd',
       '103rd',
     ]);
+  });
+});
+
+describe('PauseOverlay table line (spec 0005, AC-2)', () => {
+  const runner = {
+    resume: jest.fn(),
+    restart: jest.fn(),
+    setPeek: jest.fn(),
+  } as unknown as MatchRunner;
+  const meta = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      name: i === 0 ? 'You' : `Bot ${i}`,
+      tag: i ? 'Aggro' : null,
+    }));
+
+  it('names the difficulty and the player count', async () => {
+    await act(async () =>
+      matchStore.setState({ overlay: 'pause', difficulty: 'hard', seatMeta: meta(4) }),
+    );
+    await render(<PauseOverlay runner={runner} onQuit={jest.fn()} />);
+    expect(screen.getByTestId('pause-table-line').props.children).toBe('Hard · 4 players');
+  });
+
+  it('formats every level', () => {
+    expect(tableLine('easy', 2)).toBe('Easy · 2 players');
+    expect(tableLine('normal', 4)).toBe('Normal · 4 players');
+    expect(tableLine('hard', 3)).toBe('Hard · 3 players');
   });
 });

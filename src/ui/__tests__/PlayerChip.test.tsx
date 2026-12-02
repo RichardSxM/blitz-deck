@@ -24,6 +24,11 @@ describe('chipLabel', () => {
     expect(chipLabel('Ivy', 1, false)).toBe('Ivy, 1 card');
   });
 
+  it('puts the tag after the name (spec 0005, AC-3)', () => {
+    expect(chipLabel('Volt', 5, true, { tag: 'Aggro' })).toBe('Volt, Aggro, 5 cards, their turn');
+    expect(chipLabel('Nova', 1, false, { tag: 'Careful' })).toBe('Nova, Careful, 1 card');
+  });
+
   it('uses the plural for zero cards', () => {
     expect(chipLabel('Ivy', 0, false)).toBe('Ivy, 0 cards');
   });
@@ -65,5 +70,19 @@ describe('PlayerChip', () => {
   it('keeps the card count a fixed size', async () => {
     await render(<PlayerChip name="Rex" cardCount={12} active={false} testID="chip" />);
     expect(screen.getByText('12').props.allowFontScaling).toBe(false);
+  });
+
+  it('shows a bot style tag under its name and reads it in the label (spec 0005, AC-3)', async () => {
+    await render(<PlayerChip name="Volt" tag="Aggro" cardCount={5} active testID="chip" />);
+    expect(screen.getByTestId('chip-tag')).toBeTruthy();
+    expect(screen.getByText('Aggro').props.numberOfLines).toBe(1);
+    expect(screen.getByTestId('chip').props.accessibilityLabel).toBe(
+      'Volt, Aggro, 5 cards, their turn',
+    );
+  });
+
+  it('has no tag line without a tag', async () => {
+    await render(<PlayerChip name="You" cardCount={5} active={false} testID="chip" />);
+    expect(screen.queryByTestId('chip-tag')).toBeNull();
   });
 });

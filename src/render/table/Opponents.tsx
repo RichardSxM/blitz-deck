@@ -96,6 +96,7 @@ function PeekStrip({ seat, at, cards }: { seat: number; at: Point; cards: readon
 function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: number }) {
   const scale = useScale();
   const name = useMatchStore((s) => s.seatMeta[seat]?.name ?? `Seat ${seat}`);
+  const tag = useMatchStore((s) => s.seatMeta[seat]?.tag ?? undefined);
   const count = useMatchStore((s) => s.view?.seats[seat]?.handCount ?? 0);
   const active = useMatchStore((s) => s.view?.current === seat && s.status !== 'over');
   const alert = useMatchStore(
@@ -128,6 +129,7 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
         <View style={styles.chipInner}>
           <PlayerChip
             name={name}
+            tag={tag}
             cardCount={count}
             active={active}
             alert={alert}
