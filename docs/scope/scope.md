@@ -1,0 +1,195 @@
+# Scope: Blitz Deck
+
+Blitz Deck is an original, fast, neon arcade card game for iOS and Android. You match cards by color or number, chain combos, slam in out of turn, beat the shot clock and dodge the bomb to empty your hand first. v1 is solo play against AI bots with personalities. It is the flagship title of a new AI gaming agency, so the quality bar is very high.
+
+**Build approach:** Skateboard (make the core match playable and fun first, then grow it release by release, shippable at every step).
+**Workflow:** Beta (after develop: check verify, then test). This is the project default level of rigor. `/architect` is the recommended first stop for a feature with a real decision, but you can skip it when you already know the build. Any feature can carry its own tag (e.g. `· GA`) to do more or less.
+
+_These are recommendations to keep your build orderly, not requirements. Skip anything that does not fit: if you already know how to build a feature, use `/develop` and skip `/architect`. You decide when a feature is `done`._
+
+**Product calls already made:** original branding only (own colors, art, and a "BLITZ!" last card call), free with ads plus a one time "remove ads" purchase, no fixed deadline (quality over speed), bots first with online play later.
+
+## At a glance
+
+| # | Feature | Phase | Status |
+|---|---------|-------|--------|
+| 1 | Stack & architecture | Foundation | in-progress |
+| 2 | Coding standards & tooling | Foundation | done |
+| 3 | Game rules engine & state model | Foundation | done |
+| 4 | Design system & neon UI foundation | Foundation | planned |
+| 5 | Match table | Release 1 | planned |
+| 6 | Bot opponents | Release 1 | planned |
+| 7 | Home & match setup | Release 1 | planned |
+| 8 | Combo chains & Blitz Meter | Release 2 | planned |
+| 9 | Characters & Blitz Powers | Release 2 | planned |
+| 10 | Slam-In | Release 2 | planned |
+| 11 | Shot Clock | Release 2 | planned |
+| 12 | Hot Potato Bomb | Release 2 | planned |
+| 13 | Sound, music & haptics | Release 3 | planned |
+| 14 | Tutorial | Release 3 | planned |
+| 15 | Settings | Release 3 | planned |
+| 16 | Profile, XP & unlocks | Release 4 | planned |
+| 17 | Analytics & crash reporting | Release 5 | planned |
+| 18 | Ads & remove ads purchase | Release 5 | planned |
+| 19 | Store listing & legal | Release 5 | planned |
+| 20 | Build & release pipeline | Release 5 | planned |
+
+## Foundations
+
+### 1. Stack & architecture · in-progress
+Choose the mobile stack (app framework, rendering and animation approach for 60fps card motion and particles, state handling, local storage) and scaffold a runnable app.
+**Done when:** the stack is recorded in a spec, and the empty app boots on an iOS and an Android device or simulator.
+spec [0001](../specs/0001-stack-architecture/index.md) · code in `src/` (scaffold: `app.config.ts`, `eas.json`, `src/render/spike/`)
+- [x] Decide the stack (spec): `/architect stack & architecture`
+
+### 2. Coding standards & tooling · done
+Capture conventions and tooling from the real scaffolded app, then install lint, format, type strictness and pre-commit checks.
+**Done when:** root `AGENTS.md` reflects the real stack, and lint, format and typecheck run clean.
+spec [0001](../specs/0001-stack-architecture/index.md) (rules 1 and 2) · code in `eslint.config.js`, `.prettierrc.json`, `.husky/pre-commit`, `package.json` scripts
+- [x] Capture conventions + tooling choices: `/audit`
+- [x] Build it: `/develop coding standards & tooling`
+
+### 3. Game rules engine & state model · done · GA
+The heart of the game: a pure, deterministic rules engine that owns the deck, hands, turns and every rule, including chains, the meter, Slam-In, the shot clock and the bomb. The UI and bots only send moves and read state.
+**Done when:** the full rulebook (deck makeup, action cards, BLITZ! call and penalty, all four twists) is written in the spec; a full match can be simulated headless with seeded randomness; and illegal moves are rejected.
+spec [0002](../specs/0002-game-rules-engine-state-model/index.md) (twist rules AC-19 to AC-24 are built by #8, #10, #11, #12) · code in `src/engine/` (twist slots in `src/engine/rules/`, tests in `src/engine/__tests__/`)
+- [x] Design it (spec): `/architect game rules engine & state model`
+- [x] Build it: `/develop game rules engine & state model`
+  - [x] Foundations: test tooling, types, card table, rulesets, seeded RNG with golden vectors (AC-1, AC-3, AC-16)
+  - [x] Match core: `createMatch`, time contract, `settle`/`tick`, error results (AC-1, AC-2, AC-12, AC-13)
+  - [x] Classic rules: plays, actions, stacking, drawing, reshuffle, BLITZ!, going out, ranking, stall guard, stats (AC-4 to AC-11, AC-17)
+  - [x] Read side and twist seams: `view`, `legalPlays`, `chainNext`, `TWIST_DISABLED` (AC-14, AC-16, AC-18)
+  - [x] `simulate` plus the property suite over 1000 seeds (AC-2, AC-3, AC-12, AC-14, AC-15, AC-18)
+- [x] Verify it: `/check verify game rules engine & state model`
+- [x] Test it: `/test game rules engine & state model`
+- [x] Review it (fresh model): `/check review game rules engine & state model`
+- [x] Document it: `/document game rules engine & state model`
+
+### 4. Design system & neon UI foundation · needs a decision
+Neon arcade visual language: palette, type, glow and particle style, motion rules, card face design and base components. Research the best design tooling first (impeccable, ui-ux-pro-max and others) and record the choice.
+**Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
+- [ ] Design it (spec): `/architect design system & neon UI foundation`
+
+## Release 1: Core match vs bots (the skateboard)
+
+The smallest version worth shipping: open the app, start a match against bots, play classic match by color or number with action cards, call BLITZ!, and win or lose. No twists yet. This is where we find out whether the game is fun.
+
+### 5. Match table · needs a decision
+The main game screen: your hand, opponents, discard and draw piles, turn indicator, BLITZ! button, and win and lose screens, with satisfying card animations.
+**Done when:** you can play a full match start to finish with one thumb; legal cards are highlighted; every move animates smoothly; and a result screen offers a rematch.
+- [ ] Design it (spec): `/architect match table`
+
+### 6. Bot opponents · needs a decision
+1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.
+**Done when:** bots always make legal moves with human-like pacing; personalities feel noticeably different; and at least one difficulty beats a casual player sometimes.
+- [ ] Design it (spec): `/architect bot opponents`
+
+### 7. Home & match setup
+Branded home screen with Play, plus quick setup (number of bots, difficulty) that drops you into a match.
+**Done when:** you go from app launch to a dealt match in two taps or fewer.
+- [ ] Build it: `/develop home & match setup`
+
+## Release 2: The twists (what makes it Blitz Deck)
+
+### 8. Combo chains & Blitz Meter
+Play runs (same color, consecutive numbers) or sets (same number) in one turn. Longer chains fill your Blitz Meter, shown with escalating neon feedback.
+**Done when:** you can select and play a chain in one gesture; the meter fills by chain length; and bots use chains too.
+- [ ] Build it: `/develop combo chains & Blitz Meter`
+
+### 9. Characters & Blitz Powers · needs a decision
+A roster of original characters, each with a signature Blitz Power (for example Freeze, Steal, Wildfire) that fires when the meter is full.
+**Done when:** you can pick a character before a match; each power has a distinct effect and animation; bots pick and use characters; and no power wins a match on its own.
+- [ ] Design it (spec): `/architect characters & Blitz Powers`
+
+### 10. Slam-In · needs a decision
+When someone plays a card that exactly matches one you hold (same color and number), you can slam yours in out of turn. Fastest tap wins, and turn order jumps to you.
+**Done when:** a slam window opens with clear feedback; you and the bots race fairly (bot reaction times tuned per difficulty); and simultaneous slams resolve the same way every time.
+- [ ] Design it (spec): `/architect Slam-In`
+
+### 11. Shot Clock
+Every turn has a visible countdown (about 6 seconds). If it runs out, you draw a card and lose your turn.
+**Done when:** the clock is always visible, gets more urgent near zero, pauses correctly when the app goes to the background, and applies the draw penalty on timeout.
+- [ ] Build it: `/develop shot clock`
+
+### 12. Hot Potato Bomb
+A ticking bomb card enters play and passes between players. Whoever holds it when it blows draws 4.
+**Done when:** the bomb's timer and current holder are always obvious; passing works by the engine's rules; and the blast plays a big moment of feedback.
+- [ ] Build it: `/develop hot potato bomb`
+
+## Release 3: Feel & onboarding
+
+### 13. Sound, music & haptics · needs a decision
+Punchy sound effects for every action, a neon arcade music loop, and haptic feedback tuned to big moments (chains, slams, the bomb, BLITZ!).
+**Done when:** every key action has sound and haptics; audio respects the silent switch and settings; and nothing stutters during play.
+- [ ] Design it (spec): `/architect sound, music & haptics`
+
+### 14. Tutorial · needs a decision
+A short guided first match that teaches the basics, then chains, Slam-In, the clock and the bomb, one at a time.
+**Done when:** a new player finishes the tutorial in under 3 minutes, can replay it from settings, and the first real match starts right after.
+- [ ] Design it (spec): `/architect tutorial`
+
+### 15. Settings
+Sound, music and haptics toggles, a replay tutorial option, and links to the privacy policy and terms.
+**Done when:** every setting persists across app restarts and takes effect immediately.
+- [ ] Build it: `/develop settings`
+
+## Release 4: Progression
+
+### 16. Profile, XP & unlocks · needs a decision
+Earn XP from matches, level up, and unlock characters and cosmetics (card backs, table themes). Saved on the device.
+**Done when:** XP and level survive restarts; unlocks show clearly on level up; and the progression curve keeps the first hour rewarding.
+- [ ] Design it (spec): `/architect profile, XP & unlocks`
+
+## Release 5: Launch
+
+### 17. Analytics & crash reporting · needs a decision
+Track sessions, match length, win rates, twist usage and tutorial drop off, and report crashes.
+**Done when:** key events show up in a dashboard; crashes arrive with readable stack traces; and tracking respects consent rules.
+- [ ] Design it (spec): `/architect analytics & crash reporting`
+
+### 18. Ads & remove ads purchase · needs a decision · GA
+Between-match and optional rewarded ads (for example a bonus XP reward), plus a one time purchase that removes ads and can be restored.
+**Done when:** ads never interrupt a match; the purchase removes ads immediately and restores on reinstall; and the store's rules for ads and purchases are met.
+- [ ] Design it (spec): `/architect ads & remove ads purchase`
+
+### 19. Store listing & legal
+Privacy policy, terms, age rating questionnaires, app icon, screenshots and store descriptions for both stores.
+**Done when:** both store listings are complete and the privacy disclosures match what analytics and ads actually collect.
+- [ ] Build it: `/develop store listing & legal`
+
+### 20. Build & release pipeline · needs a decision
+Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
+**Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
+- [ ] Design it (spec): `/architect build & release pipeline`
+
+## Deferred
+Out of scope for the current build pass, kept so the plan stays honest.
+- **Online multiplayer**: real time rooms with friends and matchmaking · needs a decision · GA
+- **Accessibility pack**: colorblind safe card symbols, adjustable shot clock, reduced motion · needs a decision
+- **Rule Shifts mode**: modifier cards that change the rules mid match · needs a decision
+- **Cosmetics shop**: buy card backs, table themes and characters · needs a decision · GA
+- **Daily challenges & leaderboards** · needs a decision
+- **Multiple languages** · needs a decision
+
+## Legend
+
+**The decision box.** Every feature carries exactly one, the sub-task whose label ends with `(spec)`. Its wording varies (`Design it (spec)` normally, `Decide the stack (spec)` on Stack & architecture), so skills locate it by that `(spec)` suffix, never by an exact label. Every other box is an execution box and `/architect` never ticks one.
+
+**Feature lifecycle**: the scope updates as a feature moves; each row is what it shows and who sets it:
+
+| State | Set by | The feature shows |
+|---|---|---|
+| `planned` · needs a decision | `/scope` | one box: `Design it (spec): /architect <feature>` |
+| `in-progress` (designed) | **`/architect` at spec capture** | `Design it` ticked; spec linked; `Build it: /develop <feature>` + **2 to 5 milestones**; the tier's closing boxes (`Verify it` Alpha+, `Test it` Beta+, `Review it` + `Document it` GA); any surfaced follow-up enrolled |
+| `in-progress` (building) | `/develop` | milestone sub-boxes tick one by one; code pointer filled |
+| `in-progress` (verified) | `/check verify` | `Build it` + milestones ticked; `Verify it` ticked |
+| `done` | **you, when you decide it is** (any skill sets it when you say so); `/sync` reconciles | boxes you ran ticked, skipped ones marked skipped; the tier's last stage (`Prototype` → after `/develop`; `Alpha` → after `/check verify`; `Beta`/`GA` → after `/test`) is the suggested point to call it done; `/sync` captures conventions |
+
+- **Next step** = the first unticked box (always a command or a tracked milestone).
+- **needs a decision** = run `/architect` first; otherwise straight to `/develop` (or `/audit` for standards & tooling). The tag drops once the spec is captured.
+- **Atomic build tasks live in the spec's `## Build plan`, not here**: the scope carries only the milestone rollup.
+- **Status** `planned` → `in-progress` → `done`, plus `existing` (pre-workflow) and `dropped` (de-scoped, kept for history).
+- **Approach tag** beside a heading (e.g. `· Facade`) overrides the project default for that feature; no tag = inherits it.
+- **Workflow tier tag** beside a heading (e.g. `· GA`, `· Prototype`) sets that one feature's rigor above or below the project default; no tag inherits the default. It decides the feature's check boxes and each skill's next suggestion.
+- **Workflow** (header line) is the project default, what runs after `/develop`: **Prototype** = nothing (trust develop's own build time self check); **Alpha** = `/check verify`; **Beta** = `/check verify` then `/test`; **GA** = adds a fresh model `/check review` then `/document`. A feature built on an unratified decision (an `Assumed` spec) stays flagged, but that never blocks `done`.
+- **Pointer line** (`spec <n> · code in <path>`): the spec link added by `/architect`, the code path by `/develop`.
