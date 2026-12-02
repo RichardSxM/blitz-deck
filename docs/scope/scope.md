@@ -100,11 +100,11 @@ spec [0004](../specs/0004-match-table/index.md) · code in `src/match/`, `src/bo
 ### 6. Bot opponents · in-progress
 1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.
 **Done when:** bots always make legal moves with human-like pacing; personalities feel noticeably different; and at least one difficulty beats a casual player sometimes.
-spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/match/runner.ts`, `src/stores/matchStore.ts`, `src/ui/PlayerChip.tsx`, `src/ui/match/PauseOverlay.tsx`
+spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/match/runner.ts`, `src/match/params.ts`, `src/stores/matchStore.ts`, `src/ui/PlayerChip.tsx`, `src/render/table/Opponents.tsx`, `src/ui/match/PauseOverlay.tsx`
 - [x] Design it (spec): `/architect bot opponents`
 - [ ] Build it: `/develop bot opponents`
-  - [ ] Bot core, pure: roster, lineup, tuning, scoring, awareness, RNG order, think time, late call delay (AC-1, AC-4 to AC-8, AC-10)
-  - [ ] Runner wiring: difficulty and lineup in setup, bot queue with late calls, `seatMeta`, starter bot kept for tests only (AC-1, AC-2, AC-9, AC-10, AC-14, AC-15)
+  - [x] Bot core, pure: roster, lineup, tuning, scoring, awareness, RNG order, think time, late call delay (AC-1, AC-4 to AC-8, AC-10)
+  - [x] Runner wiring: difficulty and lineup in setup, bot queue with late calls, `seatMeta`, starter bot kept for tests only (AC-1, AC-2, AC-9, AC-10, AC-14, AC-15)
   - [ ] Route and UI: `difficulty` param, chip tags and labels, pause overlay line, run on the iPhone (AC-2, AC-3)
   - [ ] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
   - [ ] Playtest: 3 or more matches per difficulty on the iPhone (AC-13)
