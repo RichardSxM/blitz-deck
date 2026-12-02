@@ -49,7 +49,10 @@ function RootLayout() {
             contentStyle: { backgroundColor: BACKGROUND },
             animation: 'fade',
           }}
-        />
+        >
+          {/* The match table: no swipe back mid match (spec 0004, AC-12). */}
+          <Stack.Screen name="match" options={{ gestureEnabled: false }} />
+        </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

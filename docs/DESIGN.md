@@ -143,6 +143,8 @@ Every interactive control has a hit area of at least 44 × 44, using `hitSlop` w
 
 Cards come in three sizes, all 5:7: `sm` 44 × 62 (opponents, piles at a glance), `md` 76 × 106 (your hand), `lg` 120 × 168 (focus moments).
 
+On the match table (spec 0004), your hand holds up to `hand.rowMax` (12) cards in one fanned row before it splits into rows `hand.rowGap` (40) apart, every card keeps a tappable strip of at least `hand.minStrip` (20), and the hand dims to `hand.idleOpacity` (0.85) off turn. Opponent fans show at most `opponent.maxBacks` (7) backs.
+
 ## Elevation & Depth
 
 There are no drop shadows. Depth comes from light: things that matter glow, and things that do not sit dark.

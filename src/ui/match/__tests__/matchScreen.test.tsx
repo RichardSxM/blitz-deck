@@ -1,0 +1,127 @@
+// Spec 0004, AC-1, AC-2, AC-5, AC-6, AC-13 (build task 3 smoke): the real match screen deals,
+// is playable to the end by pressing its controls, shows the result, and rematches. Card motion
+// runs on the UI thread and is checked on device (verify.md), not here.
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { createMatchRunner, type MatchRunner } from '@/match/runner';
+import { initialMatchState, matchStore } from '@/stores/matchStore';
+
+import { MatchScreen } from '../MatchScreen';
+
+jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
+
+function makeRunner(seed: number): MatchRunner {
+  matchStore.setState(initialMatchState, true);
+  let next = seed;
+  return createMatchRunner(
+    { seats: 4, preset: 'classic', seed },
+    {
+      clock: () => performance.now(),
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      randomSeed: () => ++next,
+      store: matchStore,
+      report: (error) => {
+        throw error;
+      },
+    },
+  );
+}
+
+async function advance(ms: number) {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+}
+
+/** One human decision by pressing what a player would press. Returns false when idle. */
+async function humanPress(): Promise<boolean> {
+  const { view, hints, overlay } = matchStore.getState();
+  if (!view || !hints || view.phase === 'over') return false;
+  const press = async (testID: string) => {
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(testID));
+    });
+  };
+  if (
+    view.hand.length === 1 &&
+    !view.calledBlitz &&
+    view.blitzDeadlines.some((w) => w.seat === 0)
+  ) {
+    await press('blitz-button');
+    return true;
+  }
+  if (view.current !== 0 || view.turn.stage === 'awaitingSettle') return false;
+  if (overlay === 'colorPicker') {
+    await press('color-b');
+    return true;
+  }
+  const card = hints.playable[0];
+  if (card !== undefined) {
+    if (view.hand.length === 2 && !matchStore.getState().blitzArmed) await press('blitz-button');
+    await press(`card-${card}`);
+    return true;
+  }
+  if (hints.canDraw) {
+    await press('draw-pile');
+    return true;
+  }
+  if (hints.canKeep) {
+    await press('keep-button');
+    return true;
+  }
+  return false;
+}
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+describe('MatchScreen', () => {
+  it('deals a 4 seat table with your hand, piles, chips and BLITZ!', async () => {
+    const runner = makeRunner(42);
+    await render(<MatchScreen runner={runner} onHome={jest.fn()} />);
+    await advance(2000);
+
+    const { view, status } = matchStore.getState();
+    expect(status).toBe('playing');
+    for (const id of view?.hand ?? []) expect(screen.getByTestId(`card-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('draw-pile')).toBeTruthy();
+    expect(screen.getByTestId(`card-${view?.topCard}`)).toBeTruthy();
+    for (const seat of [1, 2, 3]) expect(screen.getByTestId(`opponent-chip-${seat}`)).toBeTruthy();
+    expect(screen.getByTestId('player-chip-0')).toBeTruthy();
+    expect(screen.getByTestId('blitz-button')).toBeTruthy();
+    runner.dispose();
+  });
+
+  it('plays a full match by pressing controls, shows the result, and rematches', async () => {
+    const runner = makeRunner(7);
+    const onHome = jest.fn();
+    await render(<MatchScreen runner={runner} onHome={onHome} />);
+    await advance(2000);
+
+    for (let i = 0; i < 3000 && matchStore.getState().status !== 'over'; i++) {
+      await humanPress();
+      await advance(300);
+    }
+    expect(matchStore.getState().status).toBe('over');
+
+    await advance(1600);
+    expect(screen.getByTestId('result-panel')).toBeTruthy();
+    const result = matchStore.getState().result;
+    for (const row of result?.rows ?? []) {
+      expect(screen.getByTestId(`result-row-${row.seat}`)).toBeTruthy();
+    }
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('rematch-button'));
+    });
+    await advance(2000);
+    expect(matchStore.getState().status).toBe('playing');
+    expect(screen.queryByTestId('result-panel')).toBeNull();
+
+    await act(async () => {
+      runner.dispose();
+    });
+    expect(onHome).not.toHaveBeenCalled();
+  }, 120_000);
+});

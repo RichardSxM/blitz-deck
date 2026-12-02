@@ -30,3 +30,32 @@ How to prove the acceptance criteria in [index.md](index.md). Agent steps run on
 17. **Error panel**: the Jest failure scenario (agent step 2) proves the logic. On device, check once that the panel renders, by temporarily stubbing the starter policy to return an illegal move in a local edit you don't commit. Sentry should receive the event with the seed and moves. AC-14.
 
 Record each step's outcome and date here when you run it.
+
+## Build task 3: playable table (added 2026-12-02)
+
+_Steps for the skateboard table, from AC-1, AC-2, AC-3, AC-5, AC-6, AC-13 and the Value sourcing rows they touch. `/check verify` runs these; `/test` locks the durable ones._
+
+### Commands
+- [ ] `pnpm check` → zero lint warnings, Prettier clean, typecheck clean → all
+- [ ] `npx jest src/render/table src/ui/match` → the timeline lands every play within 240 ms, snaps to the view at batch end and on rematch, hand strips stay at least `hand.minStrip` up to 12 cards, and the real screen plays a full match through its controls, shows `result-panel` and rematches → AC-3, AC-5, AC-6, AC-9, AC-13
+
+### Device (iPhone 11, Expo Go, `pnpm start:go`)
+- [ ] Home → tap `play-button` → `/match?seats=4` opens, cards fly from the draw pile to all four seats, your first turn (or a bot's) starts within 2 s → AC-1
+- [ ] Swipe right from the left edge mid match → nothing happens (swipe back is off) → AC-12
+- [ ] Look at the deal → you sit bottom, Volt left, Nova top center (raised), Pixel right; each opponent shows a fan of up to 7 backs over a chip with name and count; draw pile left of center, discard right of center, BLITZ! bottom right → AC-2
+- [ ] Check your hand order → grouped Magenta, Cyan, Lime, Amber; numbers ascending, then Block, Flip, +2; Prism and Prism +4 last → AC-3 (Value sourcing: hand order)
+- [ ] Draw a card → it flies from the pile and slides into its sorted slot, the neighbors shift → AC-3, AC-6
+- [ ] On your turn → only legal cards rise and glow, the draw pile glows; off turn the hand dims slightly → AC-4 (Value sourcing: hand card state, draw pile glow, hand dimmed)
+- [ ] Tap a playable card → it flies to the discard and lands face up; tap an unplayable card → it shakes, nothing is sent → AC-5
+- [ ] Tap a Prism → four color buttons fan around the discard (each with its shape); tap outside → picker closes, card stays; tap the Prism again and pick Cyan → it lands showing Cyan → AC-5 (Value sourcing: discard Prism color)
+- [ ] Draw until a playable card comes → it lands raised and `keep-button` appears under the pile; tap Keep → the turn passes; another time tap the drawn card → it plays → AC-6 (Value sourcing: Keep shown)
+- [ ] Draw an unplayable card → the turn passes with no Keep → AC-6
+- [ ] At 2 cards with one playable → BLITZ! lights; tap it, then play → no penalty at 1 card → AC-7 (pulled forward so a match can be won)
+- [ ] Watch opponents play → their card flies from their fan to the discard, the chip count and fan drop; their draws fly from the pile to their fan → AC-2, AC-9 (Value sourcing: opponent chip, opponent fan)
+- [ ] Finish a match → about 1.5 s after the last card, `result-panel` rises: places (shared places as 1, 2, 2, 4), names, cards left, your cards played, penalties passed, BLITZ! misses, `m:ss` time and turns → AC-13 (Value sourcing: result rows, your stats, match time)
+- [ ] Tap `rematch-button` → a new deal starts in place with a different hand (new seed) → AC-13 (Value sourcing: restart seed)
+- [ ] Tap `home-button` on a result → back to home → AC-13
+- [ ] Deep link `exp://<Metro address>/--/match?seats=4&seed=42` twice → the same first hand both times; `seed=abc` or `seats=9` → a 4 seat match with a random seed → AC-1 (Value sourcing: seats, seed)
+
+### Acceptance criteria coverage
+- AC-1 → Commands 2; Device 1, 16 · AC-2 → Device 3, 12 · AC-3 → Commands 2; Device 4, 5 · AC-4 → Device 6 · AC-5 → Commands 2; Device 7, 8 · AC-6 → Device 9, 10 · AC-7 (lit and armed only) → Device 11 · AC-12 (swipe back only) → Device 2 · AC-13 → Commands 2; Device 13, 14, 15

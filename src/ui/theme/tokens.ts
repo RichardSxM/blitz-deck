@@ -97,6 +97,23 @@ export const size = {
   hit: { min: 44 },
 } as const;
 
+/** Your hand on the match table (spec 0004). Starting values, tuned on device. */
+export const hand = {
+  /** Most cards in one fanned row; above this the hand splits into rows. */
+  rowMax: 12,
+  /** Every card keeps a tappable strip at least this wide. */
+  minStrip: 20,
+  rowGap: 40,
+  /** Hand opacity while it is not your turn. */
+  idleOpacity: 0.85,
+} as const;
+
+/** Opponents on the match table (spec 0004). */
+export const opponent = {
+  /** Most card backs shown in an opponent's fan. */
+  maxBacks: 7,
+} as const;
+
 export const cardState = {
   rest: { outline: 1.5, glow: 0.55, bodyOpacity: 1, lift: 0, scale: 1 },
   // Raised 6 so it differs from `rest` by position, even in a still frame or under Reduce
@@ -238,6 +255,8 @@ export const tokens = {
   space,
   radius,
   size,
+  hand,
+  opponent,
   cardState,
   playablePulse,
   glow,

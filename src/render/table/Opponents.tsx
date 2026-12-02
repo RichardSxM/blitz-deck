@@ -1,0 +1,106 @@
+/**
+ * Opponents across the top (spec 0004, AC-2): a fan of `sm` card backs (at most
+ * `opponent.maxBacks`, counted as cards land) above a `PlayerChip` that reads the store.
+ */
+import { StyleSheet, View } from 'react-native';
+
+import { Card } from '@/render/cards/Card';
+import { useMatchStore } from '@/stores/matchStore';
+import { PlayerChip } from '@/ui/PlayerChip';
+import { opponent, size, useScale, useStore } from '@/ui/theme';
+
+import { opponentAnchors, type Point } from './layout';
+import type { Timeline } from './timeline';
+
+const SM = size.card.sm;
+const FAN_STEP = 8;
+const FAN_ANGLE = 5;
+const CHIP_WIDTH = 116;
+const CHIP_GAP = 10;
+
+function Fan({ seat, count, at }: { seat: number; count: number; at: Point }) {
+  const scale = useScale();
+  const backs = Math.min(count, opponent.maxBacks);
+  const mid = (backs - 1) / 2;
+  const w = SM.width * scale;
+  const h = SM.height * scale;
+  return (
+    <>
+      {Array.from({ length: backs }, (_, i) => (
+        <View
+          key={i}
+          pointerEvents="none"
+          style={[
+            styles.abs,
+            {
+              left: (at.x + (i - mid) * FAN_STEP) * scale - w / 2,
+              top: at.y * scale - h / 2,
+              transform: [{ rotateZ: `${(i - mid) * FAN_ANGLE}deg` }],
+            },
+          ]}
+        >
+          <Card
+            cardId={0}
+            faceUp={false}
+            size="sm"
+            state="rest"
+            testID={`opponent-${seat}-back-${i}`}
+          />
+        </View>
+      ))}
+    </>
+  );
+}
+
+function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: number }) {
+  const scale = useScale();
+  const name = useMatchStore((s) => s.seatNames[seat] ?? `Seat ${seat}`);
+  const count = useMatchStore((s) => s.view?.seats[seat]?.handCount ?? 0);
+  const active = useMatchStore((s) => s.view?.current === seat && s.status !== 'over');
+  return (
+    <>
+      <Fan seat={seat} count={shownCount} at={at} />
+      <View
+        style={[
+          styles.abs,
+          styles.chip,
+          {
+            left: (at.x - CHIP_WIDTH / 2) * scale,
+            top: (at.y + SM.height / 2 + CHIP_GAP) * scale,
+            width: CHIP_WIDTH * scale,
+          },
+        ]}
+      >
+        {/* The chip aligns itself to the start; this wrapper centers it under the fan. */}
+        <View style={styles.chipInner}>
+          <PlayerChip
+            name={name}
+            cardCount={count}
+            active={active}
+            testID={`opponent-chip-${seat}`}
+          />
+        </View>
+      </View>
+    </>
+  );
+}
+
+export function Opponents({ timeline }: { timeline: Timeline }) {
+  const seats = useMatchStore((s) => s.seatNames.length);
+  const { shown } = useStore(timeline.store);
+  if (seats < 2) return null;
+  const anchors = opponentAnchors(seats);
+  return (
+    <>
+      {anchors.slice(1).map((at, i) => (
+        <Seat key={i + 1} seat={i + 1} at={at} shownCount={shown.counts[i + 1] ?? 0} />
+      ))}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  abs: { position: 'absolute' },
+  chip: { alignItems: 'center' },
+  chipInner: { maxWidth: '100%' },
+});

@@ -43,6 +43,16 @@ export default function Home() {
         </GameText>
       </View>
 
+      {/* Temporary entry to the match table (spec 0004, AC-1). #7 replaces it. */}
+      <View style={{ paddingBottom: space[5] * scale }}>
+        <Button
+          variant="primary"
+          label="Play"
+          testID="play-button"
+          onPress={() => router.push({ pathname: '/match', params: { seats: '4' } })}
+        />
+      </View>
+
       {showDevTools && (
         <View style={{ gap: space[3] * scale, paddingBottom: space[5] * scale }}>
           <GameText variant="caption" color={color.ui.inkDim} style={styles.devHeading}>
