@@ -11,7 +11,7 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - [ ] Pause → Restart → confirm → same rivals and difficulty, a new deal → AC-1
 - [ ] Watch several bot turns → each bot waits a beat before moving (no instant plays, never over about 2 s) → AC-10
 - [ ] At Easy, leave a bot at 1 card unarmed: sometimes it calls BLITZ! late (inside 2 s), sometimes it gets the 2 card penalty → AC-9
-- [ ] Playtest: 3 or more matches at each difficulty; Easy is winnable, Hard beats you sometimes, and you can tell Volt (attacks), Nova (holds +2s and Wilds) and Pixel (swaps colors, odd draws) apart. Record the results here → AC-13
+- [x] Playtest: 3 or more matches at each difficulty; Easy is winnable, Hard beats you sometimes, and you can tell Volt (attacks), Nova (holds +2s and Wilds) and Pixel (swaps colors, odd draws) apart. Record the results here → AC-13 · 2026-12-03: the engineer confirmed on the iPhone that Easy is winnable, Hard beat them at least once, and the three personalities are easy to tell apart
 - [ ] Dev peek (pause → Show bot hands) still works in the dev build and is absent in production → AC-14
 
 ## Commands
@@ -46,6 +46,6 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - AC-10 pacing: `policy.test.ts`, manual pacing step
 - AC-11 win rates: `arena.test.ts` (Easy 44.2%, Normal 27.6%, Hard 24.1% all pass; Hard is judged at most 26% and at least 2 points below Normal)
 - AC-12 fingerprints: `arena.test.ts` (Volt 1.57x, Nova 4.64x, Pixel 1.32x)
-- AC-13 playtest: manual, OWED
+- AC-13 playtest: manual, passed on the iPhone 2026-12-03
 - AC-14 errors and fairness: `runnerFailure.test.ts`, `runner.test.ts` fairness cases, dev peek step
 - AC-15 starter bot for tests only: grep step
