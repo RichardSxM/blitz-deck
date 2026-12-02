@@ -4,7 +4,7 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 ## UI / manual (iPhone, dev client on this branch)
 - [ ] Open `/match?difficulty=hard` → the table deals 4 seats; each opponent chip shows a rival name with its tag under it (Volt "Aggro", Nova "Careful", Pixel "Chaos") → AC-1, AC-3
 - [ ] With VoiceOver on, focus an opponent chip on its turn → it reads like "Volt, Aggro, 5 cards, their turn" → AC-3
-- [ ] Tap Pause → the overlay reads "Hard · 4 players" → AC-2
+- [x] Tap Pause → the overlay reads "Hard · 4 players" → AC-2 · 2026-12-03: confirmed on the iPhone via the dev Play Hard button
 - [ ] Open `/match?seats=2&difficulty=easy` → pause reads "Easy · 2 players", one opponent chip → AC-2
 - [ ] Open `/match?difficulty=expert` (and with no `difficulty`) → pause reads "Normal · 4 players" → AC-2
 - [ ] Finish a match, tap Rematch → the same rivals sit in the same seats, same difficulty line, a new deal → AC-1
