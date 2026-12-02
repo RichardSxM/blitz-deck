@@ -16,7 +16,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | Stack & architecture | Foundation | in-progress |
 | 2 | Coding standards & tooling | Foundation | done |
 | 3 | Game rules engine & state model | Foundation | done |
-| 4 | Design system & neon UI foundation | Foundation | in-progress |
+| 4 | Design system & neon UI foundation | Foundation | done |
 | 5 | Match table | Release 1 | planned |
 | 6 | Bot opponents | Release 1 | planned |
 | 7 | Home & match setup | Release 1 | planned |
@@ -65,7 +65,7 @@ spec [0002](../specs/0002-game-rules-engine-state-model/index.md) (twist rules A
 - [x] Review it (fresh model): `/check review game rules engine & state model`
 - [x] Document it: `/document game rules engine & state model`
 
-### 4. Design system & neon UI foundation · in-progress
+### 4. Design system & neon UI foundation · done
 Neon arcade visual language: palette, type, glow and particle style, motion rules, card face design and base components. Research the best design tooling first (impeccable, ui-ux-pro-max and others) and record the choice.
 **Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
 spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is deferred to #20, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `docs/DESIGN.md`, `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
@@ -76,8 +76,8 @@ spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhon
   - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
   - [x] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · iPhone 11 run passed: 30 s, 0 to 0.5% janky, tier stayed high (recorded in `verify.md`)
   - [x] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots, all findings fixed (F5 by an AC-4 update: `playable` now raised 6); you checked the fixes on the iPhone and signed off (2026-12-02)
-- [ ] Verify it: `/check verify design system & neon UI foundation`
-- [ ] Test it: `/test design system & neon UI foundation`
+- [x] Verify it: `/check verify design system & neon UI foundation` · 2026-12-02: commands run by the agent (check, 263 tests, lint probe); the 17 on screen steps run by you on the iPhone 11 in Expo Go and reported passing (no screenshots); Maestro and the code edit, airplane mode and Low Power value steps left open (see `verify.md`)
+- [x] Test it: `/test design system & neon UI foundation` · 2026-12-02: 91 new tests for the controls, motion, scale, store and the gallery's production redirect; 354 pass
 
 ## Release 1: Core match vs bots (the skateboard)
 

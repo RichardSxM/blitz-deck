@@ -1,7 +1,7 @@
 # 0003. Neon sign design system: typed tokens, baked glow images and an on device gallery
 
 **Date**: 2026-12-02
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
