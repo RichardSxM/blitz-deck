@@ -50,3 +50,28 @@ _Run these on a dev build (EAS cloud build, a cloud simulator or your iPhone). T
 ### Coverage after task 2
 - AC-3 to AC-10, AC-12: built, device checks above still owed
 - AC-11 (arming with exactly 1 card left): task 4
+
+## Build plan task 3: Bots chain (added 2026-12-03)
+_These add to the sections above; nothing above changed. The commands run anywhere; the device check needs a dev build._
+
+### UI / manual
+- [ ] Play a Blitz match at Normal with Volt seated: when Volt holds two or more Skips, Flips or +2s that it can play, it usually plays them as one set; no bot chain is longer than 3 cards at Normal, or longer than 2 at Easy → AC-18, AC-21
+
+### Commands
+- [ ] `npx jest src/bots/__tests__/chains.test.ts` → chain candidates in the AC-18 order (runs up then down per starter, then set groups with the first legal play, middle in hand order and each distinct last card), the Easy cap of 2 and no cap at Hard, repeats by face and color dropped, only answering sets under a penalty (taking the stack scores minus its amount), no chains in a drawn decision or in Classic, chain candidates counted in think time → AC-18
+- [ ] same file → chain scoring: last card terms once, `attack` and `actionSet` per card, `chainCard × (n − 1)`, `numberChain`, `goOut` on emptying the hand, an even number of Flips scored as no Flip, every card's points; BLITZ! armed for a chain that leaves exactly 1 card and not for one that leaves more → AC-19
+- [ ] `npx jest src/bots/__tests__/arena.test.ts` (about 4 minutes) → the Classic legality, win rate and fingerprint suites pass with no Classic tuning change → AC-20
+- [ ] same file, `Blitz arena` → 9000 Blitz matches (pinned to chains and meter) finish with no rejected move and no chain past the cap; at Normal Volt leads `actionSetRate` by at least 1.5× and Nova leads `numberChainShare` by at least 1.2×; Hard's mean chain length is at least Easy's → AC-21
+- [ ] `npx jest src/match/__tests__/arenaParity.test.ts` → the runner and the arena still make the same moves with the new `botThinkMs(id, difficulty, v, rng)` → AC-20
+- [ ] Vary the input: `ARENA_MEASURE=blitz npx jest arenaMeasure` → prints the sweep; expect about Volt 2.2× and Nova 1.35× at Normal, Easy mean exactly 2.0 → AC-21
+
+### Value sourcing
+- Bot chain candidates and order: `chainNext` on the bot's own view, ordered per AC-18 in `src/bots/policy.ts` (`chainCandidates`)
+- Bot chain cap: `SKILLS[difficulty].chainCap` (Easy 2, Normal 3, Hard null)
+- Bot chain score: `STYLES[personality]` chain weights (tuned values and the sweep that set them are noted at the top of `src/bots/tuning.ts`)
+- Bot BLITZ! flag: rolled when `hand.length − cards.length === 1`, which in Classic is the 2 card hand rule exactly
+- Arena stats: `countChains` in `src/bots/arena.ts`, from `candidates(v, seatSkills[seat])` and the move
+
+### Coverage after task 3
+- AC-18 to AC-21: built and tested; the device check above is still owed
+- AC-11, AC-13 to AC-17: task 4 · AC-22, AC-23: task 5

@@ -646,7 +646,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const intent = policy(v, rng);
     if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
     // The think time comes from the same stream, right after the decision (AC-10).
-    const moveAt = at + botThinkMs(id, v, rng);
+    const moveAt = at + botThinkMs(id, difficulty, v, rng);
     enqueueBot(s, { kind: 'turn', move: { ...intent, at: moveAt } as SeatMove });
   }
 

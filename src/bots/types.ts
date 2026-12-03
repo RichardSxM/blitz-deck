@@ -37,6 +37,14 @@ export interface StyleWeights {
   /** Which drawn cards roll `keepDrawn`: action and Wild cards, any card, or none. */
   keepDrawnKinds: 'actions' | 'any' | 'none';
   wildColor: 'mostHeld' | 'random';
+  /** Spec 0007 AC-19: per card a chain adds beyond its first (times n − 1). */
+  chainCard: number;
+  /** Spec 0007 AC-19: a chain made only of number cards (run or number set). */
+  numberChain: number;
+  /** Spec 0007 AC-19: per card in a set of colored actions (times n). */
+  actionSet: number;
+  /** Spec 0007 AC-19: a chain that empties the hand. Chain candidates only. */
+  goOut: number;
   /** Base think time range in ms, both ends included. */
   thinkMs: readonly [number, number];
 }
@@ -50,4 +58,6 @@ export interface SkillDials {
   /** Chance an unarmed bot calls BLITZ! late. */
   lateCall: number;
   awareness: Awareness;
+  /** Spec 0007 AC-18: the longest chain candidate listed; null means no cap. */
+  chainCap: 2 | 3 | null;
 }

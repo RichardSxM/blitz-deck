@@ -5,21 +5,34 @@
 import { playArena } from '../arena';
 import { botThinkMs, lateCallDelay, makeBotPolicy, policyWithSkill } from '../policy';
 import { BOT_IDS, drawLineup } from '../roster';
+import { SKILLS } from '../tuning';
 import type { BotId, Difficulty } from '../types';
-import { fingerprints, lead, standInWinShare } from './support/arenaRuns';
+import {
+  BLITZ_TWISTS,
+  chainFingerprints,
+  chainLead,
+  fingerprints,
+  lead,
+  meanChainCards,
+  standInWinShare,
+} from './support/arenaRuns';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 const SLOW = 900_000;
 
-/** An all bot table: seat 0 is `BOT_IDS[seed % 3]`, seats 1 on are `drawLineup`. */
-function allBots(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty) {
+/**
+ * An all bot table: seat 0 is `BOT_IDS[seed % 3]`, seats 1 on are `drawLineup`. Classic unless
+ * `blitz` (spec 0007 AC-21 pins the twists to chains and meter).
+ */
+function allBots(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, blitz = false) {
   const ids: BotId[] = [BOT_IDS[seed % 3] as BotId, ...drawLineup(seed, (seats - 1) as 1 | 2 | 3)];
   return playArena({
     seed,
     seats,
     seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
-    think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, v, rng),
+    think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
     lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
+    ...(blitz && { twists: BLITZ_TWISTS }),
   });
 }
 
@@ -62,7 +75,13 @@ describe('legal and exact (AC-4)', () => {
     'a stale turn move (its window expired while the bot thought) still lands legally',
     () => {
       // Bots that never arm and never call late: every 1 card hand leaves a window open.
-      const skill = { slip: 0, blitzMiss: 1, lateCall: 0, awareness: 'next' as const };
+      const skill = {
+        slip: 0,
+        blitzMiss: 1,
+        lateCall: 0,
+        awareness: 'next' as const,
+        chainCap: 3 as const,
+      };
       let stale = 0;
       for (let seed = 1; seed <= 400 && stale === 0; seed++) {
         const ids: BotId[] = ['pixel', 'pixel'];
@@ -70,7 +89,7 @@ describe('legal and exact (AC-4)', () => {
           seed,
           seats: 2,
           seatPolicies: ids.map((id) => policyWithSkill(id, skill)),
-          think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, v, rng),
+          think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, 'normal', v, rng),
           lateCall: () => null,
         });
         moves.forEach((m, i) => {
@@ -141,6 +160,63 @@ describe('style fingerprints (AC-12)', () => {
       expect(lead(f, 'volt', 'attackPromptness')).toBeGreaterThanOrEqual(1.5);
       expect(lead(f, 'nova', 'lateWildShare')).toBeGreaterThanOrEqual(1.5);
       expect(lead(f, 'pixel', 'colorSwapRate')).toBeGreaterThanOrEqual(1.3);
+    },
+    SLOW,
+  );
+});
+
+describe('Blitz arena (spec 0007 AC-21)', () => {
+  it(
+    'over 1000 seeds × 3 difficulties × 2, 3 and 4 seats, no bot move is rejected and chains keep the cap',
+    () => {
+      let matches = 0;
+      let chains = 0;
+      for (const difficulty of DIFFICULTIES) {
+        const cap = SKILLS[difficulty].chainCap ?? Infinity;
+        let longest = 0;
+        for (const seats of [2, 3, 4] as const) {
+          for (let seed = 1; seed <= 1000; seed++) {
+            // playArena throws on any rejected turn move, settle or tick.
+            const { state, moves } = allBots(seed, seats, difficulty, true);
+            expect(state.phase).toBe('over');
+            for (const m of moves) {
+              if (m.type !== 'play' || m.cards.length < 2) continue;
+              chains += 1;
+              longest = Math.max(longest, m.cards.length);
+            }
+            matches += 1;
+          }
+        }
+        expect(longest).toBeLessThanOrEqual(cap);
+      }
+      expect(matches).toBe(9000);
+      expect(chains).toBeGreaterThan(0);
+    },
+    SLOW,
+  );
+
+  it(
+    'at Normal, Volt leads actionSetRate by 1.5× and Nova leads numberChainShare by 1.2×',
+    () => {
+      const f = chainFingerprints(1000, 'normal');
+      for (const id of BOT_IDS) {
+        // A zero denominator fails the test.
+        expect(f[id].totals.actionSetCandidates).toBeGreaterThan(0);
+        expect(f[id].totals.chainPlays).toBeGreaterThan(0);
+      }
+      expect(chainLead(f, 'volt', 'actionSetRate')).toBeGreaterThanOrEqual(1.5);
+      expect(chainLead(f, 'nova', 'numberChainShare')).toBeGreaterThanOrEqual(1.2);
+    },
+    SLOW,
+  );
+
+  it(
+    'on the same seeds, Hard chains are on average at least as long as Easy chains',
+    () => {
+      const easy = meanChainCards(chainFingerprints(1000, 'easy'));
+      const hard = meanChainCards(chainFingerprints(1000, 'hard'));
+      expect(easy).toBeGreaterThan(0);
+      expect(hard).toBeGreaterThanOrEqual(easy);
     },
     SLOW,
   );
