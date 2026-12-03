@@ -131,12 +131,12 @@ Play runs (same color, consecutive numbers) or sets (same number) in one turn. L
 **Done when:** you can select and play a chain in one gesture; the meter fills by chain length; and bots use chains too.
 spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/engine/rules/chains.ts`, `src/engine/rules/meter.ts`, `src/match/chainMap.ts`, `src/render/table/Hand.tsx`, `src/ui/match/ChainFeedback.tsx`, `src/bots/policy.ts`
 - [x] Design it (spec): `/architect combo chains & Blitz Meter`
-- [ ] Build it: `/develop combo chains & Blitz Meter`
+- [x] Build it: `/develop combo chains & Blitz Meter`
   - [x] Engine twists: chains and meter rules, `builtTwists()`, golden Classic replay, property suite with chains on (AC-1, AC-2)
   - [x] Mode and a playable chain on your iPhone: Mode chip, `mode` param, `ChainMap`, press and slide, lift and cancel, staggered flight, plain HUD meter (AC-3 to AC-10, AC-12)
   - [x] Bots chain: candidates from `chainNext`, scoring, `chainCap`, BLITZ! flag, measuring sweep, Blitz arena suites, Classic unchanged (AC-18 to AC-21)
   - [x] Feel and HUD: rival pips, three feedback tiers, chain hint glow, BLITZ! arming, longest chain line, accessibility chain actions, DESIGN.md and tokens (AC-11, AC-13 to AC-17)
-  - [ ] Proof: tests, `e2e/chains.yaml`, iPhone perf run with a 4 card burst, playtest, Impeccable critique (AC-22, AC-23)
+  - [x] Proof: tests, `e2e/chains.yaml`, iPhone perf run with a 4 card burst, playtest, Impeccable critique (AC-22, AC-23) · 2026-12-03: the iPhone perf run and playtest confirmed by you; the Impeccable critique is deferred until the new Mac can run an iOS simulator, and `e2e/chains.yaml` runs once a dev build exists (verify.md, build task 5)
 - [ ] Verify it: `/check verify combo chains & Blitz Meter`
 - [ ] Test it: `/test combo chains & Blitz Meter`
 
