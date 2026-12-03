@@ -20,7 +20,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 5 | Match table | Release 1 | in-progress |
 | 6 | Bot opponents | Release 1 | done |
 | 7 | Home & match setup | Release 1 | in-progress |
-| 8 | Combo chains & Blitz Meter | Release 2 | planned |
+| 8 | Combo chains & Blitz Meter | Release 2 | in-progress |
 | 9 | Characters & Blitz Powers | Release 2 | planned |
 | 10 | Slam-In | Release 2 | planned |
 | 11 | Shot Clock | Release 2 | planned |
@@ -126,10 +126,19 @@ spec [0006](../specs/0006-home-match-setup/index.md) · code in `src/ui/home/`, 
 
 ## Release 2: The twists (what makes it Blitz Deck)
 
-### 8. Combo chains & Blitz Meter
+### 8. Combo chains & Blitz Meter · in-progress
 Play runs (same color, consecutive numbers) or sets (same number) in one turn. Longer chains fill your Blitz Meter, shown with escalating neon feedback.
 **Done when:** you can select and play a chain in one gesture; the meter fills by chain length; and bots use chains too.
+spec [0007](../specs/0007-combo-chains-blitz-meter/index.md)
+- [x] Design it (spec): `/architect combo chains & Blitz Meter`
 - [ ] Build it: `/develop combo chains & Blitz Meter`
+  - [ ] Engine twists: chains and meter rules, `builtTwists()`, golden Classic replay, property suite with chains on (AC-1, AC-2)
+  - [ ] Mode and a playable chain on your iPhone: Mode chip, `mode` param, `ChainMap`, press and slide, lift and cancel, staggered flight, plain HUD meter (AC-3 to AC-10, AC-12)
+  - [ ] Bots chain: candidates from `chainNext`, scoring, `chainCap`, BLITZ! flag, measuring sweep, Blitz arena suites, Classic unchanged (AC-18 to AC-21)
+  - [ ] Feel and HUD: rival pips, three feedback tiers, chain hint glow, BLITZ! arming, longest chain line, accessibility chain actions, DESIGN.md and tokens (AC-11, AC-13 to AC-17)
+  - [ ] Proof: tests, `e2e/chains.yaml`, iPhone perf run with a 4 card burst, playtest, Impeccable critique (AC-22, AC-23)
+- [ ] Verify it: `/check verify combo chains & Blitz Meter`
+- [ ] Test it: `/test combo chains & Blitz Meter`
 
 ### 9. Characters & Blitz Powers · needs a decision
 A roster of original characters, each with a signature Blitz Power (for example Freeze, Steal, Wildfire) that fires when the meter is full.
