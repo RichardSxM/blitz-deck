@@ -101,3 +101,24 @@ _On the iPhone dev build, Blitz, 4 players, unless a step says Classic._
 ### Coverage after task 4
 - AC-11, AC-13 to AC-17: built and unit tested, device checks above still owed
 - AC-22, AC-23: task 5
+
+## Build plan task 5: Proof (added 2026-12-03)
+
+The tests and the Maestro flow are written. The steps below need your iPhone 11, so task 5 stays open until you run them.
+
+### Commands
+- [ ] `npx jest src/match/__tests__/runnerChains.test.ts` → 13 pass, including BLITZ! with 3 cards and a 2 card chain (armed chain leaves you safe at 1) and "Longest chain" in Blitz but null in Classic → AC-11, AC-17
+- [ ] `maestro test e2e/chains.yaml` once a dev build exists (#20), or with the Expo Go line in its header → passes: Blitz chip checked, meter and rival pips show, the a5 hint shows on seed 3, one swipe right plays a chain and the meter leaves 0 → AC-4, AC-6, AC-12, AC-13, AC-15
+
+### Device
+- [ ] Perf mode (`pnpm start:go:perf`): play a 4 seat Blitz match that includes at least one 4 card chain (a run or a set of 4), then pause and read the jank readout → under 1% janky frames. Write the fps and janky share here → AC-22
+- [ ] In that match, the 4 card burst looks no bigger than the win burst, and nothing stutters while you slide → AC-22
+- [ ] Playtest: play at least 3 Blitz matches. Confirm runs and sets slide reliably, cancel works, the feedback clearly grows from 2 to 4 cards, and Volt chains actions more than the other two. Write your notes here → AC-23
+- [ ] Impeccable critique of the chain feedback and the Mode row. Deferred until the new Mac can run an iOS simulator, like spec 0004's → product bar
+
+### Notes
+- Maestro cannot fire custom accessibility actions, so the flow makes its chain with a swipe. The "Start chain, Add to chain, Play chain" path (AC-16) is proven by `handChainFeel.test.tsx` and by the VoiceOver step under task 4.
+
+### Coverage after task 5
+- AC-1 to AC-21: built and tested; device checks under tasks 2 and 4 still owed
+- AC-22, AC-23: waiting on the device steps above

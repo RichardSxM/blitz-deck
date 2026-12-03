@@ -193,3 +193,88 @@ describe('runner.playChain (AC-7, AC-8, AC-10)', () => {
     expect((lastMove(h) as PlayMove).blitz).toBeUndefined();
   });
 });
+
+/** Plays single cards (never arming) until you hold 3 on a `choose` turn with a chain to make. */
+function untilThreeWithChain(h: Harness): boolean {
+  const ready = () => {
+    const { view: v, chainMap } = h.store.getState();
+    return (
+      v?.current === 0 &&
+      v.turn.stage === 'choose' &&
+      v.hand.length === 3 &&
+      (chainMap?.longestPlay ?? 0) >= 2
+    );
+  };
+  playUntil(h, () => ready() || h.store.getState().view?.phase === 'over', { arm: false });
+  return ready();
+}
+
+describe('BLITZ! with chains (AC-11)', () => {
+  it('lights with 3 cards and a 2 card chain; the armed chain leaves you safe at 1', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 5 });
+    h.runner.start();
+    expect(untilThreeWithChain(h)).toBe(true);
+    const chain = twoChain(h);
+
+    h.runner.tapBlitz(h.sched.now);
+    expect(h.store.getState().blitzArmed).toBe(true);
+    h.runner.playChain(chain, h.sched.now);
+
+    expect(lastMove(h)).toMatchObject({ type: 'play', seat: 0, cards: chain, blitz: true });
+    const v = h.store.getState().view;
+    expect(v?.hand).toHaveLength(1);
+    expect(v?.calledBlitz).toBe(true);
+    // Safe: no BLITZ! window stays open on you, so no penalty can follow.
+    h.sched.advance(5_000);
+    expect(h.store.getState().view?.penalty ?? null).toBeNull();
+    expect(h.reports).toEqual([]);
+  });
+
+  it('stays dark in Classic with the same 3 cards', () => {
+    const h = makeHarness({ mode: 'classic', seed: 5 });
+    h.runner.start();
+    playUntil(
+      h,
+      () => {
+        const v = h.store.getState().view;
+        return (
+          v?.phase === 'over' ||
+          (v?.current === 0 && v.turn.stage === 'choose' && v.hand.length === 3)
+        );
+      },
+      { arm: false },
+    );
+    const v = h.store.getState().view;
+    expect(v?.phase).toBe('playing');
+    expect(v?.hand).toHaveLength(3);
+    h.runner.tapBlitz(h.sched.now);
+    expect(h.store.getState().blitzArmed).toBe(false);
+    expect(h.store.getState().chainMap).toBeNull();
+  });
+});
+
+describe('longest chain on the result (AC-17)', () => {
+  function finish(h: Harness) {
+    playUntil(h, () => h.store.getState().status === 'over');
+    h.sched.advance(5_000);
+    return h.store.getState().result;
+  }
+
+  it('Blitz reports the longest chain you played', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    h.runner.playChain(twoChain(h), h.sched.now);
+    const result = finish(h);
+    expect(result).not.toBeNull();
+    expect(result?.longestChain).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Classic has no longest chain line', () => {
+    const h = makeHarness({ mode: 'classic', seed: 21 });
+    h.runner.start();
+    const result = finish(h);
+    expect(result).not.toBeNull();
+    expect(result?.longestChain).toBeNull();
+  });
+});
