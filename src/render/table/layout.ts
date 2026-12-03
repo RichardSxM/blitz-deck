@@ -79,6 +79,22 @@ export function opponentAnchors(seats: number): Point[] {
   return [you, { x: 72, y: 136 }, { x: 195, y: 112 }, { x: 318, y: 136 }];
 }
 
+/** A rival's chip: its width and its gap under the fan (spec 0004). */
+export const SEAT_CHIP = { width: 116, gap: 10, halfHeight: 18 } as const;
+
+/** Your chip's and your meter's centers in the action row (spec 0008 power effects aim here). */
+export const YOUR_CHIP = { x: ACTION_ROW.side + 58, y: ACTION_ROW.top + 34 } as const;
+export const YOUR_METER = { x: 228, y: ACTION_ROW.top + 20 } as const;
+/** Your hand's top edge, where your ice forms (spec 0008, AC-15). */
+export const HAND_EDGE = { y: 612, side: 12, height: 12 } as const;
+
+/** Where a power effect lands on a seat: a rival's chip center, or your chip. */
+export function chipCenter(seats: number, seat: number): Point {
+  if (seat === 0) return YOUR_CHIP;
+  const at = seatAnchor(seats, seat);
+  return { x: at.x, y: at.y + SM.height / 2 + SEAT_CHIP.gap + SEAT_CHIP.halfHeight };
+}
+
 /** Where a seat's cards fly from and to: its fan, or your hand's center for seat 0. */
 export function seatAnchor(seats: number, seat: number): Point {
   return opponentAnchors(seats)[seat] ?? { x: TABLE.width / 2, y: TABLE.height / 2 };

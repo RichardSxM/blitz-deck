@@ -203,6 +203,8 @@ function resultSummary(
   const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
   // Spec 0007 AC-17: Blitz shows the engine's value as is; Classic has no line.
   const longestChain = mode === 'blitz' ? (stats?.longestChain ?? 0) : null;
+  // Spec 0008 AC-18: the same rule for the fires you made.
+  const powersFired = mode === 'blitz' ? (stats?.powersFired ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -216,6 +218,7 @@ function resultSummary(
       blitzMisses: stats?.blitzMisses ?? 0,
     },
     longestChain,
+    powersFired,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,

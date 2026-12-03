@@ -1,7 +1,7 @@
 /**
  * Action callouts (spec 0004, AC-8): short words that float up and fade when a Block, a Flip, a
- * stack, a Prism's color call, a BLITZ!, a missed BLITZ!, a reshuffle or a power fire
- * (spec 0008, plain until the cut in banner) happens. All text comes
+ * stack, a Prism's color call, a BLITZ!, a missed BLITZ! or a reshuffle happens (a power fire
+ * has its own cut in banner, spec 0008 AC-14). All text comes
  * from the `names` tokens. Each callout appears when its event starts animating (its offset in
  * the batch's presentation budget). Callouts spawn at move speed; their motion runs on the UI
  * thread. Under Reduce Motion they fade in place without rising.
@@ -21,22 +21,12 @@ import type { MatchRunner } from '@/match/runner';
 import { CALLOUT, PILES, seatAnchor, TABLE, type Point } from '@/render/table/layout';
 import { matchStore } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
-import {
-  animateTo,
-  characters,
-  color,
-  names,
-  powerWords,
-  size,
-  space,
-  useMotion,
-  useScale,
-} from '@/ui/theme';
+import { animateTo, color, names, size, space, useMotion, useScale } from '@/ui/theme';
 
 import { chainTier, comboScale, comboText, comboTint, lastCardLeadMs } from './chainFx';
 
 export type CalloutKind =
-  'block' | 'flip' | 'stack' | 'color' | 'blitz' | 'missedBlitz' | 'reshuffle' | 'combo' | 'power';
+  'block' | 'flip' | 'stack' | 'color' | 'blitz' | 'missedBlitz' | 'reshuffle' | 'combo';
 
 export interface Callout {
   kind: CalloutKind;
@@ -85,16 +75,6 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
       return { kind: 'blitz', text: c.blitz, tint: color.card.a.base, seat: event.seat };
     case 'blitzMissed':
       return { kind: 'missedBlitz', text: c.missedBlitz, tint: color.ui.danger, seat: event.seat };
-    case 'powerFired': {
-      // Spec 0008 AC-14, plain for now: the power's name rises from the firer, in its color.
-      const look = characters[event.characterId];
-      return {
-        kind: 'power',
-        text: powerWords.fired.replace('{power}', look.powerName.toUpperCase()),
-        tint: look.color,
-        seat: event.seat,
-      };
-    }
     case 'pileReshuffled':
       return { kind: 'reshuffle', text: c.reshuffle, tint: color.ui.ink, seat: null };
     default:

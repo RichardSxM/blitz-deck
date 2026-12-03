@@ -22,6 +22,7 @@ import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
+import { HexRing } from '@/ui/PowerStatus';
 import { characters, color, powerWords, space, useScale, useStore } from '@/ui/theme';
 
 import { meterGlow } from './chainFx';
@@ -55,6 +56,7 @@ export function FireControl({ meterWidth }: { meterWidth: number }) {
   const sliding = useAimStore((s) => s.sliding);
   const aiming = useAimStore((s) => s.power !== null);
   const power = useYourPower();
+  const shielded = useMatchStore((s) => s.view?.shielded ?? false);
   const [reason, setReason] = useState<string | null>(null);
   const reasonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -103,6 +105,8 @@ export function FireControl({ meterWidth }: { meterWidth: number }) {
 
   return (
     <View>
+      {/* Spec 0008 AC-15: your shield rings your meter. */}
+      <HexRing active={shielded} testID="your-shield" />
       {canFire || blocked ? (
         <Pressable
           testID="fire-power"

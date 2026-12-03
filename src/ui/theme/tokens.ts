@@ -385,8 +385,16 @@ export const powerWords = {
     shield: '{power}, confirm',
   },
   cancelled: 'Power cancelled',
-  /** The plain fire banner (the cut in comes with the Feel milestone). */
+  /** The cut in banner's words: the power's name in caps. */
   fired: '{power}!',
+  /** Screen reader fire lines (AC-14): `{who}` is the firer, "You" for you. */
+  firedAt: '{who} fired {power} at {target}',
+  firedSelf: '{who} fired {power}',
+  you: 'you',
+  /** The result panel line (AC-18). */
+  powersFired: 'Powers fired',
+  /** Rival info card (AC-16). */
+  infoLabel: '{name}, {character}, {power}: {text}',
 } as const satisfies {
   fireBlock: Record<FireBlock, string>;
   reasonLineMs: number;
@@ -400,7 +408,33 @@ export const powerWords = {
   prompt: Record<PowerId, string>;
   cancelled: string;
   fired: string;
+  firedAt: string;
+  firedSelf: string;
+  you: string;
+  powersFired: string;
+  infoLabel: string;
 };
+
+/**
+ * Power feel timings (spec 0008 AC-14, AC-16). The cut in and the landing effect share the
+ * `powerFired` budget (1000 ms); the bounce owns `penaltyBounced` (600 ms).
+ */
+export const powerFx = {
+  cutInMs: 500,
+  effectMs: 500,
+  bounceMs: 600,
+  /** The ice shatter, inside the freeze skip's own budget. */
+  shatterMs: 300,
+  infoHoldMs: 400,
+  infoMs: 3000,
+  /** Emblem size on the banner, and the overlays' reach past a chip's edge. */
+  bannerEmblem: 40,
+  overlayPad: 5,
+  /** Shards, embers and streamed cells per effect, before the particle budget trims them. */
+  shards: 8,
+  embers: 10,
+  cells: 5,
+} as const;
 
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
 export const neutral = { white: '#ffffff', black: '#000000' } as const;
@@ -426,5 +460,6 @@ export const tokens = {
   names,
   characters,
   powerWords,
+  powerFx,
   neutral,
 } as const;

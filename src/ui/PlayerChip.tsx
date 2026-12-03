@@ -16,8 +16,8 @@
  * Frostbyte, Freeze, 5 cards, meter 3 of 5, shielded, their turn"). In aim mode a valid target
  * glows and becomes a button (tap or the "Target with {power}" action); the rest dim.
  */
-import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -32,10 +32,12 @@ import type { CharacterId } from '@/engine';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
+import { HexRing, IceCrust } from '@/ui/PowerStatus';
 import {
   chain,
   characters,
   color,
+  powerFx,
   powerWords,
   radius,
   space,
@@ -205,6 +207,8 @@ export function PlayerChip({
   characterId = null,
   frozen = false,
   shielded = false,
+  statusOnChip = true,
+  infoTestID,
   aim,
   onTarget,
   testID,
@@ -227,6 +231,10 @@ export function PlayerChip({
   characterId?: CharacterId | null;
   frozen?: boolean;
   shielded?: boolean;
+  /** Draw the ice and the ring on the chip. Your own chip leaves them to your hand and meter. */
+  statusOnChip?: boolean;
+  /** Spec 0008 AC-16: a rival with a character opens this info card on a long press. */
+  infoTestID?: string;
   /** Aim mode is on: whether this chip is a valid target, and the power's color and name. */
   aim?: { target: boolean; color: string; powerName: string };
   /** Fires at this seat. Used only while `aim.target` is true. */
@@ -274,6 +282,9 @@ export function PlayerChip({
   const content = (
     <>
       {alert && <AlertRing />}
+      {/* Spec 0008 AC-15: drawn on the chip unless the seat shows them elsewhere (you). */}
+      {statusOnChip && <IceCrust active={frozen} testID={`${testID}-frozen`} />}
+      {statusOnChip && <HexRing active={shielded} testID={`${testID}-shielded`} />}
       {winner && <Icon name="Trophy" size={16} weight="fill" color={WINNER} />}
       {active && !winner && (
         <Svg width={8 * scale} height={10 * scale} viewBox="0 0 8 10">
@@ -305,17 +316,6 @@ export function PlayerChip({
           />
         ) : null}
       </View>
-      {/* Plain status markers (spec 0008 AC-15); the Feel milestone adds the ice and the ring. */}
-      {frozen && (
-        <View testID={`${testID}-frozen`}>
-          <Icon name="Snowflake" size={14} weight="fill" color={characters.frostbyte.color} />
-        </View>
-      )}
-      {shielded && (
-        <View testID={`${testID}-shielded`}>
-          <Icon name="ShieldChevron" size={14} weight="fill" color={characters.aegis.color} />
-        </View>
-      )}
       <View
         style={{
           minWidth: 24 * scale,
@@ -333,22 +333,26 @@ export function PlayerChip({
   );
 
   if (targetable && aim) {
-    const action = powerWords.target.replace('{power}', aim.powerName);
     return (
-      <Pressable
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={action}
-        accessibilityActions={[{ name: 'target', label: action }]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'target') onTarget?.();
-        }}
-        onPress={onTarget}
+      <TargetChip label={label} aim={aim} onTarget={onTarget} style={chipStyle} testID={testID}>
+        {content}
+      </TargetChip>
+    );
+  }
+
+  if (characterId && infoTestID) {
+    return (
+      <InfoChip
+        name={name}
+        characterId={characterId}
+        label={label}
+        active={active}
         style={chipStyle}
+        testID={testID}
+        infoTestID={infoTestID}
       >
         {content}
-      </Pressable>
+      </InfoChip>
     );
   }
 
@@ -366,7 +370,145 @@ export function PlayerChip({
   );
 }
 
+type ChipStyle = StyleProp<ViewStyle>;
+
+function TargetChip({
+  label,
+  aim,
+  onTarget,
+  style,
+  testID,
+  children,
+}: {
+  label: string;
+  aim: { powerName: string };
+  onTarget?: () => void;
+  style: ChipStyle;
+  testID: string;
+  children: ReactNode;
+}) {
+  const action = powerWords.target.replace('{power}', aim.powerName);
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={action}
+      accessibilityActions={[{ name: 'target', label: action }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'target') onTarget?.();
+      }}
+      onPress={onTarget}
+      style={style}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/**
+ * A rival chip with a character (AC-16): a long press (`powerFx.infoHoldMs`) opens its info
+ * card, which closes on release or after `powerFx.infoMs`. Screen readers get the same facts
+ * in the chip's label, so the card itself is hidden from them.
+ */
+function InfoChip({
+  name,
+  characterId,
+  label,
+  active,
+  style,
+  testID,
+  infoTestID,
+  children,
+}: {
+  name: string;
+  characterId: CharacterId;
+  label: string;
+  active: boolean;
+  style: ChipStyle;
+  testID: string;
+  infoTestID: string;
+  children: ReactNode;
+}) {
+  const scale = useScale();
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const look = characters[characterId];
+
+  const close = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setOpen(false);
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return (
+    <Pressable
+      testID={testID}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      delayLongPress={powerFx.infoHoldMs}
+      onLongPress={() => {
+        setOpen(true);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(close, powerFx.infoMs);
+      }}
+      onPressOut={close}
+      style={style}
+    >
+      {children}
+      {open && (
+        <View
+          pointerEvents="none"
+          testID={infoTestID}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.info,
+            {
+              top: '100%',
+              marginTop: space[2] * scale,
+              width: 200 * scale,
+              padding: space[3] * scale,
+              gap: space[1] * scale,
+              borderRadius: radius.panel,
+              borderColor: look.color,
+              borderWidth: 1.5 * scale,
+              backgroundColor: color.ui.surface,
+              boxShadow: `0px 0px ${12 * scale}px ${look.color}`,
+            },
+          ]}
+        >
+          <View style={[styles.infoHead, { gap: space[2] * scale }]}>
+            <CharacterEmblem id={characterId} size={24} />
+            <View style={{ flexShrink: 1 }}>
+              <GameText variant="label" numberOfLines={1}>
+                {name}
+              </GameText>
+              <GameText variant="caption" color={look.color} numberOfLines={1}>
+                {`${look.name}, ${look.powerName}`}
+              </GameText>
+            </View>
+          </View>
+          <GameText variant="caption" color={color.ui.inkDim} numberOfLines={2}>
+            {look.powerText}
+          </GameText>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   ring: { position: 'absolute' },
+  info: { position: 'absolute', left: 0, zIndex: 10 },
+  infoHead: { flexDirection: 'row', alignItems: 'center' },
   pips: { flexDirection: 'row', alignItems: 'center', paddingVertical: space[0] },
 });

@@ -12,7 +12,7 @@ import { useMatchStore, type ResultSummary } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
 import { Panel } from '@/ui/Panel';
-import { animateTo, color, space, useMotion, useScale, useTheme } from '@/ui/theme';
+import { animateTo, color, powerWords, space, useMotion, useScale, useTheme } from '@/ui/theme';
 
 const RISE = 48;
 
@@ -133,6 +133,13 @@ function ResultBody({
                 label="Longest chain"
                 value={String(result.longestChain)}
                 testID="result-longest-chain"
+              />
+            )}
+            {result.powersFired !== null && (
+              <Stat
+                label={powerWords.powersFired}
+                value={String(result.powersFired)}
+                testID="result-powers-fired"
               />
             )}
             <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />

@@ -26,6 +26,8 @@ export interface ResultSummary {
   you: { cardsPlayed: number; stacksPassed: number; blitzMisses: number };
   /** Your longest play, from `matchOver` stats (spec 0007, AC-17). Null in Classic. */
   longestChain: number | null;
+  /** Your fires, from `matchOver` stats (spec 0008, AC-18). Null in Classic. */
+  powersFired: number | null;
   matchTimeMs: number;
   turnCount: number;
   reason: MatchEndReason;

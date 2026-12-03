@@ -309,6 +309,7 @@ describe('Longest chain result line (AC-17)', () => {
       rows: [{ seat: 0, name: 'You', place: 1, cardsLeft: 0 }],
       you: { cardsPlayed: 12, stacksPassed: 0, blitzMisses: 0 },
       longestChain,
+      powersFired: null,
       matchTimeMs: 60_000,
       turnCount: 20,
       reason: 'out',

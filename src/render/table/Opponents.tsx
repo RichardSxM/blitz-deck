@@ -13,14 +13,14 @@ import { meterGlow } from '@/ui/match/chainFx';
 import { PlayerChip } from '@/ui/PlayerChip';
 import { chain, characters, opponent, size, space, useScale, useStore } from '@/ui/theme';
 
-import { END_Z, opponentAnchors, TABLE, type Point } from './layout';
+import { END_Z, opponentAnchors, SEAT_CHIP, TABLE, type Point } from './layout';
 import type { Timeline } from './timeline';
 
 const SM = size.card.sm;
 const FAN_STEP = 8;
 const FAN_ANGLE = 5;
-const CHIP_WIDTH = 116;
-const CHIP_GAP = 10;
+const CHIP_WIDTH = SEAT_CHIP.width;
+const CHIP_GAP = SEAT_CHIP.gap;
 
 function Fan({ seat, count, at }: { seat: number; count: number; at: Point }) {
   const scale = useScale();
@@ -189,6 +189,7 @@ function Seat({
             aim={aim}
             onTarget={aim?.target ? onTarget : undefined}
             testID={`opponent-chip-${seat}`}
+            infoTestID={`rival-info-${seat}`}
           />
         </View>
       </View>

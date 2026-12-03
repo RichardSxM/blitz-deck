@@ -14,12 +14,14 @@ import type { MatchRunner } from '@/match/runner';
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { JankMonitor } from '@/render/effects/tier';
-import { ACTION_ROW, KEEP, TABLE } from '@/render/table/layout';
+import { PowerFx } from '@/render/effects/PowerFx';
+import { ACTION_ROW, HAND_EDGE, KEEP, TABLE } from '@/render/table/layout';
 import { Table } from '@/render/table/Table';
 import { isProduction } from '@/services/variant';
 import { useMatchStore } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { PlayerChip } from '@/ui/PlayerChip';
+import { IceCrust } from '@/ui/PowerStatus';
 import { space, useScale, useTheme } from '@/ui/theme';
 
 import { BlitzButton } from './BlitzButton';
@@ -31,6 +33,7 @@ import { AimBar, FireControl, useAimGuard } from './FireControl';
 import { HudOverlay, HudUnderlay } from './Hud';
 import { MatchEnd } from './MatchEnd';
 import { matchJankStats, PauseButton, PauseOverlay } from './PauseOverlay';
+import { PowerBanner } from './PowerBanner';
 import { ResultPanel } from './ResultPanel';
 import { TurnBanner } from './TurnBanner';
 import { useMatchLifecycle } from './useMatchLifecycle';
@@ -44,6 +47,28 @@ const METER_WIDTH = 72;
 /** The aim bar's top, between the piles and the action row (spec 0008, AC-12). */
 const AIM_BAR_TOP = KEEP.y - 40;
 const onJankStats = isProduction ? undefined : matchJankStats.set;
+
+/** Spec 0008 AC-15: when you are frozen, ice runs along your hand's top edge until the skip. */
+function YourIce() {
+  const scale = useScale();
+  const frozen = useMatchStore((s) => s.view?.frozen ?? false);
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.abs,
+        {
+          left: HAND_EDGE.side * scale,
+          right: HAND_EDGE.side * scale,
+          top: HAND_EDGE.y * scale,
+          height: HAND_EDGE.height * scale,
+        },
+      ]}
+    >
+      <IceCrust active={frozen} testID="your-ice" />
+    </View>
+  );
+}
 
 function ActionRow({ runner }: { runner: MatchRunner }) {
   const scale = useScale();
@@ -71,6 +96,7 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
           winner={winner}
           frozen={frozen}
           shielded={shielded}
+          statusOnChip={false}
           testID="player-chip-0"
         />
       </View>
@@ -141,9 +167,12 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
         >
           <HudUnderlay />
           <Table runner={runner} />
+          <YourIce />
           <HudOverlay />
           <ChainFeedback runner={runner} edgeFlash={edgeFlash} />
           <Callouts runner={runner} />
+          <PowerFx runner={runner} />
+          <PowerBanner runner={runner} />
           <TurnBanner />
           <ActionRow runner={runner} />
           <MatchEnd />
