@@ -3,12 +3,15 @@
 
 import { cardOf, COLORS, needsColor } from './cards';
 import { apply } from './apply';
+import { CHARACTERS } from './characters';
 import { createMatch } from './create';
 import { nextDeadline } from './deadline';
 import { deriveSeed, nextFloat, randInt, seedRng } from './rng';
+import { burnLimit } from './rules/powers/wildfire';
 import type {
   CardId,
   EngineEvent,
+  LegalPlays,
   MatchState,
   Move,
   MoveIntent,
@@ -123,6 +126,28 @@ function randomChain(v: PlayerView, first: CardId, rng: RngState): CardId[] {
 }
 
 /**
+ * A random fire (spec 0008 AC-7): a uniform target for Freeze and Steal, 1 or 2 uniform
+ * burnable cards within the limit for Wildfire, nothing to choose for Shield.
+ */
+function fireIntent(v: PlayerView, legal: LegalPlays, rng: RngState): MoveIntent {
+  const powerId = v.characterId === null ? null : CHARACTERS[v.characterId].powerId;
+  if (powerId === 'freeze' || powerId === 'steal') {
+    const target = legal.powerTargets[randInt(rng, legal.powerTargets.length)] as number;
+    return { type: 'firePower', seat: v.seat, args: { target } };
+  }
+  if (powerId === 'wildfire') {
+    const pool = [...legal.powerCards];
+    const most = Math.min(burnLimit(v.hand.length), pool.length);
+    const count = 1 + randInt(rng, most);
+    const cards: CardId[] = [];
+    for (let i = 0; i < count; i++)
+      cards.push(pool.splice(randInt(rng, pool.length), 1)[0] as CardId);
+    return { type: 'firePower', seat: v.seat, args: { cards } };
+  }
+  return { type: 'firePower', seat: v.seat };
+}
+
+/**
  * A uniformly random legal policy. It arms BLITZ! on half the plays that leave 1 card and
  * calls it late only some of the time, so missed calls get tested too. With chains on it
  * grows chains at random, and it fires a full meter's power half the time.
@@ -137,7 +162,7 @@ export const randomPolicy: Policy = (v, rng) => {
     if (drawn !== undefined && nextFloat(rng) < 0.7) return playIntent(v, [drawn], rng);
     return { type: 'keep', seat: v.seat };
   }
-  if (legal.canFirePower && nextFloat(rng) < 0.5) return { type: 'firePower', seat: v.seat };
+  if (legal.canFirePower && nextFloat(rng) < 0.5) return fireIntent(v, legal, rng);
   if (legal.playable.length === 0 || nextFloat(rng) < 0.1) return { type: 'draw', seat: v.seat };
   const card = legal.playable[randInt(rng, legal.playable.length)] as CardId;
   return playIntent(v, randomChain(v, card, rng), rng);

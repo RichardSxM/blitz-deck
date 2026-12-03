@@ -3,6 +3,7 @@
 
 export { apply } from './apply';
 export { cardOf, COLORS, CARD_COUNT, CLASSIC_DECK_SIZE, handPoints } from './cards';
+export { CHARACTER_IDS, CHARACTERS, isCharacterId, powerOf, rotateCharacters } from './characters';
 export { createMatch } from './create';
 export { nextDeadline } from './deadline';
 export { deriveSeed, nextFloat, nextU32, randInt, seedRng, shuffle } from './rng';

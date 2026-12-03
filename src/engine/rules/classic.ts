@@ -9,6 +9,7 @@ import { endMatch } from './end';
 import { handChanged, removeFromHand } from './hands';
 import { fillMeter } from './meter';
 import { drawCards, takePenalty } from './piles';
+import { bounceStack, tickShield } from './powers/shield';
 import { beginTurn, passTurn, seatAfter } from './turns';
 
 /** AC-4: matches `activeColor` or the top card's face, or is a Wild, Wild +4 or Bomb. */
@@ -134,7 +135,11 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
   if (answering && s.penalty) seat.stats.stacksPassed += 1;
   skipped = Math.min(skipped, s.seats.length - 1);
   for (let k = 1; k <= skipped; k++) {
-    emit(ctx, { type: 'turnSkipped', seat: seatAfter(s, seatIndex, k) });
+    const skippedSeat = seatAfter(s, seatIndex, k);
+    emit(ctx, { type: 'turnSkipped', seat: skippedSeat });
+    // A skipped turn counts as that seat's turn for its shield (spec 0008 AC-6). A Block
+    // leaves a frozen seat frozen (AC-3).
+    tickShield(ctx, skippedSeat);
   }
   const next = seatAfter(s, seatIndex, skipped + 1);
   if (s.penalty) {
@@ -151,7 +156,8 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
     }
   }
 
-  // Going out (AC-10): the last card's effect applies, a pending stack is drawn at once.
+  // Going out (AC-10): the last card's effect applies, a pending stack is drawn at once. It is
+  // never bounced (spec 0008 AC-6): the match is ending and a bounce would change the placings.
   if (seat.hand.length === 0) {
     if (s.penalty) takePenalty(ctx, next);
     endMatch(ctx, 'out');
@@ -168,7 +174,8 @@ export function draw(ctx: Ctx, move: DrawMove): ErrorCode | null {
   if (s.turn.stage === 'drawnDecision') return 'NOT_DRAWN_CARD';
 
   if (s.penalty) {
-    takePenalty(ctx, move.seat);
+    // A shield bounces the stack on, still pending, instead (spec 0008 AC-6).
+    if (!bounceStack(ctx, move.seat)) takePenalty(ctx, move.seat);
     passTurn(ctx);
     return null;
   }

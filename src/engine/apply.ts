@@ -7,7 +7,7 @@ import { callBlitz, expireBlitzWindows, timeBlitzWindows } from './rules/blitzCa
 import { draw, keep, play } from './rules/classic';
 import { cloneState, type Ctx } from './rules/context';
 import { endMatch } from './rules/end';
-import { firePower } from './rules/meter';
+import { firePower } from './rules/powers';
 import type { ApplyResult, ErrorCode, MatchState, Move } from './types';
 
 /** Moves allowed while the turn waits for `settle` (besides `settle` itself). */

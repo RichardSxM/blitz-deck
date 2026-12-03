@@ -26,6 +26,8 @@ export const ERROR_CODES = [
   'MOVE_ALREADY_HELD',
   'METER_NOT_FULL',
   'NO_POWER',
+  'NO_TARGET',
+  'BAD_POWER_ARGS',
   'TWIST_DISABLED',
   'SETTLE_TOO_LATE',
 ] as const;

@@ -1,10 +1,13 @@
 import { cardOf } from '../cards';
 import { createMatch } from '../create';
 import { resolveRules } from '../ruleset';
+import type { Setup } from '../types';
 import { ENGINE_VERSION } from '../version';
 import { allCards, eventTypes } from './support/fixtures';
 
 const classic = (seats: 2 | 3 | 4) => resolveRules('classic', { seats });
+const meterRules = (seats: 2 | 3 | 4) =>
+  resolveRules('classic', { seats, twists: { chains: true, meter: true } });
 
 describe('createMatch (AC-1)', () => {
   it.each([2, 3, 4] as const)('deals 7 cards to each of %i seats and keeps all 104 cards', (n) => {
@@ -88,13 +91,28 @@ describe('createMatch (AC-1)', () => {
     expect(firsts).toEqual(new Set([0, 1, 2, 3]));
   });
 
-  it('stores characters per seat', () => {
+  it('stores characters per seat, with the meter on (spec 0008 AC-1)', () => {
     const { state } = createMatch({
       seed: 1,
-      rules: classic(2),
-      characters: ['volt', null],
+      rules: meterRules(2),
+      characters: ['frostbyte', null],
     });
-    expect(state.seats.map((s) => s.characterId)).toEqual(['volt', null]);
+    expect(state.seats.map((s) => s.characterId)).toEqual(['frostbyte', null]);
+    expect(state.seats.every((s) => !s.frozen && s.shield === 0)).toBe(true);
+  });
+
+  it('throws on an unknown, repeated or meterless character (spec 0008 AC-1, AC-7)', () => {
+    const bad =
+      (characters: unknown[], rules = meterRules(3)) =>
+      () =>
+        createMatch({ seed: 1, rules, characters: characters as Setup['characters'] });
+    expect(bad(['volt', null, null])).toThrow(/unknown character/);
+    expect(bad(['test', null, null])).toThrow(/unknown character/);
+    expect(bad(['ember', null, 'ember'])).toThrow(/only one seat/);
+    expect(bad([null, null, null])).not.toThrow();
+    expect(bad(['ember', 'glitch', 'aegis'])).not.toThrow();
+    expect(bad(['aegis', null, null], classic(3))).toThrow(/meter twist/);
+    expect(bad([null, null, null], classic(3))).not.toThrow();
   });
 
   it('throws on an invalid setup (a programmer error)', () => {

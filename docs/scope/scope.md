@@ -143,10 +143,10 @@ spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/eng
 ### 9. Characters & Blitz Powers · in-progress
 A roster of original characters, each with a signature Blitz Power (for example Freeze, Steal, Wildfire) that fires when the meter is full.
 **Done when:** you can pick a character before a match; each power has a distinct effect and animation; bots pick and use characters; and no power wins a match on its own.
-spec [0008](../specs/0008-characters-blitz-powers/index.md)
+spec [0008](../specs/0008-characters-blitz-powers/index.md) · code in `src/engine/characters.ts`, `src/engine/rules/powers/`, `src/engine/rules/turns.ts`
 - [x] Design it (spec): `/architect characters & Blitz Powers`
 - [ ] Build it: `/develop characters & Blitz Powers`
-  - [ ] Engine powers: roster, power registry, Freeze, Wildfire, Steal, Shield, legal plays, simulation (AC-1 to AC-7)
+  - [x] Engine powers: roster, power registry, Freeze, Wildfire, Steal, Shield, legal plays, simulation (AC-1 to AC-7)
   - [ ] Pick and fire: Home tile, picker sheet, character resolution, aim mode, accessibility firing (AC-8 to AC-13, AC-17)
   - [ ] Bots fire: favorites, fire step and scoring, balance arena 20 to 30% (AC-19 to AC-22)
   - [ ] Feel and HUD: cut in banner, power effects, frozen and shielded status, rival info, result line (AC-14 to AC-16, AC-18)

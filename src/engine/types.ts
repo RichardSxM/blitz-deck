@@ -1,5 +1,6 @@
+import type { CharacterId, PowerId } from './characters';
 import type { ErrorCode } from './errors';
-export type { ErrorCode };
+export type { CharacterId, ErrorCode, PowerId };
 
 // Engine contract types (spec 0002, Feature design). Everything here is plain JSON:
 // no classes, Maps or functions inside state, moves or events (spec 0001, rule 3).
@@ -100,9 +101,13 @@ export interface SeatStats {
 export interface SeatState {
   hand: CardId[];
   meter: number;
-  characterId: string | null;
+  characterId: CharacterId | null;
   /** True only while the hand holds exactly 1 card and BLITZ! was called. */
   calledBlitz: boolean;
+  /** Hit by Freeze (#9): the next turn that would begin for this seat is skipped. */
+  frozen: boolean;
+  /** Shield (#9): own turn ends left before it expires. 0 means no shield. Never in a view. */
+  shield: 0 | 1 | 2;
   stats: SeatStats;
 }
 
@@ -171,8 +176,8 @@ export interface Setup {
   /** u32 seed. The runner draws it at match start; tests pass fixed seeds. */
   seed: number;
   rules: Ruleset;
-  /** One entry per seat (#9). null or omitted means no character. */
-  characters?: (string | null)[];
+  /** One entry per seat (#9). null or omitted means no character. Needs the meter twist. */
+  characters?: (CharacterId | null)[];
 }
 
 // ---------------------------------------------------------------------------
@@ -208,10 +213,13 @@ export interface SlamMove {
   blitz?: boolean;
   at: number;
 }
+/** Freeze and Steal take a target, Wildfire takes the cards to burn, Shield takes none. */
+export type PowerArgs = { target: Seat } | { cards: CardId[] };
+
 export interface FirePowerMove {
   type: 'firePower';
   seat: Seat;
-  args?: Json;
+  args?: PowerArgs;
   at: number;
 }
 export interface SettleMove {
@@ -256,7 +264,8 @@ export type EngineEvent =
   | { type: 'turnStarted'; at: number; seat: Seat; turnCount: number }
   | { type: 'cardsPlayed'; at: number; seat: Seat; cards: CardId[] }
   | { type: 'colorChosen'; at: number; seat: Seat; color: Color }
-  | { type: 'turnSkipped'; at: number; seat: Seat }
+  /** `reason` absent means a Block skip; `'freeze'` is a frozen seat's skipped turn (#9). */
+  | { type: 'turnSkipped'; at: number; seat: Seat; reason?: 'freeze' }
   | { type: 'directionReversed'; at: number; direction: 1 | -1 }
   | { type: 'penaltyStacked'; at: number; seat: Seat; amount: number; target: Seat }
   | { type: 'penaltyTaken'; at: number; seat: Seat; amount: number; drawn: number }
@@ -274,7 +283,20 @@ export type EngineEvent =
   | { type: 'heldMoveRejected'; at: number; seat: Seat }
   | { type: 'meterChanged'; at: number; seat: Seat; meter: number }
   | { type: 'powerArmed'; at: number; seat: Seat }
-  | { type: 'powerFired'; at: number; seat: Seat; characterId: string }
+  | {
+      type: 'powerFired';
+      at: number;
+      seat: Seat;
+      characterId: CharacterId;
+      powerId: PowerId;
+      target?: Seat;
+      /** Wildfire's burned cards. Public, and their only record. */
+      cards?: CardId[];
+    }
+  | { type: 'frozen'; at: number; seat: Seat; by: Seat }
+  | { type: 'shieldUp'; at: number; seat: Seat }
+  | { type: 'shieldDown'; at: number; seat: Seat; reason: 'bounced' | 'expired' }
+  | { type: 'penaltyBounced'; at: number; from: Seat; to: Seat; amount: number }
   | { type: 'bombLit'; at: number; holder: Seat; fuseMs: number }
   | { type: 'bombPassed'; at: number; from: Seat; to: Seat }
   | { type: 'bombExploded'; at: number; holder: Seat }
@@ -296,7 +318,9 @@ export interface SeatView {
   meter: number;
   powerArmed: boolean;
   calledBlitz: boolean;
-  characterId: string | null;
+  characterId: CharacterId | null;
+  frozen: boolean;
+  shielded: boolean;
 }
 
 export interface PlayerView {
@@ -308,8 +332,10 @@ export interface PlayerView {
   /** Own drawn card while deciding, else null. */
   drawnCard: CardId | null;
   calledBlitz: boolean;
-  characterId: string | null;
+  characterId: CharacterId | null;
   meter: number;
+  frozen: boolean;
+  shielded: boolean;
   seats: SeatView[];
   topCard: CardId;
   activeColor: Color;
@@ -341,6 +367,14 @@ export interface LegalPlays {
   canCallBlitz: boolean;
   slammable: CardId | null;
   canFirePower: boolean;
+  /** Seats Freeze or Steal may hit (#9). Empty unless the power could otherwise fire. */
+  powerTargets: Seat[];
+  /** Cards Wildfire may burn (#9). Empty unless the power could otherwise fire. */
+  powerCards: CardId[];
+  /** Why a full meter cannot fire: set exactly when every `canFirePower` condition but the power's own holds. */
+  fireBlock: FireBlock | null;
 }
+
+export type FireBlock = 'noTarget' | 'noCards' | 'shielded';
 
 export type Policy = (view: PlayerView, rng: RngState) => MoveIntent | null;
