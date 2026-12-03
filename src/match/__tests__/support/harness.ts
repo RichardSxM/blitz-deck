@@ -1,7 +1,9 @@
 // Test harness for the match runner: a manual wall clock, a timer queue, and a scripted human.
 
+import type { CardId } from '@/engine';
 import { createMatchStore, type MatchStoreApi } from '@/stores/matchStore';
 
+import { nextFromMap } from '../../chainMap';
 import type { EventBatch } from '../../events';
 import {
   createMatchRunner,
@@ -154,4 +156,42 @@ export function playUntil(
     if (done()) return;
     humanStep(h, { arm: opts.arm ?? true, call: opts.call });
   }
+}
+
+/**
+ * Like `humanStep`, but on your Blitz `choose` turn it first plays the longest chain it can
+ * build greedily from the chain map (2 cards or more), so your meter fills (spec 0008 tests).
+ */
+export function chainStep(h: Harness): void {
+  const { view: v, hints, chainMap } = h.store.getState();
+  if (v && hints && chainMap && v.current === 0 && v.turn.stage === 'choose') {
+    let best: CardId[] = [];
+    for (const start of chainMap.starters) {
+      const chain: CardId[] = [start];
+      for (;;) {
+        const next = nextFromMap(chainMap, chain, hints.playable)[0];
+        if (next === undefined) break;
+        chain.push(next);
+      }
+      if (chain.length > best.length) best = chain;
+    }
+    if (best.length >= 2) {
+      h.runner.playChain(best, h.sched.now);
+      return;
+    }
+  }
+  humanStep(h, { arm: true });
+}
+
+/** Plays with `chainStep` until your power can fire (true) or the match ends (false). */
+export function playToFullMeter(h: Harness, maxMs = 20 * 60_000): boolean {
+  const end = h.sched.now + maxMs;
+  while (h.sched.now < end) {
+    h.sched.advance(100);
+    const s = h.store.getState();
+    if (s.hints?.canFirePower) return true;
+    if (s.view?.phase === 'over') return false;
+    chainStep(h);
+  }
+  return false;
 }

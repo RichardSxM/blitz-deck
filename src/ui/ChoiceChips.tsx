@@ -4,6 +4,7 @@
  * Chips share the row's width, are at least 44 tall (growing with large text), and flare on
  * press through the same worklet as `Button`, except under Reduce Motion.
  */
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 
@@ -27,6 +28,8 @@ export interface ChoiceChipsProps<T extends string | number> {
   onChange: (value: T) => void;
   /** On the radio group itself. */
   testID?: string;
+  /** Sits at the row's right, outside the radio group (the Home character tile, spec 0008). */
+  trailing?: ReactNode;
 }
 
 const LIT = { tube: color.card.b.base, fill: color.card.b.dim, label: color.card.b.base };
@@ -38,6 +41,7 @@ export function ChoiceChips<T extends string | number>({
   value,
   onChange,
   testID,
+  trailing,
 }: ChoiceChipsProps<T>) {
   const scale = useScale();
   return (
@@ -52,21 +56,24 @@ export function ChoiceChips<T extends string | number>({
       >
         {label}
       </GameText>
-      {/* Not `accessible`: that would merge the chips into one element on iOS. */}
-      <View
-        testID={testID}
-        accessibilityRole="radiogroup"
-        accessibilityLabel={label}
-        style={[styles.row, { gap: space[2] * scale }]}
-      >
-        {options.map((option) => (
-          <Chip
-            key={String(option.value)}
-            option={option}
-            lit={option.value === value}
-            onPress={() => onChange(option.value)}
-          />
-        ))}
+      <View style={[styles.row, { gap: space[2] * scale }]}>
+        {/* Not `accessible`: that would merge the chips into one element on iOS. */}
+        <View
+          testID={testID}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={label}
+          style={[styles.row, styles.group, { gap: space[2] * scale }]}
+        >
+          {options.map((option) => (
+            <Chip
+              key={String(option.value)}
+              option={option}
+              lit={option.value === value}
+              onPress={() => onChange(option.value)}
+            />
+          ))}
+        </View>
+        {trailing}
       </View>
     </View>
   );
@@ -152,6 +159,7 @@ function Chip<T extends string | number>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
+  group: { flex: 1 },
   rowLabel: { textTransform: 'uppercase', letterSpacing: 2 },
   chip: { flex: 1, justifyContent: 'center' },
   tube: { flex: 1, alignItems: 'center', justifyContent: 'center' },

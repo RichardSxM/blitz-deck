@@ -1,0 +1,53 @@
+# Characters (spec 0008: AC-9, AC-10, AC-12). Cold launch picks Random; the tile opens the
+# picker sheet; pick Aegis and the sheet closes; Classic dims the tile. Play in Blitz shows your
+# emblem beside the meter. Firing needs a full meter, so it is checked by hand (verify.md).
+#
+# Dev build (default):
+#   maestro test e2e/characters.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - characters
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: character-tile
+    timeout: 10000
+- assertVisible:
+    id: character-hint
+    text: 'Random: A surprise every match'
+# The picker sheet (AC-10).
+- tapOn:
+    id: character-tile
+- extendedWaitUntil:
+    visible:
+      id: character-aegis
+    timeout: 5000
+- assertVisible:
+    id: character-random
+    checked: true
+- tapOn:
+    id: character-aegis
+- extendedWaitUntil:
+    notVisible:
+      id: character-picker
+    timeout: 5000
+- assertVisible:
+    id: character-hint
+    text: 'Aegis: Shield'
+# Classic dims the tile and says why (AC-9).
+- tapOn:
+    id: mode-classic
+- assertVisible:
+    id: character-hint
+    text: 'Characters are Blitz only'
+- tapOn:
+    id: mode-blitz
+# Play: your meter sits beside your emblem (AC-12).
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: blitz-meter
+    timeout: 10000

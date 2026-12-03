@@ -4,12 +4,14 @@
  */
 import { StyleSheet, View } from 'react-native';
 
-import type { CardId } from '@/engine';
+import { CHARACTERS, type CardId } from '@/engine';
+import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
+import { aimStore, useAimStore } from '@/stores/aimStore';
 import { useMatchStore } from '@/stores/matchStore';
 import { meterGlow } from '@/ui/match/chainFx';
 import { PlayerChip } from '@/ui/PlayerChip';
-import { chain, opponent, size, space, useScale, useStore } from '@/ui/theme';
+import { chain, characters, opponent, size, space, useScale, useStore } from '@/ui/theme';
 
 import { END_Z, opponentAnchors, TABLE, type Point } from './layout';
 import type { Timeline } from './timeline';
@@ -105,7 +107,17 @@ function PeekStrip({
   );
 }
 
-function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: number }) {
+function Seat({
+  seat,
+  at,
+  shownCount,
+  runner,
+}: {
+  seat: number;
+  at: Point;
+  shownCount: number;
+  runner: MatchRunner;
+}) {
   const scale = useScale();
   const name = useMatchStore((s) => s.seatMeta[seat]?.name ?? `Seat ${seat}`);
   const tag = useMatchStore((s) => s.seatMeta[seat]?.tag ?? undefined);
@@ -127,6 +139,23 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
   const meter = useMatchStore((s) => s.view?.seats[seat]?.meter ?? 0);
   const meterMax = useMatchStore((s) => s.view?.rules.meterMax ?? 0);
   const glowKey = useStore(meterGlow)[seat] ?? 0;
+  // Spec 0008: the seat's character and statuses, and whether aim mode can hit it.
+  const characterId = useMatchStore((s) => s.view?.seats[seat]?.characterId ?? null);
+  const frozen = useMatchStore((s) => s.view?.seats[seat]?.frozen ?? false);
+  const shielded = useMatchStore((s) => s.view?.seats[seat]?.shielded ?? false);
+  const yourCharacter = useMatchStore((s) => s.view?.characterId ?? null);
+  const isTarget = useMatchStore((s) => s.hints?.powerTargets.includes(seat) ?? false);
+  const aimPower = useAimStore((s) => s.power);
+  const look = yourCharacter ? characters[yourCharacter] : null;
+  const aiming = (aimPower === 'freeze' || aimPower === 'steal') && look !== null;
+  const aim = aiming
+    ? { target: isTarget, color: look.color, powerName: look.powerName }
+    : undefined;
+  const onTarget = () => {
+    if (!yourCharacter || aimStore.getState().power !== CHARACTERS[yourCharacter].powerId) return;
+    aimStore.getState().cancel();
+    runner.firePower({ target: seat }, performance.now());
+  };
   return (
     <>
       <Fan seat={seat} count={shownCount} at={at} />
@@ -154,6 +183,11 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
             meter={blitz ? meter : undefined}
             meterMax={blitz ? meterMax : undefined}
             meterGlowKey={glowKey}
+            characterId={blitz ? characterId : null}
+            frozen={frozen}
+            shielded={shielded}
+            aim={aim}
+            onTarget={aim?.target ? onTarget : undefined}
             testID={`opponent-chip-${seat}`}
           />
         </View>
@@ -165,7 +199,7 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
   );
 }
 
-export function Opponents({ timeline }: { timeline: Timeline }) {
+export function Opponents({ runner, timeline }: { runner: MatchRunner; timeline: Timeline }) {
   const seats = useMatchStore((s) => s.seatMeta.length);
   const { shown } = useStore(timeline.store);
   if (seats < 2) return null;
@@ -173,7 +207,13 @@ export function Opponents({ timeline }: { timeline: Timeline }) {
   return (
     <>
       {anchors.slice(1).map((at, i) => (
-        <Seat key={i + 1} seat={i + 1} at={at} shownCount={shown.counts[i + 1] ?? 0} />
+        <Seat
+          key={i + 1}
+          seat={i + 1}
+          at={at}
+          shownCount={shown.counts[i + 1] ?? 0}
+          runner={runner}
+        />
       ))}
     </>
   );

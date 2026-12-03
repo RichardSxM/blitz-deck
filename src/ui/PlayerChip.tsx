@@ -10,9 +10,14 @@
  *
  * In Blitz (spec 0007, AC-13) a rival's chip adds a strip of meter pips under the name, and its
  * label adds the meter ("Volt, Aggro, 5 cards, meter 3 of 5, their turn").
+ *
+ * With characters (spec 0008 AC-12, AC-15, AC-16) it shows the seat's emblem, plain frozen and
+ * shielded markers, and adds the character, power and statuses to its label ("Volt, Aggro,
+ * Frostbyte, Freeze, 5 cards, meter 3 of 5, shielded, their turn"). In aim mode a valid target
+ * glows and becomes a button (tap or the "Target with {power}" action); the rest dim.
  */
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -23,9 +28,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import type { CharacterId } from '@/engine';
+import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
-import { chain, color, radius, space, useMotion, useScale } from '@/ui/theme';
+import {
+  chain,
+  characters,
+  color,
+  powerWords,
+  radius,
+  space,
+  useMotion,
+  useScale,
+} from '@/ui/theme';
 
 const ACTIVE = color.card.b.base;
 const ALERT = color.ui.warn;
@@ -37,11 +53,25 @@ export function chipLabel(
   name: string,
   cardCount: number,
   active: boolean,
-  extra: { winner?: boolean; tag?: string; meter?: { value: number; max: number } } = {},
+  extra: {
+    winner?: boolean;
+    tag?: string;
+    meter?: { value: number; max: number };
+    characterId?: CharacterId | null;
+    frozen?: boolean;
+    shielded?: boolean;
+  } = {},
 ): string {
   const cards = `${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`;
-  const parts = extra.tag ? [name, extra.tag, cards] : [name, cards];
+  const parts = extra.tag ? [name, extra.tag] : [name];
+  if (extra.characterId) {
+    const look = characters[extra.characterId];
+    parts.push(look.name, look.powerName);
+  }
+  parts.push(cards);
   if (extra.meter) parts.push(`meter ${extra.meter.value} of ${extra.meter.max}`);
+  if (extra.frozen) parts.push('frozen');
+  if (extra.shielded) parts.push('shielded');
   if (active) parts.push('their turn');
   if (extra.winner) parts.push('winner');
   return parts.join(', ');
@@ -172,6 +202,11 @@ export function PlayerChip({
   meter,
   meterMax,
   meterGlowKey = 0,
+  characterId = null,
+  frozen = false,
+  shielded = false,
+  aim,
+  onTarget,
   testID,
 }: {
   name: string;
@@ -188,36 +223,56 @@ export function PlayerChip({
   meterMax?: number;
   /** Changes when this seat's chain lands, for one beat of the pips' glow. */
   meterGlowKey?: number;
+  /** Spec 0008: the seat's character (Blitz), or null for none. */
+  characterId?: CharacterId | null;
+  frozen?: boolean;
+  shielded?: boolean;
+  /** Aim mode is on: whether this chip is a valid target, and the power's color and name. */
+  aim?: { target: boolean; color: string; powerName: string };
+  /** Fires at this seat. Used only while `aim.target` is true. */
+  onTarget?: () => void;
   testID: string;
 }) {
   const scale = useScale();
-  const edge = winner ? WINNER : active ? ACTIVE : color.ui.surfaceEdge;
-  const lit = winner || active;
+  const targetable = aim?.target === true && onTarget !== undefined;
+  const edge = targetable
+    ? (aim?.color ?? ACTIVE)
+    : winner
+      ? WINNER
+      : active
+        ? ACTIVE
+        : color.ui.surfaceEdge;
+  const lit = winner || active || targetable;
   const showMeter = meter !== undefined && meterMax !== undefined && meterMax > 0;
   const meterInfo = showMeter ? { value: meter, max: meterMax } : undefined;
-  return (
-    <View
-      testID={testID}
-      accessible
-      accessibilityRole="text"
-      accessibilityLabel={chipLabel(name, cardCount, active, { winner, tag, meter: meterInfo })}
-      accessibilityState={{ selected: active }}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        maxWidth: '100%',
-        gap: space[2] * scale,
-        minHeight: 36 * scale,
-        paddingHorizontal: space[3] * scale,
-        paddingVertical: tag || showMeter ? space[0] * scale : 0,
-        borderRadius: radius.chip,
-        backgroundColor: color.ui.surface,
-        borderWidth: (lit ? 2 : 1) * scale,
-        borderColor: edge,
-        boxShadow: lit ? `0px 0px ${(winner ? 18 : 10) * scale}px ${edge}` : undefined,
-      }}
-    >
+  const label = chipLabel(name, cardCount, active, {
+    winner,
+    tag,
+    meter: meterInfo,
+    characterId,
+    frozen,
+    shielded,
+  });
+  const chipStyle = {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    alignSelf: 'flex-start' as const,
+    maxWidth: '100%' as const,
+    gap: space[2] * scale,
+    minHeight: 36 * scale,
+    paddingHorizontal: space[3] * scale,
+    paddingVertical: tag || showMeter ? space[0] * scale : 0,
+    borderRadius: radius.chip,
+    backgroundColor: color.ui.surface,
+    borderWidth: (lit ? 2 : 1) * scale,
+    borderColor: edge,
+    boxShadow: lit ? `0px 0px ${(winner ? 18 : 10) * scale}px ${edge}` : undefined,
+    // Aim mode dims every chip that is not a valid target (spec 0008 AC-12).
+    opacity: aim && !targetable ? 0.4 : 1,
+  };
+
+  const content = (
+    <>
       {alert && <AlertRing />}
       {winner && <Icon name="Trophy" size={16} weight="fill" color={WINNER} />}
       {active && !winner && (
@@ -225,6 +280,7 @@ export function PlayerChip({
           <Path d="M0 0 L8 5 L0 10 Z" fill={ACTIVE} />
         </Svg>
       )}
+      {characterId && <CharacterEmblem id={characterId} size={20} testID={`${testID}-emblem`} />}
       <View style={{ flexShrink: 1 }}>
         <GameText variant="label" numberOfLines={1} ellipsizeMode="tail">
           {name}
@@ -249,6 +305,17 @@ export function PlayerChip({
           />
         ) : null}
       </View>
+      {/* Plain status markers (spec 0008 AC-15); the Feel milestone adds the ice and the ring. */}
+      {frozen && (
+        <View testID={`${testID}-frozen`}>
+          <Icon name="Snowflake" size={14} weight="fill" color={characters.frostbyte.color} />
+        </View>
+      )}
+      {shielded && (
+        <View testID={`${testID}-shielded`}>
+          <Icon name="ShieldChevron" size={14} weight="fill" color={characters.aegis.color} />
+        </View>
+      )}
       <View
         style={{
           minWidth: 24 * scale,
@@ -262,6 +329,39 @@ export function PlayerChip({
           {cardCount}
         </GameText>
       </View>
+    </>
+  );
+
+  if (targetable && aim) {
+    const action = powerWords.target.replace('{power}', aim.powerName);
+    return (
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={action}
+        accessibilityActions={[{ name: 'target', label: action }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'target') onTarget?.();
+        }}
+        onPress={onTarget}
+        style={chipStyle}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={chipStyle}
+    >
+      {content}
     </View>
   );
 }

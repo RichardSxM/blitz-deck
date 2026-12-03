@@ -47,7 +47,7 @@ describe('Home route', () => {
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/match',
-      params: { seats: '4', difficulty: 'normal', mode: 'blitz' },
+      params: { seats: '4', difficulty: 'normal', mode: 'blitz', character: 'random' },
     });
   });
 
@@ -62,7 +62,7 @@ describe('Home route', () => {
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/match',
-      params: { seats: '2', difficulty: 'hard', mode: 'classic' },
+      params: { seats: '2', difficulty: 'hard', mode: 'classic', character: 'random' },
     });
   });
 

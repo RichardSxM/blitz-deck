@@ -33,6 +33,9 @@ export const BUDGET: Partial<Record<EngineEventType, number>> = {
   blitzCalled: 400,
   turnStarted: 240,
   matchOver: 1500,
+  // Spec 0008 AC-14: the cut in banner (500) then the power's effect (500); a bounce's slide.
+  powerFired: 1000,
+  penaltyBounced: 600,
 };
 
 /** The uncompressed budget of a `cardsPlayed` of `count` cards. */

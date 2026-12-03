@@ -46,6 +46,8 @@ describe('a rejected bot move (AC-14)', () => {
       seed: 31,
       difficulty: 'normal',
       lineup: drawLineup(31, 3),
+      character: 'random',
+      characters: [null, null, null, null],
     });
     expect(context.moves.length).toBeGreaterThan(0);
     expect(error.message).toMatch(/rejected/);

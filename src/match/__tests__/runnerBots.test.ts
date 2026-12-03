@@ -31,6 +31,9 @@ describe('a Normal table (AC-1, AC-2)', () => {
       seed: 42,
       difficulty: 'normal',
       lineup,
+      // Spec 0008 AC-11: the pick and the resolved characters (all null in Classic).
+      character: 'random',
+      characters: [null, null, null, null],
     });
   });
 

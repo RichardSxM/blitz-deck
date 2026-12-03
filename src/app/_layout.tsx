@@ -52,6 +52,17 @@ function RootLayout() {
         >
           {/* The match table: no swipe back mid match (spec 0004, AC-12). */}
           <Stack.Screen name="match" options={{ gestureEnabled: false }} />
+          {/* The character picker (spec 0008 AC-10). */}
+          <Stack.Screen
+            name="characters"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              animation: 'default',
+            }}
+          />
         </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>

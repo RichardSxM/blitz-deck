@@ -1,4 +1,4 @@
-// Route params (AC-1; spec 0007, AC-5) and the presentation budget (AC-9; spec 0007, AC-10).
+// Route params (AC-1; spec 0007, AC-5; spec 0008, AC-11) and the presentation budget (AC-9; spec 0007, AC-10).
 
 import { batchDurations, BATCH_CAP_MS, CHAIN_STAGGER_MS, sumDurations } from '../budget';
 import type { FilteredEvent } from '../events';
@@ -10,22 +10,26 @@ describe('parseMatchParams (AC-1)', () => {
       seats: 2,
       difficulty: 'normal',
       mode: 'classic',
+      character: 'random',
     });
     expect(parseMatchParams({ seats: '3' })).toEqual({
       seats: 3,
       difficulty: 'normal',
       mode: 'classic',
+      character: 'random',
     });
     expect(parseMatchParams({ seats: ['2', '4'] })).toEqual({
       seats: 2,
       difficulty: 'normal',
       mode: 'classic',
+      character: 'random',
     });
     for (const bad of [undefined, '', '1', '5', '04', '3.0', ' 3', 'four']) {
       expect(parseMatchParams({ seats: bad })).toEqual({
         seats: 4,
         difficulty: 'normal',
         mode: 'classic',
+        character: 'random',
       });
     }
   });
@@ -36,18 +40,21 @@ describe('parseMatchParams (AC-1)', () => {
       seed: 0,
       difficulty: 'normal',
       mode: 'classic',
+      character: 'random',
     });
     expect(parseMatchParams({ seed: '4294967295' })).toEqual({
       seats: 4,
       seed: 4294967295,
       difficulty: 'normal',
       mode: 'classic',
+      character: 'random',
     });
     for (const bad of ['4294967296', '-1', '1.5', '1e3', 'abc', '']) {
       expect(parseMatchParams({ seed: bad })).toEqual({
         seats: 4,
         difficulty: 'normal',
         mode: 'classic',
+        character: 'random',
       });
     }
   });
@@ -58,6 +65,7 @@ describe('parseMatchParams (AC-1)', () => {
         seats: 4,
         difficulty: d,
         mode: 'classic',
+        character: 'random',
       });
     }
     expect(parseMatchParams({ difficulty: ['hard', 'easy'] }).difficulty).toBe('hard');
@@ -71,11 +79,22 @@ describe('parseMatchParams (AC-1)', () => {
       seats: 4,
       difficulty: 'normal',
       mode: 'blitz',
+      character: 'random',
     });
     expect(parseMatchParams({ mode: 'classic' }).mode).toBe('classic');
     expect(parseMatchParams({ mode: ['blitz', 'classic'] }).mode).toBe('blitz');
     for (const bad of [undefined, '', 'Blitz', 'turbo', ' blitz']) {
       expect(parseMatchParams({ mode: bad }).mode).toBe('classic');
+    }
+  });
+
+  it('accepts random and each character id, and falls back to random (spec 0008, AC-11)', () => {
+    for (const c of ['random', 'frostbyte', 'ember', 'glitch', 'aegis'] as const) {
+      expect(parseMatchParams({ character: c }).character).toBe(c);
+    }
+    expect(parseMatchParams({ character: ['aegis', 'ember'] }).character).toBe('aegis');
+    for (const bad of [undefined, '', 'Frostbyte', 'volt', ' ember', 'test']) {
+      expect(parseMatchParams({ character: bad }).character).toBe('random');
     }
   });
 });

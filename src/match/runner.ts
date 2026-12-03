@@ -30,8 +30,10 @@ import type {
   MoveIntent,
   PlayMove,
   Policy,
+  PowerArgs,
   RngState,
   SeatMove,
+  CharacterId,
 } from '@/engine';
 import {
   initialMatchState,
@@ -45,8 +47,9 @@ import {
 import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
 import { blitzLit } from './blitzRule';
 import { buildChainMap } from './chainMap';
+import { resolveCharacters } from './characters';
 import { filterEvents, type EventBatch } from './events';
-import { isMatchMode, type MatchMode } from './params';
+import { isCharacterPick, isMatchMode, type CharacterPick, type MatchMode } from './params';
 
 /** The human seat (Key invariants). Only this seat's view leaves `src/match/`. */
 export const HUMAN_SEAT = 0;
@@ -65,6 +68,10 @@ export interface MatchSetup {
    * keeps it for restart and rematch; every session's `setup` carries it (AC-1).
    */
   lineup?: BotId[];
+  /** Spec 0008 AC-11: your pick; absent means `random`. Resolved again every session. */
+  character?: CharacterPick;
+  /** Spec 0008 AC-11: the session's resolved characters by seat. Set by the runner. */
+  characters?: (CharacterId | null)[];
 }
 
 export interface MatchErrorContext {
@@ -93,7 +100,7 @@ export interface RunnerDeps {
 }
 
 export type PauseReason = 'button' | 'back' | 'appState';
-export type ShakeTarget = CardId | 'draw';
+export type ShakeTarget = CardId | 'draw' | 'meter';
 
 export interface MatchRunner {
   start(): void;
@@ -108,6 +115,11 @@ export interface MatchRunner {
   tapDraw(stampMs: number): void;
   keep(stampMs: number): void;
   tapBlitz(stampMs: number): void;
+  /**
+   * Fires your power (spec 0008 AC-12, AC-13, AC-17): the aim mode's one move. Ignored off your
+   * `choose` turn; an engine rejection shakes the meter and leaves a breadcrumb.
+   */
+  firePower(args: PowerArgs | undefined, stampMs: number): void;
   pause(reason: PauseReason): void;
   resume(): void;
   restart(): void;
@@ -225,6 +237,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   ) {
     throw new Error(`createMatchRunner: bad lineup ${JSON.stringify(setup.lineup)}`);
   }
+  if (setup.character !== undefined && !isCharacterPick(setup.character)) {
+    throw new Error(`createMatchRunner: bad character ${JSON.stringify(setup.character)}`);
+  }
+  const character: CharacterPick = setup.character ?? 'random';
   const { store } = deps;
   const { difficulty } = setup;
   const batchListeners = new Set<(batch: EventBatch) => void>();
@@ -509,7 +525,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   function afterSeatMove(s: Session, move: Move, published: Published | undefined): void {
-    if (move.type === 'play' || move.type === 'draw' || move.type === 'keep') {
+    const kinds: readonly Move['type'][] = ['play', 'draw', 'keep', 'firePower'];
+    if (kinds.includes(move.type)) {
       scheduleSettle(s, move.at, published?.total ?? 0);
     }
   }
@@ -766,10 +783,12 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       setup.mode === 'blitz'
         ? resolveRules('classic', { seats: setup.seats, twists: builtTwists() })
         : resolveRules('classic', { seats: setup.seats });
-    const created = createMatch({ seed, rules });
+    // Spec 0008 AC-8, AC-11: resolved from each session's seed, so restart and rematch re-pick.
+    const characters = resolveCharacters(seed, setup.mode, character, seated);
+    const created = createMatch({ seed, rules, characters });
     const s: Session = {
       generation,
-      setup: { ...setup, difficulty, lineup: [...seated] },
+      setup: { ...setup, difficulty, lineup: [...seated], character, characters: [...characters] },
       seed,
       state: created.state,
       moves: [],
@@ -885,6 +904,17 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
           return;
         }
         if (lagMs > 0) crumb('BLITZ! tap arrived after its deadline', { lagMs });
+      });
+    },
+
+    firePower(args, stampMs) {
+      input('firePower', (s) => {
+        if (s.state.current !== HUMAN_SEAT || s.state.turn.stage !== 'choose') return;
+        const intent: MoveIntent =
+          args === undefined
+            ? { type: 'firePower', seat: HUMAN_SEAT }
+            : { type: 'firePower', seat: HUMAN_SEAT, args };
+        humanMove(s, intent, stampToActive(s, stampMs).at, 'meter');
       });
     },
 

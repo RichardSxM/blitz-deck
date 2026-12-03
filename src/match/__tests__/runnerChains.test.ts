@@ -53,7 +53,11 @@ describe('modes (AC-3)', () => {
     expect(blitz.store.getState().mode).toBe('blitz');
     expect(bv?.rules.twists).toMatchObject({ chains: true, meter: true });
     expect(bv?.rules.twists).toMatchObject({ slamIn: false, shotClock: false, bomb: false });
-    expect(bv?.seats.every((s) => s.characterId === null)).toBe(true);
+    // Spec 0008 AC-8: Blitz seats get characters, one each, all different.
+    const ids = bv?.seats.map((s) => s.characterId) ?? [];
+    expect(ids.every((id) => id !== null)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(blitz.runner.replay()?.setup.characters).toEqual(ids);
     expect(blitz.runner.replay()?.setup.mode).toBe('blitz');
 
     const classic = makeHarness({ mode: 'classic', seed: 3 });
@@ -63,6 +67,7 @@ describe('modes (AC-3)', () => {
       chains: false,
       meter: false,
     });
+    expect(classic.store.getState().view?.seats.every((s) => s.characterId === null)).toBe(true);
   });
 
   it('rejects an unknown mode', () => {

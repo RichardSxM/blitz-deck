@@ -87,9 +87,9 @@ function playOf(policy: ReturnType<typeof makeBotPolicy>, v: PlayerView, rng: Rn
 describe('roster and lineup (AC-1)', () => {
   it('has the three rivals with fixed personalities and tags', () => {
     expect(BOT_ROSTER).toEqual([
-      { id: 'volt', name: 'Volt', personality: 'aggressive', tag: 'Aggro' },
-      { id: 'nova', name: 'Nova', personality: 'cautious', tag: 'Careful' },
-      { id: 'pixel', name: 'Pixel', personality: 'chaotic', tag: 'Chaos' },
+      { id: 'volt', name: 'Volt', personality: 'aggressive', tag: 'Aggro', favorite: 'frostbyte' },
+      { id: 'nova', name: 'Nova', personality: 'cautious', tag: 'Careful', favorite: 'aegis' },
+      { id: 'pixel', name: 'Pixel', personality: 'chaotic', tag: 'Chaos', favorite: null },
     ]);
     expect(BOT_IDS).toEqual(['volt', 'nova', 'pixel']);
     expect(botProfile('nova').tag).toBe('Careful');

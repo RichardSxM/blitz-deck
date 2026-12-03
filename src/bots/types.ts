@@ -1,5 +1,7 @@
 // Bot types (spec 0005, Data model sketch). Plain JSON, like the engine's.
 
+import type { CharacterId } from '../engine';
+
 export type BotId = 'volt' | 'nova' | 'pixel';
 export type Personality = 'aggressive' | 'cautious' | 'chaotic';
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -12,6 +14,8 @@ export interface BotProfile {
   personality: Personality;
   /** The style tag under the name on the chip ("Aggro", "Careful", "Chaos"). */
   tag: string;
+  /** Spec 0008 AC-8: the character this bot takes in Blitz when it is still free. */
+  favorite: CharacterId | null;
 }
 
 /** A personality's style. Never changes with difficulty (AC-8). */

@@ -12,7 +12,7 @@ import { initialMatchState, matchStore } from '@/stores/matchStore';
 
 import type { Difficulty } from '@/bots/types';
 
-import type { MatchMode } from './params';
+import type { CharacterPick, MatchMode } from './params';
 import { createMatchRunner, type MatchRunner, type MatchSetup } from './runner';
 
 /**
@@ -25,6 +25,7 @@ export function useMatchRunner(
   difficulty: Difficulty,
   mode: MatchMode,
   seed?: number,
+  character: CharacterPick = 'random',
 ): MatchRunner | null {
   // The effect publishes the runner through a tiny external store, not React state.
   const [holder] = useState(() =>
@@ -33,7 +34,7 @@ export function useMatchRunner(
 
   useEffect(() => {
     matchStore.setState(initialMatchState, true);
-    const setup: MatchSetup = { seats, mode, difficulty };
+    const setup: MatchSetup = { seats, mode, difficulty, character };
     if (seed !== undefined) setup.seed = seed;
     const created = createMatchRunner(setup, {
       clock: () => performance.now(),
@@ -50,7 +51,7 @@ export function useMatchRunner(
       created.dispose();
       holder.setState({ runner: null });
     };
-  }, [holder, seats, difficulty, mode, seed]);
+  }, [holder, seats, difficulty, mode, seed, character]);
 
   return useStore(holder, (s) => s.runner);
 }

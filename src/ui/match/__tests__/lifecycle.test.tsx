@@ -141,6 +141,7 @@ describe('useMatchRunner', () => {
       mode: 'classic',
       difficulty: 'hard',
       seed: 77,
+      character: 'random',
     });
     expect(result.current).toBe(created(0));
     expect(matchStore.getState().overlay).toBe('none');
@@ -153,16 +154,18 @@ describe('useMatchRunner', () => {
       seats: 3,
       mode: 'classic',
       difficulty: 'normal',
+      character: 'random',
     });
   });
 
-  it('passes the mode through to the runner setup (spec 0007, AC-3)', async () => {
-    await renderHook(() => useMatchRunner(2, 'easy', 'blitz', 5));
+  it('passes the mode and character through to the runner setup (spec 0007 AC-3, 0008 AC-11)', async () => {
+    await renderHook(() => useMatchRunner(2, 'easy', 'blitz', 5, 'glitch'));
     expect(create.mock.calls[0]?.[0]).toEqual({
       seats: 2,
       mode: 'blitz',
       difficulty: 'easy',
       seed: 5,
+      character: 'glitch',
     });
   });
 

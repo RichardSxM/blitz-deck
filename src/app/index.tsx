@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { reportError } from '@/services/sentry';
-import type { Difficulty, MatchMode } from '@/stores/setupStore';
+import type { CharacterPick, Difficulty, MatchMode } from '@/stores/setupStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 
 /**
@@ -19,16 +19,34 @@ export default function Home() {
     }, []),
   );
 
-  const onPlay = useCallback((seats: number, difficulty: Difficulty, mode: MatchMode) => {
+  const onPlay = useCallback(
+    (seats: number, difficulty: Difficulty, mode: MatchMode, character: CharacterPick) => {
+      if (pressed.current) return;
+      pressed.current = true;
+      try {
+        router.push({
+          pathname: '/match',
+          params: { seats: String(seats), difficulty, mode, character },
+        });
+      } catch (error) {
+        pressed.current = false;
+        reportError(error, { area: 'home', action: 'play' });
+      }
+    },
+    [],
+  );
+
+  // The picker sheet (spec 0008 AC-9, AC-10). Shares the Play guard, so a burst opens one.
+  const onPickCharacter = useCallback(() => {
     if (pressed.current) return;
     pressed.current = true;
     try {
-      router.push({ pathname: '/match', params: { seats: String(seats), difficulty, mode } });
+      router.push('/characters');
     } catch (error) {
       pressed.current = false;
-      reportError(error, { area: 'home', action: 'play' });
+      reportError(error, { area: 'home', action: 'characters' });
     }
   }, []);
 
-  return <HomeScreen onPlay={onPlay} />;
+  return <HomeScreen onPlay={onPlay} onPickCharacter={onPickCharacter} />;
 }

@@ -1,7 +1,8 @@
 /**
- * The home screen (spec 0006; spec 0007, AC-4): the hero, the Mode, Rivals and Difficulty chip
- * rows with the difficulty hint, and a full width Play that hands `(seats, difficulty, mode)`
- * to the route. In
+ * The home screen (spec 0006; spec 0007, AC-4; spec 0008, AC-9): the hero, the Mode row with
+ * the character tile and its one line hint, the Rivals and Difficulty chip rows with the
+ * difficulty hint, and a full width Play that hands `(seats, difficulty, mode, character)` to
+ * the route. In
  * non production variants the dev tools sit below Play inside a ScrollView, so the setup and
  * Play still fill the first screen (AC-1, AC-8). Navigation stays in the route (`onPlay`).
  */
@@ -18,13 +19,20 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { isProduction } from '@/services/variant';
-import { useSetupStore, type Difficulty, type MatchMode, type Rivals } from '@/stores/setupStore';
+import {
+  useSetupStore,
+  type CharacterPick,
+  type Difficulty,
+  type MatchMode,
+  type Rivals,
+} from '@/stores/setupStore';
 import { Button } from '@/ui/Button';
 import { ChoiceChips, type ChoiceOption } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyHint, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
 import { color, space, type as typeTokens, useScale, useTheme } from '@/ui/theme';
 
+import { CharacterTile, characterHint } from './CharacterTile';
 import { HomeDevTools } from './HomeDevTools';
 import { HomeHero } from './HomeHero';
 
@@ -53,10 +61,19 @@ const HINT_LINES = 2;
 const CAPTION_LINE_HEIGHT = typeTokens.scale.caption.size * 1.4;
 
 export interface HomeScreenProps {
-  onPlay: (seats: number, difficulty: Difficulty, mode: MatchMode) => void;
+  onPlay: (
+    seats: number,
+    difficulty: Difficulty,
+    mode: MatchMode,
+    character: CharacterPick,
+  ) => void;
+  /** Opens the `/characters` picker sheet (spec 0008 AC-9). */
+  onPickCharacter?: () => void;
 }
 
-export function HomeScreen({ onPlay }: HomeScreenProps) {
+const NOOP = () => undefined;
+
+export function HomeScreen({ onPlay, onPickCharacter = NOOP }: HomeScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
   const scale = useScale();
@@ -66,7 +83,7 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
   // onLayout then corrects it if the real viewport differs (no relayout under the entrance).
   const [viewport, setViewport] = useState(() => windowHeight - insets.top - insets.bottom);
 
-  const firstScreen = <FirstScreen onPlay={onPlay} />;
+  const firstScreen = <FirstScreen onPlay={onPlay} onPickCharacter={onPickCharacter} />;
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.table.bg }]} testID="home-screen">
@@ -96,11 +113,13 @@ function FirstScreenFrame({ height, children }: { height: number; children: Reac
   return <View style={height > 0 ? { height } : styles.fill}>{children}</View>;
 }
 
-function FirstScreen({ onPlay }: HomeScreenProps) {
+function FirstScreen({ onPlay, onPickCharacter }: Required<HomeScreenProps>) {
   const scale = useScale();
   const mode = useSetupStore((s) => s.mode);
   const rivals = useSetupStore((s) => s.rivals);
   const difficulty = useSetupStore((s) => s.difficulty);
+  const character = useSetupStore((s) => s.character);
+  const blitz = mode === 'blitz';
   const setMode = useSetupStore((s) => s.setMode);
   const setRivals = useSetupStore((s) => s.setRivals);
   const setDifficulty = useSetupStore((s) => s.setDifficulty);
@@ -109,13 +128,26 @@ function FirstScreen({ onPlay }: HomeScreenProps) {
     <View style={styles.fill}>
       <HomeHero />
       <View style={{ gap: space[5] * scale, paddingBottom: space[5] * scale }}>
-        <ChoiceChips
-          label="Mode"
-          testID="mode-group"
-          options={MODE_OPTIONS}
-          value={mode}
-          onChange={setMode}
-        />
+        <View style={{ gap: space[1] * scale }}>
+          <ChoiceChips
+            label="Mode"
+            testID="mode-group"
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={setMode}
+            trailing={<CharacterTile pick={character} blitz={blitz} onPress={onPickCharacter} />}
+          />
+          {/* One reserved line in both modes, so nothing below moves (spec 0008 AC-9). */}
+          <GameText
+            variant="caption"
+            color={color.ui.inkDim}
+            testID="character-hint"
+            numberOfLines={1}
+            style={{ minHeight: CAPTION_LINE_HEIGHT * scale }}
+          >
+            {characterHint(character, blitz)}
+          </GameText>
+        </View>
         <ChoiceChips
           label="Rivals"
           testID="rivals-group"
@@ -146,7 +178,7 @@ function FirstScreen({ onPlay }: HomeScreenProps) {
           variant="primary"
           label="Play"
           testID="play-button"
-          onPress={() => onPlay(rivals + 1, difficulty, mode)}
+          onPress={() => onPlay(rivals + 1, difficulty, mode, character)}
         />
       </View>
     </View>
