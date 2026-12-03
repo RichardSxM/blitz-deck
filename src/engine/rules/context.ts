@@ -24,6 +24,12 @@ export function seatOf(state: MatchState, seat: Seat): SeatState {
   return s;
 }
 
+/** The seat `steps` places on from `from` in the current direction, wrapped positive. */
+export function seatAfter(state: MatchState, from: Seat, steps: number): Seat {
+  const n = state.seats.length;
+  return (((from + state.direction * steps) % n) + n) % n;
+}
+
 export function isSeat(state: MatchState, seat: unknown): seat is Seat {
   return (
     typeof seat === 'number' && Number.isInteger(seat) && seat >= 0 && seat < state.seats.length

@@ -327,6 +327,17 @@ describe('Wildfire (AC-4)', () => {
     expect(r.state.current).toBe(0);
   });
 
+  it('never burns a Bomb card (AC-25)', () => {
+    // Bomb cards are ids 104 and 105, with no color, so no active color can make them burnable.
+    const bomb = 104;
+    const s = armed('ember', {
+      hands: [[bomb, num('a', 5), wild(), wild4(), num('b', 7)], [num('d', 1)], [num('b', 1)]],
+    });
+    expect(legalPlays(view(s, 0)).powerCards).toEqual([num('a', 5)]);
+    rejects(s, fire({ cards: [bomb] }), 'BAD_POWER_ARGS');
+    rejects(s, fire({ cards: [num('a', 5), bomb] }), 'BAD_POWER_ARGS');
+  });
+
   it('always leaves at least 2 cards', () => {
     const three = [num('a', 5), num('a', 6), num('a', 7)];
     const s = armed('ember', { hands: [three, [num('d', 1)], [num('b', 1)]] });

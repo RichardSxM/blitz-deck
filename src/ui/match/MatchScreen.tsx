@@ -128,7 +128,7 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
           { right: ACTION_ROW.side * scale, top: ACTION_ROW.top * scale, gap: space[3] * scale },
         ]}
       >
-        <FireControl meterWidth={METER_WIDTH} />
+        <FireControl runner={runner} meterWidth={METER_WIDTH} />
         <BlitzButton runner={runner} />
       </View>
 

@@ -2,9 +2,8 @@
 // to the next seat. Lasts until the end of your next turn that starts after the fire.
 
 import type { Seat } from '../../types';
-import { emit, seatOf, type Ctx } from '../context';
+import { emit, seatAfter, seatOf, type Ctx } from '../context';
 import type { Power } from './power';
-import { seatAfter } from '../turns';
 
 /** Own turn ends a fresh shield lasts: the one it was fired in, then your next. */
 const SHIELD_TURNS = 2;

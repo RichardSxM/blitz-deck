@@ -13,17 +13,23 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { CHARACTERS, type CharacterId, type PowerId } from '@/engine';
 import type { MatchRunner } from '@/match/runner';
-import { aimStore, burnLimit, useAimStore } from '@/stores/aimStore';
+import { aimStore, useAimStore } from '@/stores/aimStore';
 import { useMatchStore } from '@/stores/matchStore';
 import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { HexRing } from '@/ui/PowerStatus';
-import { characters, color, powerWords, space, useScale, useStore } from '@/ui/theme';
+import { characters, color, powerWords, space, useMotion, useScale, useStore } from '@/ui/theme';
 
 import { meterGlow } from './chainFx';
 
@@ -45,8 +51,10 @@ function useYourPower(): {
   return { id, powerId: CHARACTERS[id].powerId, look: characters[id] };
 }
 
-export function FireControl({ meterWidth }: { meterWidth: number }) {
+export function FireControl({ runner, meterWidth }: { runner: MatchRunner; meterWidth: number }) {
   const scale = useScale();
+  const motion = useMotion();
+  const shake = useSharedValue(0);
   const blitz = useMatchStore((s) => s.mode === 'blitz');
   const value = useMatchStore((s) => s.view?.meter ?? 0);
   const max = useMatchStore((s) => s.view?.rules.meterMax ?? 0);
@@ -66,6 +74,22 @@ export function FireControl({ meterWidth }: { meterWidth: number }) {
     },
     [],
   );
+
+  // An engine rejection of your fire (a race with the turn moving on) shakes the meter, as a
+  // rejected card or draw shakes its own target. Reduce Motion keeps it still.
+  useEffect(
+    () =>
+      runner.onShake((target) => {
+        if (target !== 'meter' || motion.reduced) return;
+        const quick = motion.timing('instant');
+        shake.set(withSequence(withTiming(-6, quick), withTiming(6, quick), withTiming(0, quick)));
+      }),
+    [runner, motion, shake],
+  );
+
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shake.get() * scale }],
+  }));
 
   if (!blitz || max <= 0) return null;
 
@@ -104,7 +128,7 @@ export function FireControl({ meterWidth }: { meterWidth: number }) {
   );
 
   return (
-    <View>
+    <Animated.View style={shakeStyle}>
       {/* Spec 0008 AC-15: your shield rings your meter. */}
       <HexRing active={shielded} testID="your-shield" />
       {canFire || blocked ? (
@@ -140,7 +164,7 @@ export function FireControl({ meterWidth }: { meterWidth: number }) {
           </GameText>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -231,11 +255,6 @@ export function AimBar({ runner }: { runner: MatchRunner }) {
       </View>
     </View>
   );
-}
-
-/** Wildfire's limit for the current hand (AC-13). */
-export function useBurnLimit(): number {
-  return useMatchStore((s) => burnLimit(s.view?.hand.length ?? 0));
 }
 
 const styles = StyleSheet.create({

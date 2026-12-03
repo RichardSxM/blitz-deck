@@ -1,16 +1,10 @@
 // Turn order (spec 0002, Turn order math) and starting turns.
 
-import type { MatchState, Seat } from '../types';
-import { emit, seatOf, type Ctx } from './context';
+import type { Seat } from '../types';
+import { emit, seatAfter, seatOf, type Ctx } from './context';
 import { endMatch } from './end';
 import { takePenalty } from './piles';
 import { tickShield } from './powers/shield';
-
-/** The seat `steps` places on from `from` in the current direction, wrapped positive. */
-export function seatAfter(state: MatchState, from: Seat, steps: number): Seat {
-  const n = state.seats.length;
-  return (((from + state.direction * steps) % n) + n) % n;
-}
 
 /**
  * Starts `seat`'s turn: it waits for `settle`, then moves to `choose`. Reaching `turnCap`

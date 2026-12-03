@@ -4,13 +4,13 @@
 import { cardOf, isColor, needsColor } from '../cards';
 import type { Card, CardId, Color, DrawMove, ErrorCode, KeepMove, PlayMove } from '../types';
 import { isChainShape } from './chains';
-import { emit, seatOf, topOf, type Ctx } from './context';
+import { emit, seatAfter, seatOf, topOf, type Ctx } from './context';
 import { endMatch } from './end';
 import { handChanged, removeFromHand } from './hands';
 import { fillMeter } from './meter';
 import { drawCards, takePenalty } from './piles';
 import { bounceStack, tickShield } from './powers/shield';
-import { beginTurn, passTurn, seatAfter } from './turns';
+import { beginTurn, passTurn } from './turns';
 
 /** AC-4: matches `activeColor` or the top card's face, or is a Wild, Wild +4 or Bomb. */
 export function matches(card: Card, top: Card, activeColor: Color): boolean {

@@ -76,7 +76,7 @@ function Hud({ runner }: { runner: MatchRunner }) {
   useAimGuard();
   return (
     <>
-      <FireControl meterWidth={72} />
+      <FireControl runner={runner} meterWidth={72} />
       <AimBar runner={runner} />
     </>
   );
@@ -155,6 +155,23 @@ describe('fire control (AC-12, AC-17)', () => {
     await act(async () => jest.advanceTimersByTime(powerWords.reasonLineMs));
     expect(screen.queryByTestId('fire-reason')).toBeNull();
     expect(runner.firePower).not.toHaveBeenCalled();
+  });
+
+  it('listens for the meter shake of a rejected fire, and stops on unmount', async () => {
+    const off = jest.fn();
+    const onShake = jest.fn(() => off);
+    const runner = { ...fakeRunner(), onShake } as unknown as FakeRunner;
+    await publish(blitzView('aegis'), { canFirePower: true, fireBlock: null });
+    const r = await render(<Hud runner={runner} />);
+    expect(onShake).toHaveBeenCalledTimes(1);
+    const listener = (onShake.mock.calls[0] as unknown as [(t: 'meter' | 'draw') => void])[0];
+    await act(async () => {
+      listener('meter');
+      listener('draw');
+    });
+    expect(screen.getByTestId('fire-power')).toBeTruthy();
+    await r.unmount();
+    expect(off).toHaveBeenCalledTimes(1);
   });
 });
 
