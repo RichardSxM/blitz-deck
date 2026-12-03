@@ -148,7 +148,7 @@ spec [0008](../specs/0008-characters-blitz-powers/index.md) · code in `src/engi
 - [ ] Build it: `/develop characters & Blitz Powers`
   - [x] Engine powers: roster, power registry, Freeze, Wildfire, Steal, Shield, legal plays, simulation (AC-1 to AC-7)
   - [x] Pick and fire: Home tile, picker sheet, character resolution, aim mode, accessibility firing (AC-8 to AC-13, AC-17)
-  - [ ] Bots fire: favorites, fire step and scoring, balance arena 20 to 30% (AC-19 to AC-22)
+  - [x] Bots fire: favorites, fire step and scoring, balance arena 20 to 30% (AC-19 to AC-22)
   - [ ] Feel and HUD: cut in banner, power effects, frozen and shielded status, rival info, result line (AC-14 to AC-16, AC-18)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest as each character (AC-23, AC-24)
 - [ ] Verify it: `/check verify characters & Blitz Powers`

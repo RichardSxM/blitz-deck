@@ -5,6 +5,8 @@
 // weights measured Volt 1.47x and Nova 1.22x at Normal; Volt `actionSet` went 1.5 to 3 and
 // `numberChain` 0 to -2, Nova `numberChain` 1.5 to 2.5, Pixel `actionSet` 0 to -1 and
 // `numberChain` 0 to -3, measuring Volt 2.24x and Nova 1.35x (`ARENA_MEASURE=blitz`).
+// Spec 0008 adds the fire terms and `powerAim` (AC-19, AC-20); only those may be tuned for
+// the balance arena (AC-22).
 
 import type { Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
@@ -27,6 +29,16 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     numberChain: -2,
     actionSet: 3,
     goOut: 10,
+    // Spec 0008 AC-20: the fire step.
+    fireAt: 1,
+    freezeThreat: 1,
+    freezeNext: 2,
+    stealPerCell: 1,
+    stealArmed: 2,
+    burnPerCard: 2,
+    burnPoints: 0.1,
+    shieldStack: 1,
+    shieldThreat: 0.5,
   },
   cautious: {
     attack: -2,
@@ -46,6 +58,16 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     numberChain: 2.5,
     actionSet: 0,
     goOut: 10,
+    // Spec 0008 AC-20: the fire step.
+    fireAt: 4,
+    freezeThreat: 0.75,
+    freezeNext: 1,
+    stealPerCell: 1.5,
+    stealArmed: 3,
+    burnPerCard: 2.5,
+    burnPoints: 0.2,
+    shieldStack: 2,
+    shieldThreat: 1.5,
   },
   chaotic: {
     attack: 0,
@@ -66,13 +88,44 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     numberChain: -3,
     actionSet: -1,
     goOut: 10,
+    // Spec 0008 AC-20: the fire step.
+    fireAt: 2,
+    freezeThreat: 0.5,
+    freezeNext: 0,
+    stealPerCell: 1,
+    stealArmed: 1,
+    burnPerCard: 2,
+    burnPoints: 0,
+    shieldStack: 1,
+    shieldThreat: 0.5,
   },
 };
 
 export const SKILLS: Readonly<Record<Difficulty, SkillDials>> = {
-  easy: { slip: 0.35, blitzMiss: 0.35, lateCall: 0.3, awareness: 'none', chainCap: 2 },
-  normal: { slip: 0.12, blitzMiss: 0.12, lateCall: 0.6, awareness: 'next', chainCap: 3 },
-  hard: { slip: 0.02, blitzMiss: 0.03, lateCall: 0.95, awareness: 'all', chainCap: null },
+  easy: {
+    slip: 0.35,
+    blitzMiss: 0.35,
+    lateCall: 0.3,
+    awareness: 'none',
+    chainCap: 2,
+    powerAim: 'random',
+  },
+  normal: {
+    slip: 0.12,
+    blitzMiss: 0.12,
+    lateCall: 0.6,
+    awareness: 'next',
+    chainCap: 3,
+    powerAim: 'best',
+  },
+  hard: {
+    slip: 0.02,
+    blitzMiss: 0.03,
+    lateCall: 0.95,
+    awareness: 'all',
+    chainCap: null,
+    powerAim: 'best',
+  },
 };
 
 /** Awareness terms (spec 0005, Awareness terms). */

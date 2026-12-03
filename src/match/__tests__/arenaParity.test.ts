@@ -8,10 +8,11 @@
 import { playArena } from '@/bots/arena';
 import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
 import type { BotId, Difficulty } from '@/bots/types';
-import { cardOf, legalPlays } from '@/engine';
+import { builtTwists, cardOf, legalPlays } from '@/engine';
 import type { EngineEvent, MoveIntent, PlayerView, Policy } from '@/engine';
 
 import { batchDurations, sumDurations } from '../budget';
+import { resolveCharacters } from '../characters';
 import { filterEvents } from '../events';
 import { makeHarness, playUntil } from './support/harness';
 
@@ -42,16 +43,38 @@ function humanThink(v: PlayerView): number {
 const runnerBudget = (events: readonly EngineEvent[]) =>
   sumDurations(batchDurations(filterEvents(events, 0)));
 
-function runnerMoves(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, lineup: BotId[]) {
-  const h = makeHarness({ seed, seats, difficulty, lineup });
+function runnerMoves(
+  seed: number,
+  seats: 2 | 3 | 4,
+  difficulty: Difficulty,
+  lineup: BotId[],
+  blitz = false,
+) {
+  const h = makeHarness({
+    seed,
+    seats,
+    difficulty,
+    lineup,
+    ...(blitz && { mode: 'blitz' as const, character: 'random' as const }),
+  });
   h.runner.start();
   playUntil(h, () => h.store.getState().status === 'over', { stepMs: STEP_MS, arm: true });
   expect(h.reports).toHaveLength(0);
   return h.runner.replay()!.moves;
 }
 
-function arenaMoves(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, lineup: BotId[]) {
+function arenaMoves(
+  seed: number,
+  seats: 2 | 3 | 4,
+  difficulty: Difficulty,
+  lineup: BotId[],
+  blitz = false,
+) {
   return playArena({
+    ...(blitz && {
+      twists: builtTwists(),
+      characters: resolveCharacters(seed, 'blitz', 'random', lineup),
+    }),
     seed,
     seats,
     seatPolicies: [scriptedHuman, ...lineup.map((id) => makeBotPolicy(id, difficulty))],
@@ -84,5 +107,17 @@ describe('runner and arena parity', () => {
     );
     expect(seed).toBeDefined();
     expect(arenaMoves(seed!, 4, 'easy', lineup)).toEqual(runnerMoves(seed!, 4, 'easy', lineup));
+  });
+
+  it('also matches in Blitz with characters, on a match where a bot fires its power', () => {
+    // Spec 0008 AC-19: a bot fire settles on the `powerFired` budget in both drivers.
+    const lineup: BotId[] = ['volt', 'nova', 'pixel'];
+    const seed = Array.from({ length: 300 }, (_, k) => k + 1).find((k) =>
+      arenaMoves(k, 4, 'normal', lineup, true).some((m) => m.type === 'firePower' && m.seat !== 0),
+    );
+    expect(seed).toBeDefined();
+    expect(arenaMoves(seed!, 4, 'normal', lineup, true)).toEqual(
+      runnerMoves(seed!, 4, 'normal', lineup, true),
+    );
   });
 });

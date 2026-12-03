@@ -50,7 +50,5 @@ export function useAimStore<T>(selector: (state: AimState) => T): T {
   return useStore(aimStore, selector);
 }
 
-/** Wildfire's selection limit (spec 0008 AC-13): up to 2, and always leaving 2 in hand. */
-export function burnLimit(handSize: number): number {
-  return Math.max(0, Math.min(2, handSize - 2));
-}
+/** Wildfire's selection limit (spec 0008 AC-13): the engine's own rule, one source of truth. */
+export { burnLimit } from '@/engine';

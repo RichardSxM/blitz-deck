@@ -5,7 +5,8 @@ import { botThinkMs, lateCallDelay, makeBotPolicy } from '../../policy';
 import { BOT_ROSTER, drawLineup } from '../../roster';
 import { SKILLS } from '../../tuning';
 import { starterPolicy, starterThinkMs } from '../../starter';
-import type { Twists } from '../../../engine';
+import { CHARACTER_IDS, powerOf, rotateCharacters } from '../../../engine';
+import type { CharacterId, PowerId, Twists } from '../../../engine';
 import type { BotId, Difficulty } from '../../types';
 
 /**
@@ -78,6 +79,59 @@ export function tableSums(
 }
 
 const ratio = (num: number, den: number) => (den === 0 ? Number.NaN : num / den);
+
+export interface CharacterBalance {
+  seeds: number;
+  /** Matches won by going out, per character (AC-22). */
+  wins: Record<CharacterId, number>;
+  /** Matches that ended on a cap: no character wins them. */
+  capped: number;
+  /** `firePower` moves over all matches. */
+  fires: number;
+  /** Fires per personality and power. */
+  firesBy: Record<BotId, Record<PowerId, number>>;
+}
+
+/**
+ * Spec 0008 AC-22: 4 seat all bot Blitz tables (twists pinned to chains and meter), seated as
+ * spec 0005 AC-12, with characters rotating by seat: seat i takes `CHARACTER_IDS[(i + seed) % 4]`.
+ */
+export function characterBalance(seeds: number, difficulty: Difficulty): CharacterBalance {
+  const wins = Object.fromEntries(CHARACTER_IDS.map((c) => [c, 0])) as Record<CharacterId, number>;
+  const zeroPowers = () =>
+    Object.fromEntries(CHARACTER_IDS.map((c) => [powerOf(c), 0])) as Record<PowerId, number>;
+  const firesBy = Object.fromEntries(BOT_ROSTER.map((b) => [b.id, zeroPowers()])) as Record<
+    BotId,
+    Record<PowerId, number>
+  >;
+  let capped = 0;
+  let fires = 0;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const ids = [0, 1, 2, 3].map(
+      (i) => (BOT_ROSTER[(i === 0 ? seed : i + seed) % 3] as { id: BotId }).id,
+    );
+    const characters = rotateCharacters(seed, 4);
+    const { events, stats } = playArena({
+      seed,
+      seats: 4,
+      seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
+      think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
+      lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
+      twists: BLITZ_TWISTS,
+      characters,
+    });
+    const over = events.find((e) => e.type === 'matchOver');
+    const winner = over?.result.find((p) => p.place === 1)?.seat;
+    if (over?.reason === 'out' && winner !== undefined) {
+      wins[characters[winner] as CharacterId] += 1;
+    } else capped += 1;
+    stats.forEach((st, seat) => {
+      fires += st.fires;
+      firesBy[ids[seat] as BotId][powerOf(characters[seat] as CharacterId)] += st.fires;
+    });
+  }
+  return { seeds, wins, capped, fires, firesBy };
+}
 
 /** AC-12: Classic 4 seat all bot tables at Normal. Counters are summed before dividing. */
 export function fingerprints(seeds: number): Record<BotId, Fingerprint> {

@@ -9,7 +9,8 @@
 //   order, then the turn decision, then its think time, all from the seat's own stream;
 // - a late call is checked right before it applies and dropped when stale.
 // A parity test drives one match through both this and the runner and compares the moves.
-// Spec 0007 adds `twists` (Blitz tables) and the chain style counters (AC-21).
+// Spec 0007 adds `twists` (Blitz tables) and the chain style counters (AC-21). Spec 0008 adds
+// `characters`, the settle after a `firePower`, and the fire counter (AC-22).
 
 import {
   apply,
@@ -23,6 +24,7 @@ import {
   view,
 } from '../engine';
 import type {
+  CharacterId,
   EngineEvent,
   MatchState,
   Move,
@@ -60,6 +62,8 @@ export interface SeatStyleStats {
   numberChainPlays: number;
   /** Cards played across all chain plays. */
   chainCards: number;
+  /** Spec 0008 AC-22: `firePower` moves. */
+  fires: number;
 }
 
 export interface ArenaOptions {
@@ -82,6 +86,8 @@ export interface ArenaOptions {
    * Without it, that counter (and `actionSetPlays`) stays 0.
    */
   seatSkills?: readonly Pick<SkillDials, 'chainCap'>[];
+  /** Spec 0008: one per seat, needs the meter twist. Default every seat null. */
+  characters?: readonly (CharacterId | null)[];
 }
 
 export interface ArenaResult {
@@ -117,6 +123,7 @@ export function emptyStats(): SeatStyleStats {
     chainPlays: 0,
     numberChainPlays: 0,
     chainCards: 0,
+    fires: 0,
   };
 }
 
@@ -126,6 +133,7 @@ function countChains(
   move: SeatMove,
   skill: Pick<SkillDials, 'chainCap'> | undefined,
 ): void {
+  if (move.type === 'firePower') return;
   const cards = move.type === 'play' ? move.cards : [];
   if (skill && v.turn.stage === 'choose') {
     const list = candidates(v, skill);
@@ -141,6 +149,11 @@ function countChains(
 }
 
 function count(stats: SeatStyleStats, v: PlayerView, move: SeatMove): void {
+  // A fire keeps the turn: its \`choose\` is counted once, at the move that follows it.
+  if (move.type === 'firePower') {
+    stats.fires += 1;
+    return;
+  }
   const played = move.type === 'play' ? cardOf(move.cards[0] as number) : null;
   if (v.turn.stage === 'choose' && v.penalty === null) {
     const playable = legalPlays(v).playable;
@@ -171,7 +184,11 @@ export function playArena(o: ArenaOptions): ArenaResult {
   const maxMoves = o.maxMoves ?? 100_000;
 
   const rules = resolveRules('classic', { seats: o.seats, ...(o.twists && { twists: o.twists }) });
-  const created = createMatch({ seed: o.seed, rules });
+  const created = createMatch({
+    seed: o.seed,
+    rules,
+    ...(o.characters && { characters: [...o.characters] }),
+  });
   let state = created.state;
   const moves: Move[] = [];
   const events: EngineEvent[] = [...created.events];
@@ -256,7 +273,8 @@ export function playArena(o: ArenaOptions): ArenaResult {
       if (!open || !legalPlays(view(state, move.seat)).canCallBlitz) return;
     }
     if (!send(move)) fail(`${entry.kind} move ${JSON.stringify(move)} rejected`);
-    if (move.type === 'play' || move.type === 'draw' || move.type === 'keep') {
+    const settles = ['play', 'draw', 'keep', 'firePower'];
+    if (settles.includes(move.type)) {
       if (state.phase === 'playing' && state.turn.stage === 'awaitingSettle') {
         settleAt = Math.max(state.now, move.at + budgetOf(lastEvents));
       }

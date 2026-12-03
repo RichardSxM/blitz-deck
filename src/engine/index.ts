@@ -8,6 +8,7 @@ export { createMatch } from './create';
 export { nextDeadline } from './deadline';
 export { deriveSeed, nextFloat, nextU32, randInt, seedRng, shuffle } from './rng';
 export { resolveRules } from './ruleset';
+export { burnLimit } from './rules/powers/wildfire';
 export { builtTwists } from './rules/twists';
 export { randomPolicy, simulate } from './simulate';
 export type { SimulateOptions, SimulateResult } from './simulate';
