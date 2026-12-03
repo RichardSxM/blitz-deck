@@ -111,7 +111,8 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
   // A Bomb keeps the color. Its twist effect is #12's (AC-24).
 
   // Action effects, once per card (AC-5), so action sets stack (AC-19): k Skips skip k
-  // seats, k Reverses flip k times (each a skip with 2 seats), k Draw 2s add 2k.
+  // seats, k Reverses flip k times (each a skip with 2 seats), k Draw 2s add 2k. Skips are
+  // capped at `seats − 1`, so a long set gives the player another turn and never skips them.
   let skipped = 0;
   for (const id of move.cards) {
     const face = cardOf(id).face;
@@ -131,6 +132,7 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
     }
   }
   if (answering && s.penalty) seat.stats.stacksPassed += 1;
+  skipped = Math.min(skipped, s.seats.length - 1);
   for (let k = 1; k <= skipped; k++) {
     emit(ctx, { type: 'turnSkipped', seat: seatAfter(s, seatIndex, k) });
   }

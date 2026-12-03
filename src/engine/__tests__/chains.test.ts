@@ -138,15 +138,76 @@ describe('sets (AC-19)', () => {
     expect(r.state.current).toBe(1);
   });
 
-  it('treats each Reverse as a Skip with 2 seats', () => {
+  it('treats each Reverse as a Skip with 2 seats, capped so the player plays again (AC-5)', () => {
     const state = chainState({
       hands: [[act('a', 'reverse'), act('b', 'reverse'), num('d', 9)], [num('d', 1)]],
       discard: [num('a', 3)],
       activeColor: 'a',
     });
     const r = ok(state, play([act('a', 'reverse'), act('b', 'reverse')]));
-    expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([1, 0]);
-    expect(r.state.current).toBe(1);
+    expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([1]);
+    expect(r.state.direction).toBe(1);
+    expect(r.state.current).toBe(0);
+  });
+
+  describe('skipped seats are capped at seats − 1 (AC-5)', () => {
+    it('gives the player another turn when 2 seats play 2 Skips', () => {
+      const state = chainState({
+        hands: [[act('a', 'skip'), act('b', 'skip'), num('d', 9)], [num('d', 1)]],
+        discard: [num('a', 3)],
+        activeColor: 'a',
+      });
+      const r = ok(state, play([act('a', 'skip'), act('b', 'skip')]));
+      expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([1]);
+      expect(r.state.current).toBe(0);
+    });
+
+    it('lands back on the player when 3 seats play 2 Skips', () => {
+      const state = chainState({
+        hands: [[act('a', 'skip'), act('b', 'skip'), num('d', 9)], [num('d', 1)], [num('d', 2)]],
+        discard: [num('a', 3)],
+        activeColor: 'a',
+      });
+      const r = ok(state, play([act('a', 'skip'), act('b', 'skip')]));
+      expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([1, 2]);
+      expect(r.state.current).toBe(0);
+    });
+
+    it('wastes extra Skips instead of wrapping when 3 seats play 3', () => {
+      const state = chainState({
+        hands: [
+          [act('a', 'skip'), act('b', 'skip'), act('c', 'skip'), num('d', 9)],
+          [num('d', 1)],
+          [num('d', 2)],
+        ],
+        discard: [num('a', 3)],
+        activeColor: 'a',
+      });
+      const r = ok(state, play([act('a', 'skip'), act('b', 'skip'), act('c', 'skip')]));
+      expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([1, 2]);
+      expect(r.state.current).toBe(0);
+      expect(r.state.seats[0]?.hand).toEqual([num('d', 9)]);
+    });
+
+    it('caps in the reversed direction too', () => {
+      const state = chainState({
+        hands: [
+          [act('a', 'skip'), act('b', 'skip'), act('c', 'skip'), act('d', 'skip'), num('d', 9)],
+          [num('d', 1)],
+          [num('d', 2)],
+          [num('d', 3)],
+        ],
+        discard: [num('a', 3)],
+        activeColor: 'a',
+        direction: -1,
+      });
+      const r = ok(
+        state,
+        play([act('a', 'skip'), act('b', 'skip'), act('c', 'skip'), act('d', 'skip')]),
+      );
+      expect(ofType(r.events, 'turnSkipped').map((e) => e.seat)).toEqual([3, 2, 1]);
+      expect(r.state.current).toBe(0);
+    });
   });
 
   it('adds 2 per Draw 2 in a set', () => {
