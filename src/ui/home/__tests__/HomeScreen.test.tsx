@@ -3,6 +3,7 @@
 // the hero fan shows the three spec cards and hides them from readers (AC-1, AC-9), and the
 // entrance plays once per process (AC-7). Motion itself is checked on device.
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { cardOf } from '@/engine';
 import { initialSetupState, setupStore } from '@/stores/setupStore';
@@ -26,6 +27,17 @@ jest.mock('@/services/sentry', () => ({
 
 const checked = (testID: string) =>
   Boolean(screen.getByTestId(testID).props.accessibilityState?.checked);
+
+interface HeroCardStyle {
+  opacity?: number;
+  transform?: { translateY?: number; rotate?: string }[];
+}
+
+/** The flattened style a hero card renders with, animated values included. */
+const heroCardStyle = (slot: number): HeroCardStyle =>
+  StyleSheet.flatten(
+    screen.getByTestId(`hero-card-${slot}`, { includeHiddenElements: true }).props.style,
+  ) as HeroCardStyle;
 
 beforeEach(() => {
   setupStore.setState(initialSetupState);
@@ -153,10 +165,20 @@ describe('Entrance', () => {
     expect(hasIntroPlayed()).toBe(false);
     const first = await render(<HomeScreen onPlay={jest.fn()} />);
     expect(hasIntroPlayed()).toBe(true);
+    // The first visit starts hidden and lowered, ready to rise.
+    expect(heroCardStyle(0)).toMatchObject({ opacity: 0, transform: [{}, { rotate: '0deg' }] });
+    expect(heroCardStyle(0).transform?.[0]?.translateY).toBeGreaterThan(0);
     await first.unmount();
 
     await render(<HomeScreen onPlay={jest.fn()} />);
     expect(hasIntroPlayed()).toBe(true);
+    // A later visit starts on the settled frame: full opacity, no rise, the card's own angle.
+    HERO_CARDS.forEach((hero, slot) => {
+      expect(heroCardStyle(slot)).toMatchObject({
+        opacity: 1,
+        transform: [{ translateY: 0 }, { rotate: `${hero.angle}deg` }],
+      });
+    });
   });
 });
 

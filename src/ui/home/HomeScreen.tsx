@@ -5,8 +5,14 @@
  * Play still fill the first screen (AC-1, AC-8). Navigation stays in the route (`onPlay`).
  */
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
@@ -48,7 +54,11 @@ export function HomeScreen({ onPlay }: HomeScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
   const scale = useScale();
-  const [viewport, setViewport] = useState(0);
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Seed from the window minus the safe area, so the first frame already has the right height;
+  // onLayout then corrects it if the real viewport differs (no relayout under the entrance).
+  const [viewport, setViewport] = useState(() => windowHeight - insets.top - insets.bottom);
 
   const firstScreen = <FirstScreen onPlay={onPlay} />;
 
