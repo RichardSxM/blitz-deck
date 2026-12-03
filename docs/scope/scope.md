@@ -21,7 +21,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 6 | Bot opponents | Release 1 | done |
 | 7 | Home & match setup | Release 1 | in-progress |
 | 8 | Combo chains & Blitz Meter | Release 2 | in-progress |
-| 9 | Characters & Blitz Powers | Release 2 | planned |
+| 9 | Characters & Blitz Powers | Release 2 | in-progress |
 | 10 | Slam-In | Release 2 | planned |
 | 11 | Shot Clock | Release 2 | planned |
 | 12 | Hot Potato Bomb | Release 2 | planned |
@@ -140,10 +140,19 @@ spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/eng
 - [ ] Verify it: `/check verify combo chains & Blitz Meter`
 - [x] Test it: `/test combo chains & Blitz Meter` · 2026-12-03: 5 gap tests added (pause and stage clear a chain, Reduce Motion chain feedback); they caught a chain that came back after pause, fixed in `Hand.tsx`
 
-### 9. Characters & Blitz Powers · needs a decision
+### 9. Characters & Blitz Powers · in-progress
 A roster of original characters, each with a signature Blitz Power (for example Freeze, Steal, Wildfire) that fires when the meter is full.
 **Done when:** you can pick a character before a match; each power has a distinct effect and animation; bots pick and use characters; and no power wins a match on its own.
-- [ ] Design it (spec): `/architect characters & Blitz Powers`
+spec [0008](../specs/0008-characters-blitz-powers/index.md)
+- [x] Design it (spec): `/architect characters & Blitz Powers`
+- [ ] Build it: `/develop characters & Blitz Powers`
+  - [ ] Engine powers: roster, power registry, Freeze, Wildfire, Steal, Shield, legal plays, simulation (AC-1 to AC-7)
+  - [ ] Pick and fire: Home tile, picker sheet, character resolution, aim mode, accessibility firing (AC-8 to AC-13, AC-17)
+  - [ ] Bots fire: favorites, fire step and scoring, balance arena 20 to 30% (AC-19 to AC-22)
+  - [ ] Feel and HUD: cut in banner, power effects, frozen and shielded status, rival info, result line (AC-14 to AC-16, AC-18)
+  - [ ] Proof: Maestro flow, iPhone perf run, playtest as each character (AC-23, AC-24)
+- [ ] Verify it: `/check verify characters & Blitz Powers`
+- [ ] Test it: `/test characters & Blitz Powers`
 
 ### 10. Slam-In · needs a decision
 When someone plays a card that exactly matches one you hold (same color and number), you can slam yours in out of turn. Fastest tap wins, and turn order jumps to you.
