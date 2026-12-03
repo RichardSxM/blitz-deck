@@ -11,8 +11,9 @@ import type { MatchRunner } from '@/match/runner';
 import type { JankStats } from '@/render/effects/tier';
 import { PAUSE } from '@/render/table/layout';
 import { isProduction } from '@/services/variant';
-import { useMatchStore } from '@/stores/matchStore';
+import { useMatchStore, type Difficulty } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
+import { difficultyLabel } from '@/ui/difficulty';
 import { JankMeter } from '@/ui/gallery/JankMeter';
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
@@ -48,10 +49,9 @@ const CONFIRM_TEXT = {
   quit: { question: 'Quit this match? It will not be saved.', action: 'Quit' },
 } as const;
 
-/** "Hard · 4 players": the difficulty, capitalized, and the seat count. */
-export function tableLine(difficulty: string, players: number): string {
-  const level = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
-  return `${level} · ${players} players`;
+/** "Hard · 4 players": the difficulty's word and the seat count. */
+export function tableLine(difficulty: Difficulty, players: number): string {
+  return `${difficultyLabel(difficulty)} · ${players} players`;
 }
 
 function TableLine() {
