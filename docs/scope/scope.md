@@ -18,7 +18,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 3 | Game rules engine & state model | Foundation | done |
 | 4 | Design system & neon UI foundation | Foundation | done |
 | 5 | Match table | Release 1 | in-progress |
-| 6 | Bot opponents | Release 1 | in-progress |
+| 6 | Bot opponents | Release 1 | done |
 | 7 | Home & match setup | Release 1 | planned |
 | 8 | Combo chains & Blitz Meter | Release 2 | planned |
 | 9 | Characters & Blitz Powers | Release 2 | planned |
@@ -97,7 +97,7 @@ spec [0004](../specs/0004-match-table/index.md) · code in `src/match/`, `src/bo
 - [ ] Verify it: `/check verify match table`
 - [x] Test it: `/test match table`
 
-### 6. Bot opponents · in-progress
+### 6. Bot opponents · done
 1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.
 **Done when:** bots always make legal moves with human-like pacing; personalities feel noticeably different; and at least one difficulty beats a casual player sometimes.
 spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/match/runner.ts`, `src/match/params.ts`, `src/stores/matchStore.ts`, `src/ui/PlayerChip.tsx`, `src/render/table/Opponents.tsx`, `src/ui/match/PauseOverlay.tsx`
@@ -109,7 +109,7 @@ spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/m
   - [x] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
   - [x] Playtest: 3 or more matches per difficulty on the iPhone (AC-13)
 - [x] Verify it: `/check verify bot opponents` · 2026-12-03: all 17 command and value steps run by the agent and passing (arena 7 of 7, 115 other tests, `pnpm check`, starter grep clean); the 11 iPhone steps run by you on the dev build and reported passing; the 2 seat and junk difficulty routes covered by `paramsBudget.test.ts` since deep links would not open
-- [ ] Test it: `/test bot opponents`
+- [x] Test it: `/test bot opponents` · 2026-12-03: 531 of 531 tests passing outside the arena (arena 7 of 7 and the fingerprint measure passing too), `pnpm check` clean; added Nova's Wild +4 hold (AC-6), Pixel's odd draws and keeps (AC-7), the starter import scan (AC-15) and the Home dev buttons in both variants (AC-2)
 
 ### 7. Home & match setup
 Branded home screen with Play, plus quick setup (number of bots, difficulty) that drops you into a match.

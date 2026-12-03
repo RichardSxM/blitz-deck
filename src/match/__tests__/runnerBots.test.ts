@@ -1,7 +1,9 @@
 // The runner with the rivals (spec 0005, build task 2): lineup and difficulty through restart,
-// seat meta in the store, and late BLITZ! calls from the bot queue. AC-1, AC-2, AC-9, AC-14.
+// seat meta in the store, and late BLITZ! calls from the bot queue. AC-1, AC-2, AC-9, AC-14,
+// plus the AC-15 source scan that the starter bot stays out of the runner.
 
 import { drawLineup } from '@/bots/roster';
+import { starterPolicy, starterThinkMs } from '@/bots/starter';
 import type { Move } from '@/engine';
 import { createMatchStore } from '@/stores/matchStore';
 
@@ -165,5 +167,42 @@ describe('late BLITZ! calls (AC-9)', () => {
     playUntil(paused, isOver(paused));
     expect(paused.reports).toHaveLength(0);
     expect(paused.runner.replay()!.moves).toEqual(clean.runner.replay()!.moves);
+  });
+});
+
+describe('the starter bot stays a test stand in (AC-15)', () => {
+  // The project has no Node types, so the scan types the two fs calls it needs itself.
+  type Entry = { name: string; isDirectory(): boolean };
+  type Fs = {
+    readdirSync(dir: string, opts: { withFileTypes: true }): Entry[];
+    readFileSync(file: string, encoding: 'utf8'): string;
+  };
+  const fs = jest.requireActual<Fs>('fs');
+  const testPath = expect.getState().testPath!.replace(/\\/g, '/');
+  const src = testPath.slice(0, testPath.lastIndexOf('/src/') + '/src'.length);
+
+  function sourceFiles(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return sourceFiles(full);
+      return /\.tsx?$/.test(entry.name) ? [full] : [];
+    });
+  }
+
+  it('is imported by nothing outside src/bots/, the runner included', () => {
+    const importers = sourceFiles(src)
+      .filter((file) => !file.startsWith(`${src}/bots/`))
+      // This file imports the starter to check its exports below.
+      .filter((file) => file !== testPath)
+      .filter((file) => /bots\/starter['"]/.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => file.slice(src.length + 1));
+    expect(importers).toEqual([]);
+    // Guard against a scan that silently finds nothing.
+    expect(sourceFiles(src)).toContain(`${src}/match/runner.ts`);
+  });
+
+  it('still exports the stand in policy and think time from src/bots/starter.ts', () => {
+    expect(typeof starterPolicy).toBe('function');
+    expect(typeof starterThinkMs).toBe('function');
   });
 });

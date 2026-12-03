@@ -71,6 +71,15 @@ function rngWhere(test: (floats: number[]) => boolean, draws = 2): RngState {
 }
 const noSlip = () => rngWhere(([f]) => f! >= 0.5, 1);
 
+/** Up to `n` fresh streams from seeds 1..n whose first float clears the Normal slip (0.12). */
+function noSlipSeeds(n: number): RngState[] {
+  const out: RngState[] = [];
+  for (let seed = 1; seed <= n; seed++) {
+    if (nextFloat(seedRng(seed)) >= SKILLS.normal.slip) out.push(seedRng(seed));
+  }
+  return out;
+}
+
 function playOf(policy: ReturnType<typeof makeBotPolicy>, v: PlayerView, rng: RngState) {
   return policy(v, rng);
 }
@@ -199,6 +208,22 @@ describe('Nova, hoards defence (AC-6)', () => {
     expect(nova(v, playRng)).toMatchObject({ type: 'play', cards: [SKIP_A] });
   });
 
+  it('holds a Wild +4 with the next seat at 7 cards, and plays it at 2 or 1 card (Normal)', () => {
+    const nova = makeBotPolicy('nova', 'normal');
+    const held = [A5, wild4(), B3];
+    expect(playOf(nova, seatView(held), noSlip())).toMatchObject({ cards: [A5] });
+    for (const low of [2, 1]) {
+      const v = seatView(held, { others: [7, 7, low, 7] });
+      expect(playOf(nova, v, noSlip())).toMatchObject({ cards: [wild4()] });
+    }
+  });
+
+  it('answers a penalty stack with the Wild +4 it holds', () => {
+    const nova = makeBotPolicy('nova', 'normal');
+    const v = seatView([A5, wild4(), B3], { discard: [DRAW2_A], penalty: 2 });
+    expect(playOf(nova, v, noSlip())).toMatchObject({ type: 'play', cards: [wild4()] });
+  });
+
   it('always plays a drawn number card (no keep roll)', () => {
     const nova = makeBotPolicy('nova', 'normal');
     const v = seatView([B3, A5, C2], { stage: 'drawnDecision', drawnCard: A5 });
@@ -224,6 +249,24 @@ describe('Pixel, whims and color swaps (AC-7)', () => {
     const v = seatView([num('b', 1), C2], { discard: [num('c', 1)], activeColor: 'c' });
     const scores = scoreCandidates('pixel', 'normal', v);
     expect(scores[0]! - scores[1]!).toBeCloseTo(STYLES.chaotic.colorChange);
+  });
+
+  it('outside a slip, sometimes draws while holding a playable card, where Volt never does', () => {
+    const v = seatView([A5, B3, C2]);
+    const moves = (id: BotId) =>
+      noSlipSeeds(200).map((rng) => makeBotPolicy(id, 'normal')(v, rng)?.type);
+    expect(moves('pixel')).toContain('draw');
+    expect(moves('pixel')).toContain('play');
+    expect(moves('volt')).not.toContain('draw');
+  });
+
+  it('outside a slip, sometimes keeps a playable drawn number card, where Volt never does', () => {
+    const v = seatView([B3, A5, C2], { stage: 'drawnDecision', drawnCard: A5 });
+    const moves = (id: BotId) =>
+      noSlipSeeds(200).map((rng) => makeBotPolicy(id, 'normal')(v, rng)?.type);
+    expect(moves('pixel')).toContain('keep');
+    expect(moves('pixel')).toContain('play');
+    expect(moves('volt')).not.toContain('keep');
   });
 
   it('draws one noise float per candidate, in order, after the slip roll', () => {
