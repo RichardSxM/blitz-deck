@@ -114,12 +114,12 @@ spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/m
 ### 7. Home & match setup · in-progress
 Branded home screen with Play, plus quick setup (number of bots, difficulty) that drops you into a match.
 **Done when:** you go from app launch to a dealt match in two taps or fewer.
-spec [0006](../specs/0006-home-match-setup.md)
+spec [0006](../specs/0006-home-match-setup/index.md) · code in `src/ui/home/`, `src/app/index.tsx`, `src/stores/setupStore.ts`, `src/ui/ChoiceChips.tsx`
 - [x] Design it (spec): `/architect home & match setup`
 - [ ] Build it: `/develop home & match setup`
-  - [ ] Setup store and chips: `setupStore`, `ChoiceChips`, difficulty words, gallery entry, pause overlay switch (AC-2, AC-3, AC-5, AC-9)
-  - [ ] Home screen: hero fan, chip rows, hint, Play with the focus guard, thin route, dev block in a ScrollView, home tests updated (AC-1, AC-3 to AC-6, AC-8, AC-9)
-  - [ ] Entrance motion: once per process fan in, wordmark fade, Reduce Motion fade (AC-7)
+  - [x] Setup store and chips: `setupStore`, `ChoiceChips`, difficulty words, gallery entry, pause overlay switch (AC-2, AC-3, AC-5, AC-9)
+  - [x] Home screen: hero fan, chip rows, hint, Play with the focus guard, thin route, dev block in a ScrollView, home tests updated (AC-1, AC-3 to AC-6, AC-8, AC-9)
+  - [x] Entrance motion: once per process fan in, wordmark fade, Reduce Motion fade (AC-7)
   - [ ] Device check: `e2e/home.yaml`, iPhone run, SE layout in a simulator (AC-1, AC-4, AC-5, AC-7)
 - [ ] Verify it: `/check verify home & match setup`
 - [ ] Test it: `/test home & match setup`

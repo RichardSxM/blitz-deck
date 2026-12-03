@@ -7,15 +7,9 @@
 
 This spec replaces the scaffold home screen with the real one: the glowing BLITZ DECK logo over a fan of three cards, two rows of setup chips (Rivals 1, 2 or 3, and Difficulty Easy, Normal or Hard), and a big Play button. Play deals straight away with whatever is lit, so a cold launch reaches a dealt match in one tap, and changing a setting costs only one more. The setup lives in a small in memory store (kept while the app runs, reset on a cold launch), so no new native module and no new dev build are needed. Nothing else goes on the screen until the features behind it exist.
 
-## Context
+## Rationale
 
-Feature #7 in the scope promises "launch to a dealt match in two taps or fewer". Today the home screen (`src/app/index.tsx`) is a scaffold placeholder: a wordmark, a Play button that always opens a 4 seat Normal table, and, in dev builds only, three "Play Easy / Normal / Hard" buttons added for the spec 0005 playtest. There is no way for a player to choose the table size or the difficulty, even though the `/match` route already accepts both (`/match?seats=2|3|4&difficulty=easy|normal|hard`, specs 0004 and 0005).
-
-The forces are mostly about speed and first impressions. Blitz Deck is the agency's flagship, so the home screen is the first thing a store reviewer and a new player see, and it has to read as a neon arcade card game at a glance (DESIGN.md, "The Neon Sign Arcade"). At the same time a returning player wants to get back into a match with as little friction as possible, so setup cannot be a gate in front of every match.
-
-There are hard constraints too. The dev machine cannot build SDK 58 locally, so any new native module means a cloud EAS dev build before anything can be tested. No storage library is installed yet (MMKV is planned in spec 0001 but "added just in time"). The import rules say `ui/` never imports `bots/` and never calls the engine's `apply`, and routes in `src/app/` stay thin. Settings (#15), Profile (#16) and Characters (#9) will later want space on this screen, but they do not exist yet.
-
-This spec assumes nothing outside existing specs: the match table (0004), the bot difficulty contract (0005) and the design system (0003) are all in place.
+Reasoning, context and the options weighed: see [rationale.md](rationale.md).
 
 ## Requirements
 
@@ -35,43 +29,6 @@ This spec assumes nothing outside existing specs: the match table (0004), the bo
 - **AC-8**: Dev tools. In non production variants, the dev block below Play keeps Open design gallery, Open render spike, Send Sentry test error and Throw test crash. The three Play Easy / Normal / Hard buttons are removed. The production variant shows no dev block.
 - **AC-9**: Accessibility. The wordmark reports the header role. Each chip row has `accessibilityRole="radiogroup"` and a label ("Rivals", "Difficulty"). Each chip has `accessibilityRole="radio"` and `accessibilityState.checked` equal to whether it is lit. Rival chips carry the labels "1 rival", "2 rivals", "3 rivals"; difficulty chips carry their visible words. Tests assert roles, labels and state, never the platform's spoken string. The hero fan is hidden from screen readers by a wrapper View with `accessibilityElementsHidden` and `importantForAccessibility="no-hide-descendants"` (each `Card` sets its own label, so hiding must happen on the wrapper). Reading order: wordmark, Rivals, Difficulty, hint, Play. Play reports the button role with the label "Play".
 
-## Options considered
-
-### Option 1: Setup inline on home, Play deals at once
-
-The chips sit on the home screen above Play; Play deals with whatever is lit.
-
-**Pros**:
-- One tap to a match from launch; the whole setup is visible at a glance.
-- No extra screen, sheet or route.
-
-**Cons**:
-- The home screen carries a small form, which takes space the hero could use.
-- As Characters (#9) and Settings (#15) arrive, the layout has to make room.
-
-### Option 2: Play opens a setup sheet with a Deal button
-
-Home shows only the hero and Play; Play opens a bottom sheet holding the choices and a Deal button.
-
-**Pros**:
-- The cleanest, most poster like home screen.
-- A natural place to grow the setup later (character pick, house rules).
-
-**Cons**:
-- Every match costs two taps, so the scope's bar is met with nothing to spare.
-- A sheet adds a modal route and its own motion and dismissal rules.
-
-### Option 3: Quick Play plus Custom
-
-Two buttons: Quick Play deals with the last setup, Custom opens a setup sheet.
-
-**Pros**:
-- One tap for regulars, full control for the curious.
-
-**Cons**:
-- Two primary actions compete on the first screen a new player sees.
-- With session only memory, Quick Play's "last setup" is invisible, so you don't know what you're about to get.
-
 ## Decision
 
 **Chosen option**: Option 1: Setup inline on home, Play deals at once.
@@ -90,14 +47,6 @@ Calls made in the design pass (pick, why, runner up):
 - **One difficulty label helper.** Move the capitalized level name out of `PauseOverlay`'s `tableLine` into `src/ui/difficulty.ts` (`difficultyLabel`, `difficultyHint`) and have both screens use it. Why: one source for the words "Easy, Normal, Hard". Runner up: a `names.difficulty` token group, heavier than needed for three words with no drift test need.
 - **Hero cards as a constant of three CardIds**, looked up from the engine's deck and checked by a test through `cardOf`. Why: the Card view takes a `CardId`, and a test stops the faces drifting if the deck order changes. Runner up: a special hero only card renderer.
 - **First visit flag as a module variable** in the home view, not in the store. Why: it is view state for one animation and must reset only on a cold launch, which a module variable does naturally. It is set in a mount effect (so a strict mode double mount still plays the entrance once), and the module exports `resetIntroForTests()`.
-
-## Rationale
-
-The scope's done bar is about taps, and only Option 1 beats it rather than just meeting it: a new player taps once and is playing, which is also the best tutorial until #14 exists. Option 2's cleaner screen is real, but it charges every returning player a second tap forever to win a poster shot, and a sheet brings a modal route and motion rules this skateboard slice does not need. Option 3 solves the regular's problem but puts two primary actions in front of a first time player and, with no persistence, hides what Quick Play will deal.
-
-Session only memory follows from the machine constraint: a native storage module now would block testing on a cloud dev build for a convenience that Settings (#15) will need to build properly anyway. Within a session the store already gives "Home, Play" the same table, which covers the common loop.
-
-The inline form costs hero space, so the hero stays static (baked glow cards, no Skia canvas) and the screen holds nothing else. When Characters (#9) and Settings (#15) land, they will need their own placement decisions; this spec does not reserve space with placeholder buttons, because a dead end on the first screen reads unfinished.
 
 ## Feature design
 
@@ -203,11 +152,11 @@ Color letters follow `names.color` in `tokens.ts`: `a` Magenta, `b` Cyan, `c` Li
 
 Skateboard: task 3 gives you a complete, shippable home; task 4 adds the polish; task 5 proves it on the device.
 
-1. **Setup store.** `src/stores/setupStore.ts` with the fields, defaults and setters above, following `matchStore.ts`'s vanilla store plus hook pattern, exporting `initialSetupState` and re-exporting `Difficulty`. Unit tests for defaults and setters. Satisfies **AC-2**, **AC-5**.
-2. **ChoiceChips and difficulty words.** `src/ui/ChoiceChips.tsx` (radiogroup and radio roles with `checked`, equal width chips at least 44 tall, `Button`'s press flare shared rather than copied, off under Reduce Motion, `testID` and optional `accessibilityLabel` per chip) with a Design Gallery entry and component tests. `src/ui/difficulty.ts` with `difficultyLabel` and `difficultyHint`; switch `PauseOverlay`'s `tableLine` to `difficultyLabel`. Satisfies **AC-2**, **AC-3**, **AC-9**.
-3. **Home screen.** `src/ui/home/HomeScreen.tsx`: static hero (wordmark plus the hidden `HERO_CARDS` fan, `lg` or `md` by window height, with a test through `cardOf`), the two chip rows, the two line hint, Primary Play, and the dev block in a `ScrollView` without the three difficulty buttons, gated by `isProduction`. Make `src/app/index.tsx` a thin route whose `onPlay` wrapper holds the guard ref, the `useFocusEffect` reset and the `router.push` above. Update `homeRoute.test.tsx` and `homeRouteProduction.test.tsx`: drop the `play-easy`, `play-normal`, `play-hard` checks, keep the `expo-constants` variant mocks (now read through `isProduction`), and drive the chips instead (spec 0005's AC-2 home checks). Satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-8**, **AC-9**.
-4. **Entrance motion.** The once per process fan in and wordmark fade on the UI thread with the timings in *Entrance*, the Reduce Motion fade, `introPlayed` set in a mount effect with `resetIntroForTests()`, and input live from the first frame. Satisfies **AC-7**.
-5. **Device check and flow.** Write `e2e/home.yaml` (launch, pick Rivals 1 and Hard, Play, see the pause line "Hard · 2 players"). Run home on the iPhone dev build: cold launch to a dealt match in one tap, the SE sized layout in a simulator, Home from the result panel keeps the setup. The Maestro flow's first automated run rides with `e2e/match.yaml` under #20. Satisfies **AC-1**, **AC-4**, **AC-5**, **AC-7**.
+1. [x] **Setup store.** `src/stores/setupStore.ts` with the fields, defaults and setters above, following `matchStore.ts`'s vanilla store plus hook pattern, exporting `initialSetupState` and re-exporting `Difficulty`. Unit tests for defaults and setters. Satisfies **AC-2**, **AC-5**.
+2. [x] **ChoiceChips and difficulty words.** `src/ui/ChoiceChips.tsx` (radiogroup and radio roles with `checked`, equal width chips at least 44 tall, `Button`'s press flare shared rather than copied, off under Reduce Motion, `testID` and optional `accessibilityLabel` per chip) with a Design Gallery entry and component tests. `src/ui/difficulty.ts` with `difficultyLabel` and `difficultyHint`; switch `PauseOverlay`'s `tableLine` to `difficultyLabel`. Satisfies **AC-2**, **AC-3**, **AC-9**.
+3. [x] **Home screen.** `src/ui/home/HomeScreen.tsx`: static hero (wordmark plus the hidden `HERO_CARDS` fan, `lg` or `md` by window height, with a test through `cardOf`), the two chip rows, the two line hint, Primary Play, and the dev block in a `ScrollView` without the three difficulty buttons, gated by `isProduction`. Make `src/app/index.tsx` a thin route whose `onPlay` wrapper holds the guard ref, the `useFocusEffect` reset and the `router.push` above. Update `homeRoute.test.tsx` and `homeRouteProduction.test.tsx`: drop the `play-easy`, `play-normal`, `play-hard` checks, keep the `expo-constants` variant mocks (now read through `isProduction`), and drive the chips instead (spec 0005's AC-2 home checks). Satisfies **AC-1**, **AC-3**, **AC-4**, **AC-5**, **AC-6**, **AC-8**, **AC-9**.
+4. [x] **Entrance motion.** The once per process fan in and wordmark fade on the UI thread with the timings in *Entrance*, the Reduce Motion fade, `introPlayed` set in a mount effect with `resetIntroForTests()`, and input live from the first frame. Satisfies **AC-7**.
+5. [ ] **Device check and flow.** (`e2e/home.yaml` written; the iPhone and SE simulator runs are still owed.) Write `e2e/home.yaml` (launch, pick Rivals 1 and Hard, Play, see the pause line "Hard · 2 players"). Run home on the iPhone dev build: cold launch to a dealt match in one tap, the SE sized layout in a simulator, Home from the result panel keeps the setup. The Maestro flow's first automated run rides with `e2e/match.yaml` under #20. Satisfies **AC-1**, **AC-4**, **AC-5**, **AC-7**.
 
 ## Consequences
 
