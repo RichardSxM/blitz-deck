@@ -122,7 +122,7 @@ spec [0006](../specs/0006-home-match-setup/index.md) · code in `src/ui/home/`, 
   - [x] Entrance motion: once per process fan in, wordmark fade, Reduce Motion fade (AC-7)
   - [ ] Device check: `e2e/home.yaml`, iPhone run, SE layout in a simulator (AC-1, AC-4, AC-5, AC-7)
 - [ ] Verify it: `/check verify home & match setup`
-- [ ] Test it: `/test home & match setup`
+- [x] Test it: `/test home & match setup`
 
 ## Release 2: The twists (what makes it Blitz Deck)
 
