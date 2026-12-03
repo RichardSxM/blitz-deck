@@ -108,7 +108,7 @@ spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/m
   - [x] Route and UI: `difficulty` param, chip tags and labels, pause overlay line, run on the iPhone (AC-2, AC-3)
   - [x] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
   - [x] Playtest: 3 or more matches per difficulty on the iPhone (AC-13)
-- [ ] Verify it: `/check verify bot opponents`
+- [x] Verify it: `/check verify bot opponents` · 2026-12-03: all 17 command and value steps run by the agent and passing (arena 7 of 7, 115 other tests, `pnpm check`, starter grep clean); the 11 iPhone steps run by you on the dev build and reported passing; the 2 seat and junk difficulty routes covered by `paramsBudget.test.ts` since deep links would not open
 - [ ] Test it: `/test bot opponents`
 
 ### 7. Home & match setup
