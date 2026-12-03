@@ -3,6 +3,7 @@
 // "Longest chain" result line.
 import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 
 import {
@@ -217,6 +218,23 @@ describe('ChainFeedback (AC-14)', () => {
     expect(writes).toHaveLength(1);
     await advance(1);
     expect(writes).toHaveLength(2);
+  });
+
+  it('under Reduce Motion keeps the meter beat but throws no particles and no flash, even at 4 cards', async () => {
+    jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+    try {
+      const { writes, emit } = await mount();
+      await emit([played(0, 3), played(1, 4)], [cardsPlayedMs(3), cardsPlayedMs(4)]);
+      await advance(cardsPlayedMs(3) + cardsPlayedMs(4));
+
+      expect(meterGlow.get()[0]).toBe(1);
+      expect(meterGlow.get()[1]).toBe(1);
+      expect(bursts).toEqual([]);
+      // Only the first batch's reset to 0, never a flash.
+      expect(writes).toEqual([0]);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 });
 

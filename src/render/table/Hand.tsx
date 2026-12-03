@@ -326,6 +326,12 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     chainSV.set(EMPTY);
     dead.set(1);
   }, [resetKey, chainSV, dead]);
+  // Drop a chain from an earlier key for good, so it cannot return when the key does (pause then
+  // resume, or `choose` again with the same hand). Setting state while rendering is React's
+  // pattern for resetting state when an input changes.
+  if (collected.key !== resetKey && collected.ids.length > 0) {
+    setCollected({ key: resetKey, ids: EMPTY });
+  }
   const chain = collected.key === resetKey ? collected.ids : EMPTY;
   const setChain = (ids: readonly CardId[]) => setCollected({ key: keyRef.current, ids });
 

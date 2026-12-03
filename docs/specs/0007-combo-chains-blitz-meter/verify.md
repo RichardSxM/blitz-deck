@@ -5,10 +5,10 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - (none yet: the Mode chip, slide gesture, meter and feedback arrive in build plan tasks 2 to 5)
 
 ## Commands
-- [ ] `npx jest src/engine/__tests__/golden.test.ts` → the 2, 3 and 4 seat Classic matches recorded before #8 replay to identical final state and events (only `engineVersion` differs, 1 → 2) → AC-1
-- [ ] `npx jest src/engine/__tests__/chains.test.ts` → runs up and down, sets of numbers, Skip, Reverse and Draw 2 sets (once per card), a Draw 2 set answering a stack, BAD_CHAIN for wraps, mixed shapes, wilds and Bombs, the validation order (NO_MATCH, COLOR_NOT_ALLOWED, MUST_ANSWER_PENALTY, TWIST_DISABLED, NOT_DRAWN_CARD), and `chainNext` cases all pass → AC-1
-- [ ] `npx jest src/engine/__tests__/meter.test.ts` → a chain fills length − 1, answering a stack fills 1, the cap holds at 5, `powerArmed` only with a character, `firePower` empties the meter and makes the next seat draw 1, and NO_POWER and METER_NOT_FULL are produced; `builtTwists()` is `{ chains: true, meter: true }` → AC-1, AC-3 (engine side)
-- [ ] `npx jest src/engine/__tests__/simulate.test.ts` → 1000 seeded Blitz matches at 2, 3 and 4 seats finish with cards conserved and `0 ≤ meter ≤ meterMax` after every move, inside the 10 s budget; `chainNext` agrees with `apply` on every walk; the property suite passes in both modes → AC-1, AC-2
+- [x] `npx jest src/engine/__tests__/golden.test.ts` → the 2, 3 and 4 seat Classic matches recorded before #8 replay to identical final state and events (only `engineVersion` differs, 1 → 2) → AC-1
+- [x] `npx jest src/engine/__tests__/chains.test.ts` → runs up and down, sets of numbers, Skip, Reverse and Draw 2 sets (once per card), a Draw 2 set answering a stack, BAD_CHAIN for wraps, mixed shapes, wilds and Bombs, the validation order (NO_MATCH, COLOR_NOT_ALLOWED, MUST_ANSWER_PENALTY, TWIST_DISABLED, NOT_DRAWN_CARD), and `chainNext` cases all pass → AC-1
+- [x] `npx jest src/engine/__tests__/meter.test.ts` → a chain fills length − 1, answering a stack fills 1, the cap holds at 5, `powerArmed` only with a character, `firePower` empties the meter and makes the next seat draw 1, and NO_POWER and METER_NOT_FULL are produced; `builtTwists()` is `{ chains: true, meter: true }` → AC-1, AC-3 (engine side)
+- [x] `npx jest src/engine/__tests__/simulate.test.ts` → 1000 seeded Blitz matches at 2, 3 and 4 seats finish with cards conserved and `0 ≤ meter ≤ meterMax` after every move, inside the 10 s budget; `chainNext` agrees with `apply` on every walk; the property suite passes in both modes → AC-1, AC-2
 - [ ] `pnpm test` (arena included) → the Classic arena suites from spec 0005 pass with no tuning change → AC-20 (early check, rechecked when bots chain)
 - [ ] Vary the input: the golden replay must fail if a classic rule changes. Temporarily change `ENGINE_VERSION` to 3 and run the golden test → the version test fails, the replay tests still pass (only the version differs) → AC-1
 
@@ -34,10 +34,10 @@ _Run these on a dev build (EAS cloud build, a cloud simulator or your iPhone). T
 - [ ] In Blitz your meter shows beside BLITZ! and fills after a chain; in Classic there is no meter, sliding does nothing, and taps work as before → AC-12, AC-3
 
 ### Commands
-- [ ] `npx jest src/match/__tests__/chainMap.test.ts` → the chain map agrees with `chainNext` on 500 seeded Blitz turns and the handcrafted cases → AC-9
-- [ ] `npx jest src/match/__tests__/runnerChains.test.ts` → mode rules, map publishing only on your `choose` turn, `playChain` order, the shake and breadcrumb on a rejection, nothing held off turn → AC-3, AC-7, AC-8, AC-9
-- [ ] `npx jest src/render/table/__tests__/handSlide.test.tsx src/render/table/__tests__/timelineChains.test.ts` → slide, drop back, cancel, off in Classic and off outside `choose`; the 90 ms stagger and its compression → AC-6, AC-7, AC-8, AC-10
-- [ ] `npx jest src/match/__tests__/paramsBudget.test.ts src/ui` → `mode` parsing (invalid means classic), the chain budget, the Home Mode row, the table line, the meter only in Blitz → AC-4, AC-5, AC-10, AC-12
+- [x] `npx jest src/match/__tests__/chainMap.test.ts` → the chain map agrees with `chainNext` on 500 seeded Blitz turns and the handcrafted cases → AC-9
+- [x] `npx jest src/match/__tests__/runnerChains.test.ts` → mode rules, map publishing only on your `choose` turn, `playChain` order, the shake and breadcrumb on a rejection, nothing held off turn → AC-3, AC-7, AC-8, AC-9
+- [x] `npx jest src/render/table/__tests__/handSlide.test.tsx src/render/table/__tests__/timelineChains.test.ts` → slide, drop back, cancel, off in Classic and off outside `choose`; the 90 ms stagger and its compression → AC-6, AC-7, AC-8, AC-10
+- [x] `npx jest src/match/__tests__/paramsBudget.test.ts src/ui` → `mode` parsing (invalid means classic), the chain budget, the Home Mode row, the table line, the meter only in Blitz → AC-4, AC-5, AC-10, AC-12
 
 ### Value sourcing
 - `mode`: Home chip → route param `mode` → `parseMatchParams` → `MatchSetup.mode` (spec AC-3, AC-5)
@@ -58,12 +58,12 @@ _These add to the sections above; nothing above changed. The commands run anywhe
 - [ ] Play a Blitz match at Normal with Volt seated: when Volt holds two or more Skips, Flips or +2s that it can play, it usually plays them as one set; no bot chain is longer than 3 cards at Normal, or longer than 2 at Easy → AC-18, AC-21
 
 ### Commands
-- [ ] `npx jest src/bots/__tests__/chains.test.ts` → chain candidates in the AC-18 order (runs up then down per starter, then set groups with the first legal play, middle in hand order and each distinct last card), the Easy cap of 2 and no cap at Hard, repeats by face and color dropped, only answering sets under a penalty (taking the stack scores minus its amount), no chains in a drawn decision or in Classic, chain candidates counted in think time → AC-18
-- [ ] same file → chain scoring: last card terms once, `attack` and `actionSet` per card, `chainCard × (n − 1)`, `numberChain`, `goOut` on emptying the hand, an even number of Flips scored as no Flip, every card's points; BLITZ! armed for a chain that leaves exactly 1 card and not for one that leaves more → AC-19
-- [ ] `npx jest src/bots/__tests__/arena.test.ts` (about 4 minutes) → the Classic legality, win rate and fingerprint suites pass with no Classic tuning change → AC-20
-- [ ] same file, `Blitz arena` → 9000 Blitz matches (pinned to chains and meter) finish with no rejected move and no chain past the cap; at Normal Volt leads `actionSetRate` by at least 1.5× and Nova leads `numberChainShare` by at least 1.2×; Hard's mean chain length is at least Easy's → AC-21
-- [ ] `npx jest src/match/__tests__/arenaParity.test.ts` → the runner and the arena still make the same moves with the new `botThinkMs(id, difficulty, v, rng)` → AC-20
-- [ ] Vary the input: `ARENA_MEASURE=blitz npx jest arenaMeasure` → prints the sweep; expect about Volt 2.2× and Nova 1.35× at Normal, Easy mean exactly 2.0 → AC-21
+- [x] `npx jest src/bots/__tests__/chains.test.ts` → chain candidates in the AC-18 order (runs up then down per starter, then set groups with the first legal play, middle in hand order and each distinct last card), the Easy cap of 2 and no cap at Hard, repeats by face and color dropped, only answering sets under a penalty (taking the stack scores minus its amount), no chains in a drawn decision or in Classic, chain candidates counted in think time → AC-18
+- [x] same file → chain scoring: last card terms once, `attack` and `actionSet` per card, `chainCard × (n − 1)`, `numberChain`, `goOut` on emptying the hand, an even number of Flips scored as no Flip, every card's points; BLITZ! armed for a chain that leaves exactly 1 card and not for one that leaves more → AC-19
+- [x] `npx jest src/bots/__tests__/arena.test.ts` (about 4 minutes) → the Classic legality, win rate and fingerprint suites pass with no Classic tuning change → AC-20
+- [x] same file, `Blitz arena` → 9000 Blitz matches (pinned to chains and meter) finish with no rejected move and no chain past the cap; at Normal Volt leads `actionSetRate` by at least 1.5× and Nova leads `numberChainShare` by at least 1.2×; Hard's mean chain length is at least Easy's → AC-21
+- [x] `npx jest src/match/__tests__/arenaParity.test.ts` → the runner and the arena still make the same moves with the new `botThinkMs(id, difficulty, v, rng)` → AC-20
+- [x] Vary the input: `ARENA_MEASURE=blitz npx jest arenaMeasure` → prints the sweep; expect about Volt 2.2× and Nova 1.35× at Normal, Easy mean exactly 2.0 → AC-21
 
 ### Value sourcing
 - Bot chain candidates and order: `chainNext` on the bot's own view, ordered per AC-18 in `src/bots/policy.ts` (`chainCandidates`)
@@ -89,7 +89,7 @@ _On the iPhone dev build, Blitz, 4 players, unless a step says Classic._
 - [ ] The Blitz result panel shows "Longest chain" (1 if you played only singles); Classic has no such line → AC-17
 
 ### Commands
-- [ ] `npx jest src/ui/match/__tests__/chainFeel.test.tsx src/render/table/__tests__/handChainFeel.test.tsx` → 29 pass → AC-11, AC-13 to AC-17
+- [x] `npx jest src/ui/match/__tests__/chainFeel.test.tsx src/render/table/__tests__/handChainFeel.test.tsx` → 29 pass → AC-11, AC-13 to AC-17
 
 ### Value sourcing
 - BLITZ! lit: `view.hand.length` and `ChainMap.longestPlay` (`src/match/blitzRule.ts`, shared by the button and `tapBlitz`). Vary a 3 card hand with and without a run (AC-11)
@@ -118,6 +118,11 @@ The tests and the Maestro flow are written. The steps below need your iPhone 11,
 
 ### Notes
 - Maestro cannot fire custom accessibility actions, so the flow makes its chain with a swipe. The "Start chain, Add to chain, Play chain" path (AC-16) is proven by `handChainFeel.test.tsx` and by the VoiceOver step under task 4.
+
+### Verify status (2026-12-03)
+- `/check verify` ran every command step above on the 2015 Mac: all passed (37 suites, 358 tests; arena 10 of 10; the Blitz sweep gave Volt 2.24×, Nova 1.35× at Normal, Easy mean 2.000; `pnpm check` clean).
+- You confirmed the task 2, 3 and 4 UI steps on your iPhone 11 in Expo Go. They stay unticked on purpose: the full on screen verify runs on the new MacBook, together with the 375 × 667 layout (iPhone SE simulator), `maestro test e2e/chains.yaml` and the Impeccable critique. Scope #8 `Verify it` stays open until then.
+- Not run yet: the `ENGINE_VERSION` change check under task 1 (it needs a temporary code edit) and the full `pnpm test` step.
 
 ### Coverage after task 5
 - AC-1 to AC-21: built and tested; device checks under tasks 2 and 4 still owed

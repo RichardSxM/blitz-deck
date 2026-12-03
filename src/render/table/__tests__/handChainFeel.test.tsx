@@ -188,6 +188,46 @@ describe('chains without sliding (AC-16)', () => {
     expect(actionsOf(A5)).toEqual(['startChain']);
   });
 
+  // AC-7: the chain in progress (slide or accessibility) belongs to the hand, stage and pause
+  // state it was collected in, so any change to them cancels it.
+  it('clears the chain when you pause, and it does not come back on resume', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const runner = await mount(yourTurn(true));
+    await act11y(A5, 'startChain');
+    expect(actionsOf(A5)).toEqual(['playChain', 'cancelChain']);
+
+    await act(async () => matchStore.setState({ status: 'paused' }));
+    await act(async () => matchStore.setState({ status: 'playing' }));
+
+    expect(actionsOf(A5)).toEqual(['startChain']);
+    expect(runner.playChain).not.toHaveBeenCalled();
+  });
+
+  it('clears the chain when the stage leaves choose', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const runner = await mount(yourTurn(true));
+    await act11y(A5, 'startChain');
+
+    await publish(yourTurn(true, 'drawnDecision'));
+    expect(actionsOf(A5)).toEqual([]);
+    await publish(yourTurn(true));
+
+    expect(actionsOf(A5)).toEqual(['startChain']);
+    expect(runner.playChain).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chain through a republish with the same hand and stage', async () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    await mount(yourTurn(true));
+    await act11y(A5, 'startChain');
+    await act11y(A6, 'addToChain');
+
+    await publish(yourTurn(true));
+
+    expect(actionsOf(A5)).toEqual(['playChain', 'cancelChain']);
+    expect(actionsOf(A7)).toEqual(['addToChain']);
+  });
+
   it('offers no chain actions in Classic', async () => {
     await mount(yourTurn(false));
     for (const id of HAND) expect(actionsOf(id)).toEqual([]);

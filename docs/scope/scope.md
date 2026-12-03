@@ -138,7 +138,7 @@ spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/eng
   - [x] Feel and HUD: rival pips, three feedback tiers, chain hint glow, BLITZ! arming, longest chain line, accessibility chain actions, DESIGN.md and tokens (AC-11, AC-13 to AC-17)
   - [x] Proof: tests, `e2e/chains.yaml`, iPhone perf run with a 4 card burst, playtest, Impeccable critique (AC-22, AC-23) · 2026-12-03: the iPhone perf run and playtest confirmed by you; the Impeccable critique is deferred until the new Mac can run an iOS simulator, and `e2e/chains.yaml` runs once a dev build exists (verify.md, build task 5)
 - [ ] Verify it: `/check verify combo chains & Blitz Meter`
-- [ ] Test it: `/test combo chains & Blitz Meter`
+- [x] Test it: `/test combo chains & Blitz Meter` · 2026-12-03: 5 gap tests added (pause and stage clear a chain, Reduce Motion chain feedback); they caught a chain that came back after pause, fixed in `Hand.tsx`
 
 ### 9. Characters & Blitz Powers · needs a decision
 A roster of original characters, each with a signature Blitz Power (for example Freeze, Steal, Wildfire) that fires when the meter is full.

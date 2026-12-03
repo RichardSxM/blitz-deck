@@ -187,6 +187,17 @@ describe('slide to chain (AC-6, AC-7)', () => {
     expect(runner.playChain).not.toHaveBeenCalled();
   });
 
+  it('is off while the match is paused, and works again on resume (AC-7)', async () => {
+    const { runner, at } = await mount();
+    await act(async () => matchStore.setState({ status: 'paused' }));
+    await act(async () => slide([at.get(A5)!, at.get(A6)!]));
+    expect(runner.playChain).not.toHaveBeenCalled();
+
+    await act(async () => matchStore.setState({ status: 'playing' }));
+    await act(async () => slide([at.get(A5)!, at.get(A6)!]));
+    expect(runner.playChain.mock.calls[0]?.[0]).toEqual([A5, A6]);
+  });
+
   it('is off in Classic', async () => {
     const { runner, at } = await mount(false);
     await act(async () => slide([at.get(A5)!, at.get(A6)!]));
