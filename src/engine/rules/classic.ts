@@ -3,9 +3,11 @@
 
 import { cardOf, isColor, needsColor } from '../cards';
 import type { Card, CardId, Color, DrawMove, ErrorCode, KeepMove, PlayMove } from '../types';
+import { isChainShape } from './chains';
 import { emit, seatOf, topOf, type Ctx } from './context';
 import { endMatch } from './end';
 import { handChanged, removeFromHand } from './hands';
+import { fillMeter } from './meter';
 import { drawCards, takePenalty } from './piles';
 import { beginTurn, passTurn, seatAfter } from './turns';
 
@@ -55,12 +57,14 @@ function validatePlay(ctx: Ctx, move: PlayMove): ErrorCode | null {
   if (s.turn.stage === 'drawnDecision' && (cards.length !== 1 || cards[0] !== s.turn.drawnCard)) {
     return 'NOT_DRAWN_CARD';
   }
-  // Chains (#8, AC-19) replace this branch with run and set validation.
-  if (cards.length > 1) return 'TWIST_DISABLED';
+  if (cards.length > 1 && !s.rules.twists.chains) return 'TWIST_DISABLED';
   const first = cardOf(cards[0] as CardId);
   const last = cardOf(cards[cards.length - 1] as CardId);
   const top = cardOf(topOf(s));
   if (!matches(first, top, s.activeColor)) return 'NO_MATCH';
+  // Chains (#8, AC-19): a run or a set. Wilds never chain, so a chain's last card never
+  // needs a color and the checks below apply to it unchanged.
+  if (cards.length > 1 && !isChainShape(cards)) return 'BAD_CHAIN';
   if (needsColor(last)) {
     if (!isColor(move.color)) return 'COLOR_REQUIRED';
   } else if (move.color != null) {
@@ -90,8 +94,12 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
   }
   handChanged(s, seatIndex);
   seat.stats.cardsPlayed += move.cards.length;
+  if (move.cards.length > 1) seat.stats.chains += 1;
   seat.stats.longestChain = Math.max(seat.stats.longestChain, move.cards.length);
   emit(ctx, { type: 'cardsPlayed', seat: seatIndex, cards: [...move.cards] });
+  // Meter (#8, AC-20): a chain adds length − 1 and answering a stack adds 1. The fill
+  // follows `cardsPlayed` so the meter animates alongside the flight.
+  fillMeter(ctx, seatIndex, move.cards.length - 1 + (answering ? 1 : 0));
 
   const last = cardOf(topOf(s));
   if (last.color !== null) {
@@ -102,7 +110,8 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
   }
   // A Bomb keeps the color. Its twist effect is #12's (AC-24).
 
-  // Action effects, once per card (AC-5; action sets in #8 reuse this loop).
+  // Action effects, once per card (AC-5), so action sets stack (AC-19): k Skips skip k
+  // seats, k Reverses flip k times (each a skip with 2 seats), k Draw 2s add 2k.
   let skipped = 0;
   for (const id of move.cards) {
     const face = cardOf(id).face;
