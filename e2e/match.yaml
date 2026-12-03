@@ -12,7 +12,7 @@ tags:
   - match
 ---
 - launchApp
-# Start from home with the temporary Play button (AC-1).
+# Start from home with Play: a cold launch deals 4 seats at Normal (AC-1, spec 0006 AC-4).
 - tapOn:
     id: play-button
 - extendedWaitUntil:

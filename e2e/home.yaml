@@ -1,0 +1,57 @@
+# Home and match setup (spec 0006: AC-1, AC-2, AC-4, AC-5). Pick Rivals 1 and Hard, Play, and
+# the pause overlay names the table "Hard · 2 players". Quit back home, and the same chips are
+# still lit. First automated run rides with match.yaml under #20 (needs a dev build).
+#
+# Dev build (default):
+#   maestro test e2e/home.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - home
+---
+- launchApp:
+    clearState: true
+# Cold launch defaults (AC-2).
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 10000
+- assertVisible:
+    id: rivals-3
+    checked: true
+- assertVisible:
+    id: difficulty-normal
+    checked: true
+# Change one chip per row, then Play (AC-4: three taps).
+- tapOn:
+    id: rivals-1
+- tapOn:
+    id: difficulty-hard
+- assertVisible:
+    id: difficulty-hint
+    text: 'Sharp rivals who track every hand.'
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+- tapOn:
+    id: pause-button
+- assertVisible:
+    id: pause-table-line
+    text: 'Hard · 2 players'
+# Quit returns home with the setup still lit (AC-5).
+- tapOn:
+    id: quit-button
+- tapOn:
+    id: confirm-quit-button
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
+- assertVisible:
+    id: rivals-1
+    checked: true
+- assertVisible:
+    id: difficulty-hard
+    checked: true
