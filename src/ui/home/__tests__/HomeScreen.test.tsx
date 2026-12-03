@@ -1,5 +1,5 @@
-// Spec 0006: the home screen without a router. Play reports `(seats, difficulty)` from the lit
-// chips (AC-2, AC-4), the setup survives a remount (AC-5), the hint follows the level (AC-3),
+// Spec 0006: the home screen without a router. Play reports `(seats, difficulty, mode)` from the
+// lit chips (AC-2, AC-4; spec 0007, AC-4), the setup survives a remount (AC-5), the hint follows the level (AC-3),
 // the hero fan shows the three spec cards and hides them from readers (AC-1, AC-9), and the
 // entrance plays once per process (AC-7). Motion itself is checked on device.
 import { render, screen, userEvent } from '@testing-library/react-native';
@@ -45,27 +45,31 @@ beforeEach(() => {
 });
 
 describe('HomeScreen setup and Play', () => {
-  it('lights Rivals 3 and Normal on a cold launch, and Play sends 4 seats at Normal', async () => {
+  it('lights Blitz, Rivals 3 and Normal on a cold launch, and Play sends them', async () => {
     const onPlay = jest.fn();
     await render(<HomeScreen onPlay={onPlay} />);
 
+    expect(checked('mode-blitz')).toBe(true);
+    expect(checked('mode-classic')).toBe(false);
     expect(checked('rivals-3')).toBe(true);
     expect(checked('difficulty-normal')).toBe(true);
     await userEvent.setup().press(screen.getByTestId('play-button'));
 
-    expect(onPlay).toHaveBeenCalledWith(4, 'normal');
+    expect(onPlay).toHaveBeenCalledWith(4, 'normal', 'blitz');
   });
 
-  it('sends the chips you lit: Rivals 1 and Hard deal 2 seats at Hard', async () => {
+  it('sends the chips you lit: Classic, Rivals 1 and Hard deal 2 seats at Hard', async () => {
     const onPlay = jest.fn();
     const user = userEvent.setup();
     await render(<HomeScreen onPlay={onPlay} />);
 
+    await user.press(screen.getByTestId('mode-classic'));
     await user.press(screen.getByTestId('rivals-1'));
     await user.press(screen.getByTestId('difficulty-hard'));
     await user.press(screen.getByTestId('play-button'));
 
-    expect(onPlay).toHaveBeenCalledWith(2, 'hard');
+    expect(onPlay).toHaveBeenCalledWith(2, 'hard', 'classic');
+    expect(['mode-classic', 'mode-blitz'].filter(checked)).toEqual(['mode-classic']);
     expect(['rivals-1', 'rivals-2', 'rivals-3'].filter(checked)).toEqual(['rivals-1']);
     expect(DIFFICULTIES.filter((d) => checked(`difficulty-${d}`))).toEqual(['hard']);
   });
@@ -73,16 +77,19 @@ describe('HomeScreen setup and Play', () => {
   it('keeps the setup across a remount, and a reset brings the defaults back', async () => {
     const user = userEvent.setup();
     const first = await render(<HomeScreen onPlay={jest.fn()} />);
+    await user.press(screen.getByTestId('mode-classic'));
     await user.press(screen.getByTestId('rivals-2'));
     await user.press(screen.getByTestId('difficulty-easy'));
     await first.unmount();
 
     await render(<HomeScreen onPlay={jest.fn()} />);
+    expect(checked('mode-classic')).toBe(true);
     expect(checked('rivals-2')).toBe(true);
     expect(checked('difficulty-easy')).toBe(true);
 
     setupStore.setState(initialSetupState);
     await render(<HomeScreen onPlay={jest.fn()} />);
+    expect(checked('mode-blitz')).toBe(true);
     expect(checked('rivals-3')).toBe(true);
     expect(checked('difficulty-normal')).toBe(true);
   });
@@ -103,6 +110,10 @@ describe('HomeScreen accessibility', () => {
   it('names the rows as radio groups, the rival chips by count, and Play as a button', async () => {
     await render(<HomeScreen onPlay={jest.fn()} />);
 
+    expect(screen.getByTestId('mode-group').props).toMatchObject({
+      accessibilityRole: 'radiogroup',
+      accessibilityLabel: 'Mode',
+    });
     expect(screen.getByTestId('rivals-group').props).toMatchObject({
       accessibilityRole: 'radiogroup',
       accessibilityLabel: 'Rivals',
@@ -111,7 +122,17 @@ describe('HomeScreen accessibility', () => {
       accessibilityRole: 'radiogroup',
       accessibilityLabel: 'Difficulty',
     });
-    for (const name of ['1 rival', '2 rivals', '3 rivals', 'Easy', 'Normal', 'Hard']) {
+    const radios = [
+      'Classic',
+      'Blitz',
+      '1 rival',
+      '2 rivals',
+      '3 rivals',
+      'Easy',
+      'Normal',
+      'Hard',
+    ];
+    for (const name of radios) {
       expect(screen.getByRole('radio', { name })).toBeTruthy();
     }
     expect(screen.getByRole('header', { name: 'BLITZ DECK' })).toBeTruthy();

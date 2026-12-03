@@ -129,11 +129,11 @@ spec [0006](../specs/0006-home-match-setup/index.md) · code in `src/ui/home/`, 
 ### 8. Combo chains & Blitz Meter · in-progress
 Play runs (same color, consecutive numbers) or sets (same number) in one turn. Longer chains fill your Blitz Meter, shown with escalating neon feedback.
 **Done when:** you can select and play a chain in one gesture; the meter fills by chain length; and bots use chains too.
-spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/engine/rules/chains.ts`, `src/engine/rules/meter.ts`
+spec [0007](../specs/0007-combo-chains-blitz-meter/index.md) · code in `src/engine/rules/chains.ts`, `src/engine/rules/meter.ts`, `src/match/chainMap.ts`, `src/render/table/Hand.tsx`
 - [x] Design it (spec): `/architect combo chains & Blitz Meter`
 - [ ] Build it: `/develop combo chains & Blitz Meter`
   - [x] Engine twists: chains and meter rules, `builtTwists()`, golden Classic replay, property suite with chains on (AC-1, AC-2)
-  - [ ] Mode and a playable chain on your iPhone: Mode chip, `mode` param, `ChainMap`, press and slide, lift and cancel, staggered flight, plain HUD meter (AC-3 to AC-10, AC-12)
+  - [x] Mode and a playable chain on your iPhone: Mode chip, `mode` param, `ChainMap`, press and slide, lift and cancel, staggered flight, plain HUD meter (AC-3 to AC-10, AC-12)
   - [ ] Bots chain: candidates from `chainNext`, scoring, `chainCap`, BLITZ! flag, measuring sweep, Blitz arena suites, Classic unchanged (AC-18 to AC-21)
   - [ ] Feel and HUD: rival pips, three feedback tiers, chain hint glow, BLITZ! arming, longest chain line, accessibility chain actions, DESIGN.md and tokens (AC-11, AC-13 to AC-17)
   - [ ] Proof: tests, `e2e/chains.yaml`, iPhone perf run with a 4 card burst, playtest, Impeccable critique (AC-22, AC-23)

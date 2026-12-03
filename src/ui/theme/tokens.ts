@@ -106,6 +106,10 @@ export const hand = {
   rowGap: 40,
   /** Hand opacity while it is not your turn. */
   idleOpacity: 0.85,
+  /** A sideways move this far, before the upward flick starts, begins a chain (spec 0007). */
+  slideStart: 12,
+  /** A slide lifted this far below the lowest hand row's center cancels the chain (spec 0007). */
+  cancelDrop: 36,
 } as const;
 
 /** Opponents on the match table (spec 0004). */

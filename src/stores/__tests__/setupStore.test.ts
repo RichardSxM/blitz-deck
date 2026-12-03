@@ -1,14 +1,24 @@
-// Spec 0006, AC-2 and AC-5: the setup store starts at Rivals 3 and Normal, the setters
-// change one field each, and a reset brings the defaults back.
+// Spec 0006, AC-2 and AC-5 (and spec 0007, AC-4): the setup store starts at Blitz, Rivals 3
+// and Normal, the setters change one field each, and a reset brings the defaults back.
 import { initialSetupState, setupStore } from '../setupStore';
 
 beforeEach(() => setupStore.setState(initialSetupState));
 
 describe('setupStore', () => {
-  it('starts at 3 rivals and Normal', () => {
-    const { rivals, difficulty } = setupStore.getState();
+  it('starts at Blitz, 3 rivals and Normal', () => {
+    const { mode, rivals, difficulty } = setupStore.getState();
+    expect(mode).toBe('blitz');
     expect(rivals).toBe(3);
     expect(difficulty).toBe('normal');
+  });
+
+  it('sets the mode without touching the other rows', () => {
+    setupStore.getState().setMode('classic');
+    expect(setupStore.getState()).toMatchObject({
+      mode: 'classic',
+      rivals: 3,
+      difficulty: 'normal',
+    });
   });
 
   it('sets rivals without touching difficulty, and the other way round', () => {

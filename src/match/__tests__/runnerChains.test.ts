@@ -1,0 +1,195 @@
+// Spec 0007: the runner in Blitz. Rules per mode (AC-3), the chain map on each of your `choose`
+// publishes (AC-9), `playChain` sending one play in collected order (AC-7), what is ignored or
+// shaken (AC-8), and the stagger in the batch budget (AC-10).
+
+import type { CardId, PlayMove } from '@/engine';
+
+import { cardsPlayedMs } from '../budget';
+import { buildChainMap, nextFromMap } from '../chainMap';
+import { humanStep, makeHarness, playUntil, type Harness } from './support/harness';
+
+/** Plays until it is your `choose` turn with a chain to make (or the match ends). */
+function untilChainTurn(h: Harness): boolean {
+  const ready = () => {
+    const { view: v, chainMap } = h.store.getState();
+    return (
+      v?.phase === 'over' ||
+      (v?.current === 0 && v.turn.stage === 'choose' && (chainMap?.starters.length ?? 0) > 0)
+    );
+  };
+  // Draw instead of playing so the hand grows and a chain turns up within a few turns.
+  const end = h.sched.now + 20 * 60_000;
+  while (!ready() && h.sched.now < end) {
+    h.sched.advance(100);
+    if (ready()) break;
+    const { view: v, hints, overlay } = h.store.getState();
+    if (v?.current === 0 && v.turn.stage === 'choose' && overlay === 'none' && hints?.canDraw) {
+      h.runner.tapDraw(h.sched.now);
+    } else humanStep(h);
+  }
+  return h.store.getState().view?.phase === 'playing' && ready();
+}
+
+/** The first chain of two the map offers. */
+function twoChain(h: Harness): [CardId, CardId] {
+  const { chainMap, hints } = h.store.getState();
+  if (!chainMap || !hints) throw new Error('no chain map');
+  for (const s of chainMap.starters) {
+    const next = nextFromMap(chainMap, [s], hints.playable)[0];
+    if (next !== undefined) return [s, next];
+  }
+  throw new Error('no two card chain');
+}
+
+function lastMove(h: Harness) {
+  return h.runner.replay()?.moves.at(-1);
+}
+
+describe('modes (AC-3)', () => {
+  it('Blitz turns on every built twist; Classic stays plain', () => {
+    const blitz = makeHarness({ mode: 'blitz', seed: 3 });
+    blitz.runner.start();
+    const bv = blitz.store.getState().view;
+    expect(blitz.store.getState().mode).toBe('blitz');
+    expect(bv?.rules.twists).toMatchObject({ chains: true, meter: true });
+    expect(bv?.rules.twists).toMatchObject({ slamIn: false, shotClock: false, bomb: false });
+    expect(bv?.seats.every((s) => s.characterId === null)).toBe(true);
+    expect(blitz.runner.replay()?.setup.mode).toBe('blitz');
+
+    const classic = makeHarness({ mode: 'classic', seed: 3 });
+    classic.runner.start();
+    expect(classic.store.getState().mode).toBe('classic');
+    expect(classic.store.getState().view?.rules.twists).toMatchObject({
+      chains: false,
+      meter: false,
+    });
+  });
+
+  it('rejects an unknown mode', () => {
+    expect(() => makeHarness({ mode: 'turbo' as never })).toThrow(/bad setup/);
+  });
+});
+
+describe('chain map publishing (AC-9)', () => {
+  it('is set only on your choose turn in Blitz, and matches the engine view', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 11 });
+    h.runner.start();
+    let checkedYours = 0;
+    let checkedOthers = 0;
+    playUntil(
+      h,
+      () => {
+        const { view: v, chainMap } = h.store.getState();
+        if (!v) return false;
+        if (v.current === 0 && v.turn.stage === 'choose' && v.phase === 'playing') {
+          expect(chainMap).toEqual(buildChainMap(v));
+          checkedYours += 1;
+        } else {
+          expect(chainMap).toBeNull();
+          checkedOthers += 1;
+        }
+        return checkedYours >= 5 && checkedOthers >= 5;
+      },
+      { stepMs: 50, maxMs: 10 * 60_000 },
+    );
+    expect(checkedYours).toBeGreaterThanOrEqual(5);
+  });
+
+  it('is always null in Classic', () => {
+    const h = makeHarness({ mode: 'classic', seed: 11 });
+    h.runner.start();
+    playUntil(
+      h,
+      () => {
+        expect(h.store.getState().chainMap).toBeNull();
+        return h.store.getState().view?.phase === 'over';
+      },
+      { maxMs: 5 * 60_000 },
+    );
+  });
+});
+
+describe('runner.playChain (AC-7, AC-8, AC-10)', () => {
+  it('sends one play with the cards in collected order, the last on top', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    const chain = twoChain(h);
+    const before = h.batches.length;
+
+    h.runner.playChain(chain, h.sched.now);
+
+    const move = lastMove(h) as PlayMove;
+    expect(move).toMatchObject({ type: 'play', seat: 0, cards: chain });
+    expect(move.blitz).toBeUndefined();
+    const v = h.store.getState().view;
+    expect(v?.topCard).toBe(chain[1]);
+    expect(v?.meter).toBe(1);
+    expect(h.store.getState().chainMap).toBeNull();
+
+    const batch = h.batches[before];
+    const played = batch?.events.findIndex((e) => e.type === 'cardsPlayed') ?? -1;
+    expect(batch?.events[played]).toMatchObject({ type: 'cardsPlayed', cards: chain });
+    expect(batch?.events.some((e) => e.type === 'meterChanged')).toBe(true);
+    const total = batch?.durations.reduce((a, b) => a + b, 0) ?? 0;
+    if (total < 2000) expect(batch?.durations[played]).toBe(cardsPlayedMs(2));
+  });
+
+  it('plays one collected card as a tap', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    const [first] = twoChain(h);
+    h.runner.playChain([first], h.sched.now);
+    expect(lastMove(h)).toMatchObject({ type: 'play', cards: [first] });
+  });
+
+  it('shakes the first card and leaves a breadcrumb when the engine rejects the chain', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    const { chainMap, hints, view: v } = h.store.getState();
+    const [first] = twoChain(h);
+    const allowed = new Set(nextFromMap(chainMap!, [first], hints!.playable));
+    const bad = v!.hand.find((id) => id !== first && !allowed.has(id));
+    if (bad === undefined) throw new Error('seed 21 gives no card to reject');
+    const moves = h.runner.replay()?.moves.length;
+
+    h.runner.playChain([first, bad], h.sched.now);
+
+    expect(h.runner.replay()?.moves.length).toBe(moves);
+    expect(h.shakes.at(-1)).toBe(first);
+    expect(h.crumbs.at(-1)?.message).toBe('human move rejected');
+  });
+
+  it('ignores a chain off your choose turn and never holds it', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    const chain = twoChain(h);
+    h.runner.playChain(chain, h.sched.now);
+    // Your own turn is settling now: a second chain is not held for the next turn.
+    expect(h.store.getState().view?.turn.stage).toBe('awaitingSettle');
+    const moves = h.runner.replay()?.moves.length ?? 0;
+    const hand = h.store.getState().view?.hand ?? [];
+    const pair = hand.slice(0, 2);
+    h.runner.playChain(pair, h.sched.now);
+    h.sched.advance(5000);
+    const mine = (h.runner.replay()?.moves ?? [])
+      .slice(moves)
+      .filter((m) => m.type === 'play' && m.seat === 0);
+    expect(mine.every((m) => m.type === 'play' && m.cards.length === 1)).toBe(true);
+    expect(h.shakes).not.toContain(pair[0]);
+  });
+
+  it('drops an armed BLITZ! from a chain that leaves more than 1 card', () => {
+    const h = makeHarness({ mode: 'blitz', seed: 21 });
+    h.runner.start();
+    expect(untilChainTurn(h)).toBe(true);
+    const chain = twoChain(h);
+    expect(h.store.getState().view?.hand.length).toBeGreaterThan(3);
+    h.store.setState({ blitzArmed: true });
+    h.runner.playChain(chain, h.sched.now);
+    expect((lastMove(h) as PlayMove).blitz).toBeUndefined();
+  });
+});

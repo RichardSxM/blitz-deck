@@ -131,7 +131,7 @@ export function handSlots(count: number): Slot[] {
   // Rows tighten past `hand.rowGap` only when a huge hand would otherwise leave the zone.
   const gap =
     rows > 1 ? Math.min(handTokens.rowGap, (HAND_FRONT_MAX - HAND_BACK_MIN) / (rows - 1)) : 0;
-  const frontY = Math.min(HAND.y + ((rows - 1) * gap) / 2, HAND_FRONT_MAX);
+  const frontY = handFrontY(count);
   const slots: Slot[] = [];
   let prevFrac = -1;
   counts.forEach((n, j) => {
@@ -154,6 +154,48 @@ export function handSlots(count: number): Slot[] {
     }
   });
   return slots;
+}
+
+/** The center line of the lowest (front) hand row, in design units. */
+export function handFrontY(count: number): number {
+  if (count <= 0) return HAND.y;
+  const rows = handRows(count);
+  const gap =
+    rows > 1 ? Math.min(handTokens.rowGap, (HAND_FRONT_MAX - HAND_BACK_MIN) / (rows - 1)) : 0;
+  return Math.min(HAND.y + ((rows - 1) * gap) / 2, HAND_FRONT_MAX);
+}
+
+/**
+ * A slide that moves below this line cancels its chain (spec 0007, AC-7): `hand.cancelDrop`
+ * below the lowest row's center, so moving from the back row onto the front row never cancels.
+ */
+export function chainCancelY(count: number): number {
+  return handFrontY(count) + handTokens.cancelDrop;
+}
+
+/** Half a hand card, captured by the `cardAt` worklet as plain numbers. */
+const HALF_W = MD.width / 2;
+const HALF_H = MD.height / 2;
+
+/**
+ * The hand card under a point (design units), or null. Where cards overlap the one drawn on
+ * top wins: the later card in display order, which is also the front row (spec 0007, AC-6).
+ * Runs on the UI thread during a slide.
+ */
+export function cardAt(
+  x: number,
+  y: number,
+  order: readonly CardId[],
+  slots: readonly Point[],
+): CardId | null {
+  'worklet';
+  for (let i = Math.min(order.length, slots.length) - 1; i >= 0; i--) {
+    const slot = slots[i];
+    const id = order[i];
+    if (slot === undefined || id === undefined) continue;
+    if (Math.abs(x - slot.x) <= HALF_W && Math.abs(y - slot.y) <= HALF_H) return id;
+  }
+  return null;
 }
 
 /** The strip each card keeps visible, so tests can hold it to `hand.minStrip`. */

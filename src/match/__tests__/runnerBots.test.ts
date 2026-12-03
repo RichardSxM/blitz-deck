@@ -27,7 +27,7 @@ describe('a Normal table (AC-1, AC-2)', () => {
     expect(h.store.getState().difficulty).toBe('normal');
     expect(h.runner.replay()!.setup).toEqual({
       seats: 4,
-      preset: 'classic',
+      mode: 'classic',
       seed: 42,
       difficulty: 'normal',
       lineup,
@@ -57,7 +57,7 @@ describe('lineup (AC-1)', () => {
     report: () => undefined,
   });
   const make = (setup: Partial<MatchSetup>) => () =>
-    createMatchRunner({ seats: 4, preset: 'classic', difficulty: 'easy', ...setup }, deps());
+    createMatchRunner({ seats: 4, mode: 'classic', difficulty: 'easy', ...setup }, deps());
 
   it('throws at create on a wrong length or an unknown id', () => {
     expect(make({ lineup: ['volt', 'nova'] })).toThrow(/bad lineup/);

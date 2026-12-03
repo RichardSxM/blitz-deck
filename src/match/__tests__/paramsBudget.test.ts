@@ -1,38 +1,81 @@
-// Route params (AC-1) and the presentation budget (AC-9).
+// Route params (AC-1; spec 0007, AC-5) and the presentation budget (AC-9; spec 0007, AC-10).
 
-import { batchDurations, BATCH_CAP_MS, sumDurations } from '../budget';
+import { batchDurations, BATCH_CAP_MS, CHAIN_STAGGER_MS, sumDurations } from '../budget';
 import type { FilteredEvent } from '../events';
 import { parseMatchParams } from '../params';
 
 describe('parseMatchParams (AC-1)', () => {
   it('accepts 2, 3 and 4 seats and falls back to 4', () => {
-    expect(parseMatchParams({ seats: '2' })).toEqual({ seats: 2, difficulty: 'normal' });
-    expect(parseMatchParams({ seats: '3' })).toEqual({ seats: 3, difficulty: 'normal' });
-    expect(parseMatchParams({ seats: ['2', '4'] })).toEqual({ seats: 2, difficulty: 'normal' });
+    expect(parseMatchParams({ seats: '2' })).toEqual({
+      seats: 2,
+      difficulty: 'normal',
+      mode: 'classic',
+    });
+    expect(parseMatchParams({ seats: '3' })).toEqual({
+      seats: 3,
+      difficulty: 'normal',
+      mode: 'classic',
+    });
+    expect(parseMatchParams({ seats: ['2', '4'] })).toEqual({
+      seats: 2,
+      difficulty: 'normal',
+      mode: 'classic',
+    });
     for (const bad of [undefined, '', '1', '5', '04', '3.0', ' 3', 'four']) {
-      expect(parseMatchParams({ seats: bad })).toEqual({ seats: 4, difficulty: 'normal' });
+      expect(parseMatchParams({ seats: bad })).toEqual({
+        seats: 4,
+        difficulty: 'normal',
+        mode: 'classic',
+      });
     }
   });
 
   it('keeps a u32 seed and drops anything else', () => {
-    expect(parseMatchParams({ seed: '0' })).toEqual({ seats: 4, seed: 0, difficulty: 'normal' });
+    expect(parseMatchParams({ seed: '0' })).toEqual({
+      seats: 4,
+      seed: 0,
+      difficulty: 'normal',
+      mode: 'classic',
+    });
     expect(parseMatchParams({ seed: '4294967295' })).toEqual({
       seats: 4,
       seed: 4294967295,
       difficulty: 'normal',
+      mode: 'classic',
     });
     for (const bad of ['4294967296', '-1', '1.5', '1e3', 'abc', '']) {
-      expect(parseMatchParams({ seed: bad })).toEqual({ seats: 4, difficulty: 'normal' });
+      expect(parseMatchParams({ seed: bad })).toEqual({
+        seats: 4,
+        difficulty: 'normal',
+        mode: 'classic',
+      });
     }
   });
 
   it('accepts easy, normal and hard and falls back to normal (spec 0005, AC-2)', () => {
     for (const d of ['easy', 'normal', 'hard'] as const) {
-      expect(parseMatchParams({ difficulty: d })).toEqual({ seats: 4, difficulty: d });
+      expect(parseMatchParams({ difficulty: d, mode: 'classic' })).toEqual({
+        seats: 4,
+        difficulty: d,
+        mode: 'classic',
+      });
     }
     expect(parseMatchParams({ difficulty: ['hard', 'easy'] }).difficulty).toBe('hard');
     for (const bad of [undefined, '', 'Hard', 'expert', ' easy']) {
       expect(parseMatchParams({ difficulty: bad }).difficulty).toBe('normal');
+    }
+  });
+
+  it('accepts classic and blitz and falls back to classic (spec 0007, AC-5)', () => {
+    expect(parseMatchParams({ mode: 'blitz' })).toEqual({
+      seats: 4,
+      difficulty: 'normal',
+      mode: 'blitz',
+    });
+    expect(parseMatchParams({ mode: 'classic' }).mode).toBe('classic');
+    expect(parseMatchParams({ mode: ['blitz', 'classic'] }).mode).toBe('blitz');
+    for (const bad of [undefined, '', 'Blitz', 'turbo', ' blitz']) {
+      expect(parseMatchParams({ mode: bad }).mode).toBe('classic');
     }
   });
 });
@@ -77,5 +120,36 @@ describe('batchDurations (AC-9)', () => {
     const durations = batchDurations(events);
     expect(sumDurations(durations)).toBeCloseTo(BATCH_CAP_MS);
     expect(durations[0]! / durations[1]!).toBeCloseTo(360 / 500);
+  });
+});
+
+describe('chain flight budget (spec 0007, AC-10)', () => {
+  function played(n: number): FilteredEvent {
+    return {
+      type: 'cardsPlayed',
+      seat: 0,
+      cards: Array.from({ length: n }, (_, i) => i),
+      at: 0,
+    } as unknown as FilteredEvent;
+  }
+
+  it('budgets 360 + 90 per extra card', () => {
+    expect(CHAIN_STAGGER_MS).toBe(90);
+    expect(batchDurations([played(1)])).toEqual([360]);
+    expect(batchDurations([played(2)])).toEqual([450]);
+    expect(batchDurations([played(4)])).toEqual([630]);
+  });
+
+  it('adds nothing for meterChanged and leaves other events alone', () => {
+    const meter = { type: 'meterChanged', seat: 0, meter: 2, at: 0 } as unknown as FilteredEvent;
+    const turn = { type: 'turnStarted', seat: 1, at: 0 } as unknown as FilteredEvent;
+    expect(batchDurations([played(3), meter, turn])).toEqual([540, 0, 240]);
+  });
+
+  it('still compresses the whole batch to the cap', () => {
+    const big = [played(9), played(9), played(9)];
+    const durations = batchDurations(big);
+    expect(sumDurations(durations)).toBeCloseTo(BATCH_CAP_MS);
+    expect(durations[0]).toBeCloseTo(BATCH_CAP_MS / 3);
   });
 });

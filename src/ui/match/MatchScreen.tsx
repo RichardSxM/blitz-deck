@@ -17,9 +17,10 @@ import { ACTION_ROW, KEEP, TABLE } from '@/render/table/layout';
 import { Table } from '@/render/table/Table';
 import { isProduction } from '@/services/variant';
 import { useMatchStore } from '@/stores/matchStore';
+import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
 import { PlayerChip } from '@/ui/PlayerChip';
-import { useScale, useTheme } from '@/ui/theme';
+import { space, useScale, useTheme } from '@/ui/theme';
 
 import { BlitzButton } from './BlitzButton';
 import { Callouts } from './Callouts';
@@ -33,6 +34,8 @@ import { TurnBanner } from './TurnBanner';
 import { useMatchLifecycle } from './useMatchLifecycle';
 
 const KEEP_WIDTH = 104;
+/** Your Blitz Meter sits beside BLITZ!, between it and your chip (spec 0007, AC-12). */
+const METER_WIDTH = 96;
 const onJankStats = isProduction ? undefined : matchJankStats.set;
 
 function ActionRow({ runner }: { runner: MatchRunner }) {
@@ -81,10 +84,34 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
         </View>
       )}
 
-      <View style={[styles.abs, { right: ACTION_ROW.side * scale, top: ACTION_ROW.top * scale }]}>
+      <View
+        style={[
+          styles.abs,
+          styles.row,
+          { right: ACTION_ROW.side * scale, top: ACTION_ROW.top * scale, gap: space[3] * scale },
+        ]}
+      >
+        <YourMeter />
         <BlitzButton runner={runner} />
       </View>
     </>
+  );
+}
+
+/**
+ * Your Blitz Meter (spec 0007, AC-12): Blitz only, read from your view. It fills with the
+ * meter's own stagger on each `meterChanged` publish and pulses while full. No fire control yet.
+ */
+function YourMeter() {
+  const scale = useScale();
+  const blitz = useMatchStore((s) => s.mode === 'blitz');
+  const value = useMatchStore((s) => s.view?.meter ?? 0);
+  const max = useMatchStore((s) => s.view?.rules.meterMax ?? 0);
+  if (!blitz || max <= 0) return null;
+  return (
+    <View style={{ width: METER_WIDTH * scale }}>
+      <BlitzMeter value={value} max={max} testID="blitz-meter" />
+    </View>
   );
 }
 
@@ -130,4 +157,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   safe: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute' },
+  row: { flexDirection: 'row', alignItems: 'center' },
 });

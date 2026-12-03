@@ -1,7 +1,7 @@
 /**
  * Pause (spec 0004, AC-12, AC-15, AC-17): the top left pause button and the pause overlay. The
- * overlay stays until you tap Resume. It names the table, for example "Hard · 4 players"
- * (spec 0005, AC-2). Restart and Quit each ask once to confirm. Outside the
+ * overlay stays until you tap Resume. It names the table, for example "Blitz · Hard · 4 players"
+ * (spec 0005, AC-2; spec 0007, AC-5). Restart and Quit each ask once to confirm. Outside the
  * production variant it also holds the dev peek toggle and the jank readout.
  */
 import { useState } from 'react';
@@ -11,7 +11,7 @@ import type { MatchRunner } from '@/match/runner';
 import type { JankStats } from '@/render/effects/tier';
 import { PAUSE } from '@/render/table/layout';
 import { isProduction } from '@/services/variant';
-import { useMatchStore, type Difficulty } from '@/stores/matchStore';
+import { useMatchStore, type Difficulty, type MatchMode } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { difficultyLabel } from '@/ui/difficulty';
 import { JankMeter } from '@/ui/gallery/JankMeter';
@@ -49,13 +49,15 @@ const CONFIRM_TEXT = {
   quit: { question: 'Quit this match? It will not be saved.', action: 'Quit' },
 } as const;
 
-/** "Hard · 4 players": the difficulty's word and the seat count. */
-export function tableLine(difficulty: Difficulty, players: number): string {
-  return `${difficultyLabel(difficulty)} · ${players} players`;
+const MODE_WORD: Record<MatchMode, string> = { classic: 'Classic', blitz: 'Blitz' };
+
+/** "Blitz · Hard · 4 players": the mode, the difficulty's word and the seat count. */
+export function tableLine(mode: MatchMode, difficulty: Difficulty, players: number): string {
+  return `${MODE_WORD[mode]} · ${difficultyLabel(difficulty)} · ${players} players`;
 }
 
 function TableLine() {
-  const line = useMatchStore((s) => tableLine(s.difficulty, s.seatMeta.length));
+  const line = useMatchStore((s) => tableLine(s.mode, s.difficulty, s.seatMeta.length));
   return (
     <GameText variant="caption" color={color.ui.inkDim} testID="pause-table-line">
       {line}

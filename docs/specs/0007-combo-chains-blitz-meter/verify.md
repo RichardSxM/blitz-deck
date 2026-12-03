@@ -18,3 +18,35 @@ _Steps derived from spec 0007 acceptance criteria. `/check verify` runs these; `
 - AC-3: engine side only (`builtTwists()`), the mode wiring comes in task 2
 - AC-20: early check only, owned by task 3
 - AC-4 to AC-19, AC-21 to AC-23: not built yet
+
+## Build plan task 2: Mode and a playable chain (added 2026-12-03)
+_Run these on a dev build (EAS cloud build, a cloud simulator or your iPhone). They add to the sections above; nothing above changed._
+
+### UI / manual
+- [ ] On a fresh launch, Home shows a `Mode` chip row (Classic, Blitz) above Rivals with Blitz lit, and the whole screen fits a 375 × 667 iPhone without scrolling → AC-4
+- [ ] Start a Blitz match and pause: the line reads "Blitz · <difficulty> · <n> players". Restart, and it is still Blitz → AC-5
+- [ ] Holding a run (for example a5 a6 a7 on an a4), press a5, slide across a6 and a7, and lift: all three play as one move in that order, a7 lands on top, and they fly out 90 ms apart → AC-6, AC-7, AC-10
+- [ ] During a slide, cards that can extend the chain read as playable, collected cards read as selected, and a card that cannot join stays as it was and is not played → AC-6
+- [ ] Slide forward, then back onto the second to last card: the last card drops out of the chain → AC-6
+- [ ] Start a slide, drag below the front row, then lift: nothing plays → AC-7
+- [ ] A quick flick on one card still plays just that card, with no chain started → AC-6
+- [ ] Try to slide while your turn settles, during the drawn card decision, and on a bot's turn: nothing happens → AC-8
+- [ ] In Blitz your meter shows beside BLITZ! and fills after a chain; in Classic there is no meter, sliding does nothing, and taps work as before → AC-12, AC-3
+
+### Commands
+- [ ] `npx jest src/match/__tests__/chainMap.test.ts` → the chain map agrees with `chainNext` on 500 seeded Blitz turns and the handcrafted cases → AC-9
+- [ ] `npx jest src/match/__tests__/runnerChains.test.ts` → mode rules, map publishing only on your `choose` turn, `playChain` order, the shake and breadcrumb on a rejection, nothing held off turn → AC-3, AC-7, AC-8, AC-9
+- [ ] `npx jest src/render/table/__tests__/handSlide.test.tsx src/render/table/__tests__/timelineChains.test.ts` → slide, drop back, cancel, off in Classic and off outside `choose`; the 90 ms stagger and its compression → AC-6, AC-7, AC-8, AC-10
+- [ ] `npx jest src/match/__tests__/paramsBudget.test.ts src/ui` → `mode` parsing (invalid means classic), the chain budget, the Home Mode row, the table line, the meter only in Blitz → AC-4, AC-5, AC-10, AC-12
+
+### Value sourcing
+- `mode`: Home chip → route param `mode` → `parseMatchParams` → `MatchSetup.mode` (spec AC-3, AC-5)
+- Blitz twists: `builtTwists()` from the engine (AC-3)
+- Chain links and starters: `chainNext` on your view, with each card standing in as the top card for its own links (AC-9, see the build note)
+- Stagger: `CHAIN_STAGGER_MS = 90` in `src/match/budget.ts` (AC-10)
+- `slideStart` 12 and `cancelDrop` 36: `hand` tokens in `src/ui/theme/tokens.ts` (DESIGN.md update owed in task 4)
+- Meter value and max: `view.meter` and `rules.meterMax` (AC-12)
+
+### Coverage after task 2
+- AC-3 to AC-10, AC-12: built, device checks above still owed
+- AC-11 (arming with exactly 1 card left): task 4

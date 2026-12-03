@@ -213,7 +213,7 @@ describe('result text', () => {
   });
 });
 
-describe('PauseOverlay table line (spec 0005, AC-2)', () => {
+describe('PauseOverlay table line (spec 0005, AC-2; spec 0007, AC-5)', () => {
   const runner = {
     resume: jest.fn(),
     restart: jest.fn(),
@@ -225,17 +225,23 @@ describe('PauseOverlay table line (spec 0005, AC-2)', () => {
       tag: i ? 'Aggro' : null,
     }));
 
-  it('names the difficulty and the player count', async () => {
+  it('leads with the mode, then the difficulty and the player count', async () => {
     await act(async () =>
-      matchStore.setState({ overlay: 'pause', difficulty: 'hard', seatMeta: meta(4) }),
+      matchStore.setState({
+        overlay: 'pause',
+        mode: 'blitz',
+        difficulty: 'hard',
+        seatMeta: meta(4),
+      }),
     );
     await render(<PauseOverlay runner={runner} onQuit={jest.fn()} />);
-    expect(screen.getByTestId('pause-table-line').props.children).toBe('Hard · 4 players');
+    expect(screen.getByTestId('pause-table-line').props.children).toBe('Blitz · Hard · 4 players');
   });
 
-  it('formats every level', () => {
-    expect(tableLine('easy', 2)).toBe('Easy · 2 players');
-    expect(tableLine('normal', 4)).toBe('Normal · 4 players');
-    expect(tableLine('hard', 3)).toBe('Hard · 3 players');
+  it('formats every level in both modes', () => {
+    expect(tableLine('classic', 'easy', 2)).toBe('Classic · Easy · 2 players');
+    expect(tableLine('classic', 'normal', 2)).toBe('Classic · Normal · 2 players');
+    expect(tableLine('blitz', 'normal', 4)).toBe('Blitz · Normal · 4 players');
+    expect(tableLine('blitz', 'hard', 3)).toBe('Blitz · Hard · 3 players');
   });
 });

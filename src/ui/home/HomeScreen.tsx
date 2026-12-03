@@ -1,6 +1,7 @@
 /**
- * The home screen (spec 0006): the hero, the Rivals and Difficulty chip rows with the
- * difficulty hint, and a full width Play that hands `(seats, difficulty)` to the route. In
+ * The home screen (spec 0006; spec 0007, AC-4): the hero, the Mode, Rivals and Difficulty chip
+ * rows with the difficulty hint, and a full width Play that hands `(seats, difficulty, mode)`
+ * to the route. In
  * non production variants the dev tools sit below Play inside a ScrollView, so the setup and
  * Play still fill the first screen (AC-1, AC-8). Navigation stays in the route (`onPlay`).
  */
@@ -17,7 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { isProduction } from '@/services/variant';
-import { useSetupStore, type Difficulty, type Rivals } from '@/stores/setupStore';
+import { useSetupStore, type Difficulty, type MatchMode, type Rivals } from '@/stores/setupStore';
 import { Button } from '@/ui/Button';
 import { ChoiceChips, type ChoiceOption } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyHint, difficultyLabel } from '@/ui/difficulty';
@@ -28,6 +29,11 @@ import { HomeDevTools } from './HomeDevTools';
 import { HomeHero } from './HomeHero';
 
 export { resetIntroForTests } from './HomeHero';
+
+const MODE_OPTIONS: readonly ChoiceOption<MatchMode>[] = [
+  { value: 'classic', label: 'Classic', testID: 'mode-classic' },
+  { value: 'blitz', label: 'Blitz', testID: 'mode-blitz' },
+];
 
 const RIVAL_OPTIONS: readonly ChoiceOption<Rivals>[] = ([1, 2, 3] as const).map((n) => ({
   value: n,
@@ -47,7 +53,7 @@ const HINT_LINES = 2;
 const CAPTION_LINE_HEIGHT = typeTokens.scale.caption.size * 1.4;
 
 export interface HomeScreenProps {
-  onPlay: (seats: number, difficulty: Difficulty) => void;
+  onPlay: (seats: number, difficulty: Difficulty, mode: MatchMode) => void;
 }
 
 export function HomeScreen({ onPlay }: HomeScreenProps) {
@@ -92,8 +98,10 @@ function FirstScreenFrame({ height, children }: { height: number; children: Reac
 
 function FirstScreen({ onPlay }: HomeScreenProps) {
   const scale = useScale();
+  const mode = useSetupStore((s) => s.mode);
   const rivals = useSetupStore((s) => s.rivals);
   const difficulty = useSetupStore((s) => s.difficulty);
+  const setMode = useSetupStore((s) => s.setMode);
   const setRivals = useSetupStore((s) => s.setRivals);
   const setDifficulty = useSetupStore((s) => s.setDifficulty);
 
@@ -101,6 +109,13 @@ function FirstScreen({ onPlay }: HomeScreenProps) {
     <View style={styles.fill}>
       <HomeHero />
       <View style={{ gap: space[5] * scale, paddingBottom: space[5] * scale }}>
+        <ChoiceChips
+          label="Mode"
+          testID="mode-group"
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={setMode}
+        />
         <ChoiceChips
           label="Rivals"
           testID="rivals-group"
@@ -131,7 +146,7 @@ function FirstScreen({ onPlay }: HomeScreenProps) {
           variant="primary"
           label="Play"
           testID="play-button"
-          onPress={() => onPlay(rivals + 1, difficulty)}
+          onPress={() => onPlay(rivals + 1, difficulty, mode)}
         />
       </View>
     </View>

@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import type { MatchMode } from '@/match/params';
 import { createMatchRunner, type MatchRunner } from '@/match/runner';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
 
@@ -13,11 +14,11 @@ import { MatchScreen } from '../MatchScreen';
 jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
 jest.mock('@/render/effects/WinBurst', () => ({ WinBurst: () => null }));
 
-function makeRunner(seed: number): MatchRunner {
+function makeRunner(seed: number, mode: MatchMode = 'classic'): MatchRunner {
   matchStore.setState(initialMatchState, true);
   let next = seed;
   return createMatchRunner(
-    { seats: 4, preset: 'classic', difficulty: 'normal', seed },
+    { seats: 4, mode, difficulty: 'normal', seed },
     {
       clock: () => performance.now(),
       setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -85,6 +86,25 @@ beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
 describe('MatchScreen', () => {
+  it('shows your Blitz Meter in Blitz only, and keeps the mode through restart (spec 0007)', async () => {
+    const blitz = makeRunner(41, 'blitz');
+    const first = await render(inRoot(<MatchScreen runner={blitz} onHome={jest.fn()} />));
+    await advance(2000);
+    const meter = screen.getByTestId('blitz-meter');
+    expect(meter.props.accessibilityValue).toMatchObject({ min: 0, max: 5, now: 0 });
+    await act(async () => blitz.restart());
+    await advance(2000);
+    expect(matchStore.getState().mode).toBe('blitz');
+    expect(screen.getByTestId('blitz-meter')).toBeTruthy();
+    await first.unmount();
+
+    const classic = makeRunner(41, 'classic');
+    await render(inRoot(<MatchScreen runner={classic} onHome={jest.fn()} />));
+    await advance(2000);
+    expect(matchStore.getState().view?.meter).toBe(0);
+    expect(screen.queryByTestId('blitz-meter')).toBeNull();
+  }, 30_000);
+
   it('deals a 4 seat table with your hand, piles, chips and BLITZ!', async () => {
     const runner = makeRunner(42);
     await render(inRoot(<MatchScreen runner={runner} onHome={jest.fn()} />));

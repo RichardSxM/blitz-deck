@@ -47,7 +47,7 @@ describe('Home route', () => {
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/match',
-      params: { seats: '4', difficulty: 'normal' },
+      params: { seats: '4', difficulty: 'normal', mode: 'blitz' },
     });
   });
 
@@ -55,13 +55,14 @@ describe('Home route', () => {
     const user = userEvent.setup();
     await render(<Home />);
 
+    await user.press(screen.getByTestId('mode-classic'));
     await user.press(screen.getByTestId('rivals-1'));
     await user.press(screen.getByTestId('difficulty-hard'));
     await user.press(screen.getByTestId('play-button'));
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/match',
-      params: { seats: '2', difficulty: 'hard' },
+      params: { seats: '2', difficulty: 'hard', mode: 'classic' },
     });
   });
 

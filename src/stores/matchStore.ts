@@ -6,8 +6,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { Difficulty } from '@/bots/types';
 import type { CardId, LegalPlays, MatchEndReason, PlayerView, Seat } from '@/engine';
+import type { ChainMap } from '@/match/chainMap';
+import type { MatchMode } from '@/match/params';
 
-export type { Difficulty };
+export type { ChainMap, Difficulty, MatchMode };
 
 export type MatchStatus = 'dealing' | 'playing' | 'paused' | 'over' | 'error';
 export type MatchOverlay = 'none' | 'colorPicker' | 'pause' | 'result' | 'error';
@@ -42,6 +44,13 @@ export interface MatchStoreState {
   seatMeta: SeatMeta[];
   /** The table's one difficulty (spec 0005, AC-2). */
   difficulty: Difficulty;
+  /** Classic or Blitz (spec 0007, AC-3). The HUD hides the meter in Classic by this. */
+  mode: MatchMode;
+  /**
+   * Your chain map (spec 0007, AC-9): set on each publish with you current in `choose` and
+   * chains on, else null. The hand's slide walks it on the UI thread.
+   */
+  chainMap: ChainMap | null;
   overlay: MatchOverlay;
   pendingPrism: CardId | null;
   blitzArmed: boolean;
@@ -57,6 +66,8 @@ export const initialMatchState: MatchStoreState = {
   hints: null,
   seatMeta: [],
   difficulty: 'normal',
+  mode: 'classic',
+  chainMap: null,
   overlay: 'none',
   pendingPrism: null,
   blitzArmed: false,

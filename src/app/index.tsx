@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { reportError } from '@/services/sentry';
-import type { Difficulty } from '@/stores/setupStore';
+import type { Difficulty, MatchMode } from '@/stores/setupStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 
 /**
@@ -19,11 +19,11 @@ export default function Home() {
     }, []),
   );
 
-  const onPlay = useCallback((seats: number, difficulty: Difficulty) => {
+  const onPlay = useCallback((seats: number, difficulty: Difficulty, mode: MatchMode) => {
     if (pressed.current) return;
     pressed.current = true;
     try {
-      router.push({ pathname: '/match', params: { seats: String(seats), difficulty } });
+      router.push({ pathname: '/match', params: { seats: String(seats), difficulty, mode } });
     } catch (error) {
       pressed.current = false;
       reportError(error, { area: 'home', action: 'play' });

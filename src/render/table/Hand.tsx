@@ -3,8 +3,14 @@
  * playable by a tap or an upward flick. Each card slides to its slot on the UI thread; a card
  * drawn from the pile makes the flight itself when it mounts, and while it waits on Keep it sits
  * raised. Taps and flicks are stamped on the JS thread the moment they arrive (AC-16).
+ *
+ * In Blitz, one pan over the whole hand builds chains (spec 0007, AC-6 to AC-8): press a playable
+ * card and move sideways `hand.slideStart`, then pass over cards to collect them, back up to drop
+ * the last, lift to play, or move `hand.cancelDrop` below the front row to cancel. Hit testing
+ * and collection run on the UI thread from the store's `ChainMap`; only the collected states
+ * (discrete changes) and the finished play cross to JS.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -17,6 +23,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { CardId } from '@/engine';
+import type { ChainMap } from '@/match/chainMap';
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
@@ -30,7 +37,16 @@ import {
   type CardStateName,
 } from '@/ui/theme';
 
-import { DRAWN_RAISE, handSlots, sortHand, type Slot } from './layout';
+import { chainStates, slideStep } from './chainSlide';
+import {
+  cardAt,
+  chainCancelY,
+  DRAWN_RAISE,
+  handSlots,
+  sortHand,
+  type Point,
+  type Slot,
+} from './layout';
 import type { Timeline } from './timeline';
 
 const MD = size.card.md;
@@ -51,9 +67,20 @@ interface HandCardProps {
   shakeToken: number;
   timeline: Timeline;
   onTap: (cardId: CardId) => void;
+  /** True once the current touch became a chain slide, so its release is never also a tap. */
+  slidRef: RefObject<boolean>;
 }
 
-function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: HandCardProps) {
+function HandCard({
+  cardId,
+  slot,
+  order,
+  state,
+  shakeToken,
+  timeline,
+  onTap,
+  slidRef,
+}: HandCardProps) {
   const scale = useScale();
   const motion = useMotion();
   // Read once on mount: a card dealt or drawn into the hand starts at the pile.
@@ -95,8 +122,11 @@ function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: H
     },
   });
 
+  const onPressIn = () => {
+    slidRef.current = false;
+  };
   const onPress = () => {
-    if (dragged.get() === 1) return;
+    if (dragged.get() === 1 || slidRef.current) return;
     onTap(cardId);
   };
 
@@ -146,7 +176,12 @@ function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: H
   return (
     <Animated.View style={[styles.card, { width: w, height: h, zIndex: order }, style]}>
       <GestureDetector gesture={pan}>
-        <Pressable accessible={false} onPress={onPress} style={StyleSheet.absoluteFill}>
+        <Pressable
+          accessible={false}
+          onPressIn={onPressIn}
+          onPress={onPress}
+          style={StyleSheet.absoluteFill}
+        >
           <Card cardId={cardId} faceUp size="md" state={state} testID={`card-${cardId}`} />
         </Pressable>
       </GestureDetector>
@@ -154,12 +189,29 @@ function HandCard({ cardId, slot, order, state, shakeToken, timeline, onTap }: H
   );
 }
 
+/** No card under the touch, in the slide's start card shared value. */
+const NO_CARD = -1;
+const EMPTY: readonly CardId[] = [];
+
 export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Timeline }) {
   const view = useMatchStore((s) => s.view);
   const hints = useMatchStore((s) => s.hints);
+  const chainMap = useMatchStore((s) => s.chainMap);
+  const paused = useMatchStore((s) => s.status === 'paused');
+  const scale = useScale();
   // Rematch can deal the same card ids again: the generation in the key replays the deal.
   const generation = useStore(timeline.store).generation;
   const [shake, setShake] = useState<{ id: CardId; n: number } | null>(null);
+  /**
+   * The chain being collected, mirrored from the UI thread for the card states. It belongs to
+   * the hand, stage and pause state it was collected in (`resetKey`), so it reads as empty the
+   * moment any of them change (AC-7).
+   */
+  const [collected, setCollected] = useState<{ key: string; ids: readonly CardId[] }>({
+    key: '',
+    ids: EMPTY,
+  });
+  const slidRef = useRef(false);
 
   useEffect(
     () =>
@@ -171,40 +223,161 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
 
   const order = useMemo(() => sortHand(view?.hand ?? []), [view?.hand]);
   const slots = useMemo(() => handSlots(order.length), [order.length]);
+  const current = view?.current ?? null;
+  const stage = view?.turn.stage ?? null;
+  const hinted = hints?.playable;
+  const playableIds = useMemo(() => {
+    const deciding = stage === 'choose' || stage === 'drawnDecision';
+    return current === 0 && deciding ? (hinted ?? EMPTY) : EMPTY;
+  }, [current, stage, hinted]);
+
+  // What the slide worklets read. Written at move speed, never per frame.
+  const mapSV = useSharedValue<ChainMap | null>(null);
+  const playableSV = useSharedValue<readonly CardId[]>(EMPTY);
+  const orderSV = useSharedValue<readonly CardId[]>(EMPTY);
+  const slotsSV = useSharedValue<readonly Point[]>([]);
+  const cancelYSV = useSharedValue(0);
+  const scaleSV = useSharedValue(scale);
+  const chainSV = useSharedValue<readonly CardId[]>(EMPTY);
+  const startCard = useSharedValue(NO_CARD);
+  /** 1 once this slide was cancelled (or never started on a playable card): lift sends nothing. */
+  const dead = useSharedValue(0);
+
+  useEffect(() => {
+    mapSV.set(chainMap);
+    playableSV.set(playableIds);
+    orderSV.set(order);
+    slotsSV.set(slots.map((p) => ({ x: p.x, y: p.y })));
+    cancelYSV.set(chainCancelY(order.length));
+    scaleSV.set(scale);
+  }, [
+    chainMap,
+    playableIds,
+    order,
+    slots,
+    scale,
+    mapSV,
+    playableSV,
+    orderSV,
+    slotsSV,
+    cancelYSV,
+    scaleSV,
+  ]);
+
+  // AC-7: a change to your hand, the stage leaving `choose`, the map going away or pause each
+  // cancel a slide in progress. A republish with the same hand and stage does not.
+  const mapOn = chainMap !== null;
+  const resetKey = `${view?.hand.join(',') ?? ''}|${stage ?? ''}|${mapOn}|${paused}`;
+  const keyRef = useRef(resetKey);
+  useEffect(() => {
+    keyRef.current = resetKey;
+    chainSV.set(EMPTY);
+    dead.set(1);
+  }, [resetKey, chainSV, dead]);
+  const chain = collected.key === resetKey ? collected.ids : EMPTY;
+  const setChain = (ids: readonly CardId[]) => setCollected({ key: keyRef.current, ids });
+
+  const onLift = (ids: readonly CardId[]) => runner.playChain(ids, performance.now());
+  const markSlid = () => {
+    slidRef.current = true;
+  };
+
+  const slide = usePanGesture({
+    testID: 'hand-slide',
+    enabled: mapOn && !paused,
+    activeOffsetX: [-handTokens.slideStart, handTokens.slideStart],
+    onBegin: (e) => {
+      'worklet';
+      dead.set(0);
+      chainSV.set(EMPTY);
+      const s = scaleSV.get();
+      startCard.set(cardAt(e.x / s, e.y / s, orderSV.get(), slotsSV.get()) ?? NO_CARD);
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(markSlid);
+      const first = startCard.get();
+      // A press on a card that is not playable never starts a slide (AC-6).
+      if (first === NO_CARD || mapSV.get() === null || !playableSV.get().includes(first)) {
+        dead.set(1);
+        return;
+      }
+      const started = [first];
+      chainSV.set(started);
+      scheduleOnRN(setChain, started);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const map = mapSV.get();
+      if (dead.get() === 1 || map === null) return;
+      const s = scaleSV.get();
+      const y = e.y / s;
+      if (y > cancelYSV.get()) {
+        dead.set(1);
+        chainSV.set(EMPTY);
+        scheduleOnRN(setChain, EMPTY);
+        return;
+      }
+      const prev = chainSV.get();
+      const hit = cardAt(e.x / s, y, orderSV.get(), slotsSV.get());
+      const next = slideStep(map, prev, hit, playableSV.get());
+      if (next === prev) return;
+      chainSV.set(next);
+      scheduleOnRN(setChain, next);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const collected = chainSV.get();
+      chainSV.set(EMPTY);
+      if (!e.canceled && dead.get() === 0 && collected.length > 0) scheduleOnRN(onLift, collected);
+      dead.set(1);
+      scheduleOnRN(setChain, EMPTY);
+    },
+  });
+
   if (!view) return null;
 
   const yours = view.current === 0;
-  const deciding = view.turn.stage === 'choose' || view.turn.stage === 'drawnDecision';
-  const playable = new Set(yours && deciding ? (hints?.playable ?? []) : []);
+  const playable = new Set(playableIds);
+  const chaining = chain.length > 0 && chainMap !== null;
+  const slideStates = chaining ? chainStates(chainMap, chain, playableIds) : null;
   // AC-6: the drawn card waiting on Keep sits raised above its slot, drawn on top.
   const raised = yours && view.turn.stage === 'drawnDecision' ? view.drawnCard : null;
   const onTap = (cardId: CardId) => runner.tapCard(cardId, performance.now());
 
   return (
-    <View
-      style={[StyleSheet.absoluteFill, { opacity: yours ? 1 : handTokens.idleOpacity }]}
-      pointerEvents="box-none"
-      testID="hand"
-    >
-      {order.map((cardId, i) => {
-        const base = slots[i];
-        if (!base) return null;
-        const up = cardId === raised;
-        const slot = up ? { ...base, y: base.y - DRAWN_RAISE, rotate: 0 } : base;
-        return (
-          <HandCard
-            key={`${generation}-${cardId}`}
-            cardId={cardId}
-            slot={slot}
-            order={up ? order.length : i}
-            state={playable.has(cardId) ? 'playable' : 'rest'}
-            shakeToken={shake?.id === cardId ? shake.n : 0}
-            timeline={timeline}
-            onTap={onTap}
-          />
-        );
-      })}
-    </View>
+    <GestureDetector gesture={slide}>
+      <View
+        style={[StyleSheet.absoluteFill, { opacity: yours ? 1 : handTokens.idleOpacity }]}
+        pointerEvents="box-none"
+        testID="hand"
+      >
+        {order.map((cardId, i) => {
+          const base = slots[i];
+          if (!base) return null;
+          const up = cardId === raised;
+          const slot = up ? { ...base, y: base.y - DRAWN_RAISE, rotate: 0 } : base;
+          const state: CardStateName = slideStates
+            ? (slideStates.get(cardId) ?? 'rest')
+            : playable.has(cardId)
+              ? 'playable'
+              : 'rest';
+          return (
+            <HandCard
+              key={`${generation}-${cardId}`}
+              cardId={cardId}
+              slot={slot}
+              order={up ? order.length : i}
+              state={state}
+              shakeToken={shake?.id === cardId ? shake.n : 0}
+              timeline={timeline}
+              onTap={onTap}
+              slidRef={slidRef}
+            />
+          );
+        })}
+      </View>
+    </GestureDetector>
   );
 }
 
