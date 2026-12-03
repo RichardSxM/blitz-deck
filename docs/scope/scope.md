@@ -152,7 +152,7 @@ spec [0008](../specs/0008-characters-blitz-powers/index.md) · code in `src/engi
   - [x] Feel and HUD: cut in banner, power effects, frozen and shielded status, rival info, result line (AC-14 to AC-16, AC-18)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest as each character (AC-23, AC-24)
 - [ ] Verify it: `/check verify characters & Blitz Powers`
-- [ ] Test it: `/test characters & Blitz Powers`
+- [x] Test it: `/test characters & Blitz Powers` · 2026-12-04: 834 of 834 tests passing (3 skipped), `pnpm check` clean; gap pass added your character pick in the setup store (AC-9) and your Blitz pick and resolved characters in the error report (AC-11). AC-25's bomb combos wait for #12, which builds the bomb
 
 ### 10. Slam-In · needs a decision
 When someone plays a card that exactly matches one you hold (same color and number), you can slam yours in out of turn. Fastest tap wins, and turn order jumps to you.
