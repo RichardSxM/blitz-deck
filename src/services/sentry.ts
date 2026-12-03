@@ -30,6 +30,49 @@ export function initSentry(): void {
 /** Wraps the root component so native crashes and JS errors are captured. */
 export const withSentry = Sentry.wrap;
 
+/** Reports a handled failure (a font or glow sprite that failed to load) with small tags. */
+export function reportError(error: unknown, tags: Record<string, string>): void {
+  const err = error instanceof Error ? error : new Error(String(error));
+  Sentry.captureException(err, { tags });
+  if (__DEV__) console.warn(`[${Object.values(tags).join('/')}]`, err.message);
+}
+
+/**
+ * A match breaking error (spec 0004, AC-14): the seed, setup and engine version as context,
+ * the full move list as a JSON attachment, so the match replays exactly.
+ */
+export function reportMatchError(
+  error: Error,
+  match: { where: string; seed: number; setup: unknown; engineVersion: number; moves: unknown[] },
+): void {
+  Sentry.captureException(error, {
+    captureContext: {
+      tags: { area: 'match', where: match.where },
+      contexts: {
+        match: {
+          seed: match.seed,
+          setup: JSON.stringify(match.setup),
+          engineVersion: match.engineVersion,
+          moveCount: match.moves.length,
+        },
+      },
+    },
+    attachments: [
+      {
+        filename: `match-${match.seed}-moves.json`,
+        data: JSON.stringify(match.moves),
+        contentType: 'application/json',
+      },
+    ],
+  });
+  if (__DEV__) console.warn(`[match/${match.where}]`, error.message, `seed ${match.seed}`);
+}
+
+/** Leaves a breadcrumb, so a later crash report shows what happened before it. */
+export function addBreadcrumb(category: string, message: string, data?: Record<string, unknown>) {
+  Sentry.addBreadcrumb({ category, message, data, level: 'info' });
+}
+
 /** Sends a handled test error. Used by the scaffold check (spec 0001, "Scaffold must prove"). */
 export function sendTestError(): string | undefined {
   return Sentry.captureException(new Error('Blitz Deck scaffold test error'));

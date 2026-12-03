@@ -1,0 +1,225 @@
+// The arena (spec 0005, API surface): a pure, engine only driver for the proof suites. Unlike
+// `simulate`, each seat has its own policy, think time and late call, and it runs the match
+// runner's scheduling algorithm, so its numbers carry over to the app:
+// - a move settles at `at + budget` (or `now`, if later), like the runner's `scheduleSettle`;
+// - the next runner move is the earliest of the pending settle and the bot queue head, a settle
+//   first at equal times, the queue sorted by `at`, then `late` before `turn`, then seat;
+// - due ticks run right before each move;
+// - at each settle: late call rolls for each seat whose window that settle opened, in seat
+//   order, then the turn decision, then its think time, all from the seat's own stream;
+// - a late call is checked right before it applies and dropped when stale.
+// A parity test drives one match through both this and the runner and compares the moves.
+
+import {
+  apply,
+  cardOf,
+  createMatch,
+  deriveSeed,
+  legalPlays,
+  nextDeadline,
+  resolveRules,
+  seedRng,
+  view,
+} from '../engine';
+import type {
+  EngineEvent,
+  MatchState,
+  Move,
+  Policy,
+  PlayerView,
+  RngState,
+  Seat,
+  SeatMove,
+} from '../engine';
+import { isAnyWild, isAttack } from './policy';
+
+/** Style counters for one seat (AC-12), counted from its view before each move and the move. */
+export interface SeatStyleStats {
+  /** `choose` decisions with no penalty while `playable` held an attack. */
+  attackChances: number;
+  /** Of those, the ones that played an attack. */
+  attackPlays: number;
+  /** Every Wild and Wild +4 play. */
+  wildPlays: number;
+  /** Of those, the ones made from a hand of 2 or fewer cards. */
+  lateWilds: number;
+  /** Every `play` move. */
+  plays: number;
+  /** Of those, the ones whose resulting color differs from the active color before the move. */
+  colorSwaps: number;
+}
+
+export interface ArenaOptions {
+  seed: number;
+  seats: 2 | 3 | 4;
+  /** One per seat. */
+  seatPolicies: readonly Policy[];
+  /** Think time for a seat's turn move, drawn right after its decision. */
+  think: (seat: Seat, view: PlayerView, rng: RngState) => number;
+  /** A late BLITZ! delay after the settle that opened the seat's window, or null for none. */
+  lateCall: (seat: Seat, rng: RngState) => number | null;
+  /** The settle budget after a move: a number of ms, or computed from the move's events. Default 400. */
+  budgetMs?: number | ((events: readonly EngineEvent[]) => number);
+  /** Safety stop. Default 100000 moves. */
+  maxMoves?: number;
+}
+
+export interface ArenaResult {
+  state: MatchState;
+  /** Every applied move, `settle` and `tick` included. */
+  moves: Move[];
+  events: EngineEvent[];
+  /** Index = seat. */
+  stats: SeatStyleStats[];
+}
+
+interface Entry {
+  kind: 'turn' | 'late';
+  move: SeatMove;
+}
+
+function before(a: Entry, b: Entry): boolean {
+  if (a.move.at !== b.move.at) return a.move.at < b.move.at;
+  if (a.kind !== b.kind) return a.kind === 'late';
+  return a.move.seat < b.move.seat;
+}
+
+function emptyStats(): SeatStyleStats {
+  return { attackChances: 0, attackPlays: 0, wildPlays: 0, lateWilds: 0, plays: 0, colorSwaps: 0 };
+}
+
+function count(stats: SeatStyleStats, v: PlayerView, move: SeatMove): void {
+  const played = move.type === 'play' ? cardOf(move.cards[0] as number) : null;
+  if (v.turn.stage === 'choose' && v.penalty === null) {
+    const playable = legalPlays(v).playable;
+    if (playable.some((id) => isAttack(cardOf(id)))) {
+      stats.attackChances += 1;
+      if (played && isAttack(played)) stats.attackPlays += 1;
+    }
+  }
+  if (!played || move.type !== 'play') return;
+  stats.plays += 1;
+  if (isAnyWild(played)) {
+    stats.wildPlays += 1;
+    if (v.hand.length <= 2) stats.lateWilds += 1;
+  }
+  const result = move.color ?? played.color;
+  if (result !== v.activeColor) stats.colorSwaps += 1;
+}
+
+/** Plays one match to `over`. Throws on a rejected turn move or settle (a test failure). */
+export function playArena(o: ArenaOptions): ArenaResult {
+  if (o.seatPolicies.length !== o.seats) {
+    throw new RangeError(`playArena: ${o.seatPolicies.length} policies for ${o.seats} seats`);
+  }
+  const budget = o.budgetMs ?? 400;
+  const budgetOf = (events: readonly EngineEvent[]): number =>
+    typeof budget === 'number' ? budget : budget(events);
+  const maxMoves = o.maxMoves ?? 100_000;
+
+  const created = createMatch({ seed: o.seed, rules: resolveRules('classic', { seats: o.seats }) });
+  let state = created.state;
+  const moves: Move[] = [];
+  const events: EngineEvent[] = [...created.events];
+  const rngs: RngState[] = state.seats.map((_, seat) => seedRng(deriveSeed(o.seed, seat)));
+  const stats = state.seats.map(emptyStats);
+  let settleAt: number | null = 0 + budgetOf(created.events);
+  const queue: Entry[] = [];
+  /** The events of the last applied move, for its settle budget. */
+  let lastEvents: EngineEvent[] = [];
+
+  const fail = (what: string): never => {
+    throw new Error(`playArena: ${what} (seed ${o.seed}, move ${moves.length})`);
+  };
+
+  /** Applies a move; returns false (and changes nothing) when the engine rejects it. */
+  const send = (move: Move): boolean => {
+    if (moves.length >= maxMoves) fail(`no result after ${maxMoves} moves`);
+    const result = apply(state, move);
+    if (!result.ok) return false;
+    state = result.state;
+    moves.push(move);
+    events.push(...result.events);
+    lastEvents = result.events;
+    return true;
+  };
+
+  const pumpTicks = (until: number): void => {
+    for (;;) {
+      if (state.phase !== 'playing') return;
+      const deadline = nextDeadline(state);
+      if (deadline === null || deadline > until) return;
+      if (!send({ type: 'tick', at: deadline })) fail(`tick at ${deadline} rejected`);
+    }
+  };
+
+  const enqueue = (entry: Entry): void => {
+    const i = queue.findIndex((e) => before(entry, e));
+    if (i < 0) queue.push(entry);
+    else queue.splice(i, 0, entry);
+  };
+
+  const afterSettle = (at: number): void => {
+    if (state.phase !== 'playing') return;
+    const opened = at + state.rules.blitzCallMs;
+    for (let seat = 0; seat < state.seats.length; seat++) {
+      if (!state.blitzWindows.some((w) => w.seat === seat && w.deadline === opened)) continue;
+      if (state.seats[seat]?.calledBlitz) continue;
+      if (queue.some((e) => e.kind === 'late' && e.move.seat === seat)) continue;
+      const delay = o.lateCall(seat, rngs[seat] as RngState);
+      if (delay === null) continue;
+      enqueue({ kind: 'late', move: { type: 'callBlitz', seat, at: at + delay } });
+    }
+    const seat = state.current;
+    const stage = state.turn.stage;
+    if (stage !== 'choose' && stage !== 'drawnDecision') return;
+    const rng = rngs[seat] as RngState;
+    const v = view(state, seat);
+    const intent = (o.seatPolicies[seat] as Policy)(v, rng);
+    if (!intent) fail(`seat ${seat} passed on its own turn`);
+    const move = { ...intent, at: at + o.think(seat, v, rng) } as SeatMove;
+    count(stats[seat] as SeatStyleStats, v, move);
+    enqueue({ kind: 'turn', move });
+  };
+
+  const runSettle = (target: number): void => {
+    const at = Math.max(state.now, target);
+    pumpTicks(at);
+    if (state.phase !== 'playing') return;
+    if (!send({ type: 'settle', at })) fail(`settle at ${at} rejected`);
+    afterSettle(at);
+  };
+
+  const runEntry = (entry: Entry): void => {
+    const move = entry.move;
+    pumpTicks(move.at);
+    if (state.phase !== 'playing') return;
+    if (entry.kind === 'late') {
+      const open = state.blitzWindows.some(
+        (w) => w.seat === move.seat && w.deadline !== null && w.deadline > move.at,
+      );
+      if (!open || !legalPlays(view(state, move.seat)).canCallBlitz) return;
+    }
+    if (!send(move)) fail(`${entry.kind} move ${JSON.stringify(move)} rejected`);
+    if (move.type === 'play' || move.type === 'draw' || move.type === 'keep') {
+      if (state.phase === 'playing' && state.turn.stage === 'awaitingSettle') {
+        settleAt = Math.max(state.now, move.at + budgetOf(lastEvents));
+      }
+    }
+  };
+
+  while (state.phase === 'playing') {
+    const settle = settleAt ?? Infinity;
+    const head = queue[0];
+    const bot = head ? head.move.at : Infinity;
+    if (settle === Infinity && bot === Infinity) fail('nothing scheduled');
+    if (settle <= bot) {
+      settleAt = null;
+      runSettle(settle);
+    } else {
+      queue.shift();
+      runEntry(head as Entry);
+    }
+  }
+  return { state, moves, events, stats };
+}

@@ -1,0 +1,87 @@
+// Parity (spec 0005, AC-4, AC-11, AC-12): the arena runs the runner's algorithm. One scripted
+// match goes through the runner on a fake clock and through `playArena`, and the moves match.
+//
+// The harness human acts every 100 ms of wall time: on its turn it plays the first playable
+// card (arming BLITZ! at 2 cards, a Wild names color 'a' one step later), else draws. In the
+// arena, seat 0 plays the same choice, timed to the next 100 ms step after its settle.
+
+import { playArena } from '@/bots/arena';
+import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
+import type { BotId, Difficulty } from '@/bots/types';
+import { cardOf, legalPlays } from '@/engine';
+import type { EngineEvent, MoveIntent, PlayerView, Policy } from '@/engine';
+
+import { batchDurations, sumDurations } from '../budget';
+import { filterEvents } from '../events';
+import { makeHarness, playUntil } from './support/harness';
+
+const STEP_MS = 100;
+
+function humanChoice(v: PlayerView): { intent: MoveIntent; wild: boolean } {
+  const legal = legalPlays(v);
+  const card = legal.playable[0];
+  if (card === undefined) {
+    return { intent: { type: legal.canDraw ? 'draw' : 'keep', seat: v.seat }, wild: false };
+  }
+  const face = cardOf(card).face;
+  const wild = face === 'wild' || face === 'wild4';
+  const intent: MoveIntent = { type: 'play', seat: v.seat, cards: [card] };
+  if (wild) intent.color = 'a';
+  if (v.hand.length === 2) intent.blitz = true;
+  return { intent, wild };
+}
+
+const scriptedHuman: Policy = (v) => humanChoice(v).intent;
+
+/** The next 100 ms step at or after the settle, plus one step for the color picker. */
+function humanThink(v: PlayerView): number {
+  const step = Math.ceil(v.now / STEP_MS) * STEP_MS;
+  return step - v.now + (humanChoice(v).wild ? STEP_MS : 0);
+}
+
+const runnerBudget = (events: readonly EngineEvent[]) =>
+  sumDurations(batchDurations(filterEvents(events, 0)));
+
+function runnerMoves(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, lineup: BotId[]) {
+  const h = makeHarness({ seed, seats, difficulty, lineup });
+  h.runner.start();
+  playUntil(h, () => h.store.getState().status === 'over', { stepMs: STEP_MS, arm: true });
+  expect(h.reports).toHaveLength(0);
+  return h.runner.replay()!.moves;
+}
+
+function arenaMoves(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, lineup: BotId[]) {
+  return playArena({
+    seed,
+    seats,
+    seatPolicies: [scriptedHuman, ...lineup.map((id) => makeBotPolicy(id, difficulty))],
+    think: (seat, v, rng) => (seat === 0 ? humanThink(v) : botThinkMs(lineup[seat - 1]!, v, rng)),
+    lateCall: (seat, rng) => (seat === 0 ? null : lateCallDelay(difficulty, rng)),
+    budgetMs: runnerBudget,
+  }).moves;
+}
+
+describe('runner and arena parity', () => {
+  const cases: [number, 2 | 3 | 4, Difficulty, BotId[]][] = [
+    [42, 4, 'normal', ['volt', 'nova', 'pixel']],
+    [7, 4, 'easy', ['pixel', 'volt', 'nova']],
+    [19, 3, 'hard', ['nova', 'pixel']],
+    [23, 2, 'easy', ['pixel']],
+  ];
+
+  it.each(cases)('seed %i, %i seats, %s: identical moves', (seed, seats, difficulty, lineup) => {
+    const viaRunner = runnerMoves(seed, seats, difficulty, lineup);
+    const viaArena = arenaMoves(seed, seats, difficulty, lineup);
+    expect(viaRunner.length).toBeGreaterThan(20);
+    expect(viaArena).toEqual(viaRunner);
+  });
+
+  it('also matches on a match with late BLITZ! calls by bots', () => {
+    const lineup: BotId[] = ['volt', 'nova', 'pixel'];
+    const seed = Array.from({ length: 300 }, (_, k) => k + 1).find((k) =>
+      arenaMoves(k, 4, 'easy', lineup).some((m) => m.type === 'callBlitz' && m.seat !== 0),
+    );
+    expect(seed).toBeDefined();
+    expect(arenaMoves(seed!, 4, 'easy', lineup)).toEqual(runnerMoves(seed!, 4, 'easy', lineup));
+  });
+});

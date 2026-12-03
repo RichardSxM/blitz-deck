@@ -1,26 +1,59 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { bakeGlowSprites } from '@/render/effects/glowSprites';
+import { glowSpriteStore } from '@/render/effects/glowStore';
 import { initSentry, withSentry } from '@/services/sentry';
+import { ThemeProvider, themes, useStore } from '@/ui/theme';
+import { useAppFonts } from '@/ui/theme/fonts';
 
 initSentry();
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-// Placeholder until feature #4 defines the neon palette tokens.
-const BACKGROUND = '#07060D';
+/** The splash never waits longer than this, even if fonts hang (AC-11). */
+const SPLASH_MAX_MS = 3000;
+const BACKGROUND = themes.neonGrid.table.bg;
 
 function RootLayout() {
+  const fonts = useAppFonts();
+  // `undefined` until the bake ran; sprites or `null` (shadow fallback) after.
+  const baked = useStore(glowSpriteStore) !== undefined;
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    // Bakes the three glow sprites once; on failure cards use the shadow fallback (AC-5).
+    bakeGlowSprites();
+    const timer = setTimeout(() => setTimedOut(true), SPLASH_MAX_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const ready = (fonts.ready && baked) || timedOut;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: BACKGROUND },
-          animation: 'fade',
-        }}
-      />
+      <ThemeProvider>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: BACKGROUND },
+            animation: 'fade',
+          }}
+        >
+          {/* The match table: no swipe back mid match (spec 0004, AC-12). */}
+          <Stack.Screen name="match" options={{ gestureEnabled: false }} />
+        </Stack>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
 }

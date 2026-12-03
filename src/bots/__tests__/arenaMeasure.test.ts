@@ -1,0 +1,33 @@
+// The measuring sweep (spec 0005, build task 4): prints each win share and fingerprint ratio
+// so `tuning.ts` can be tuned from real numbers. Opt in: `ARENA_MEASURE=1 npx jest arenaMeasure`.
+// `ARENA_SEEDS` overrides the seed counts (default 2000 win rate, 1000 fingerprint seeds).
+
+import { fingerprints, lead, standInWinShare } from './support/arenaRuns';
+
+declare const process: { env: Record<string, string | undefined> };
+
+const enabled = process.env.ARENA_MEASURE === '1';
+const seeds = Number(process.env.ARENA_SEEDS ?? 0);
+
+(enabled ? describe : describe.skip)('arena measuring sweep', () => {
+  it('prints win shares and fingerprints', () => {
+    const lines: string[] = [];
+    for (const d of ['easy', 'normal', 'hard'] as const) {
+      const share = standInWinShare(d, seeds || 2000);
+      lines.push(`win share vs ${d}: ${(share * 100).toFixed(1)}%`);
+    }
+    const f = fingerprints(seeds ? Math.ceil(seeds / 2) : 1000);
+    for (const [id, fp] of Object.entries(f)) {
+      lines.push(
+        `${id}: attack ${fp.attackPromptness.toFixed(3)} lateWild ${fp.lateWildShare.toFixed(3)} ` +
+          `swap ${fp.colorSwapRate.toFixed(3)} ${JSON.stringify(fp.totals)}`,
+      );
+    }
+    lines.push(
+      `leads: volt attack ${lead(f, 'volt', 'attackPromptness').toFixed(2)}x, ` +
+        `nova lateWild ${lead(f, 'nova', 'lateWildShare').toFixed(2)}x, ` +
+        `pixel swap ${lead(f, 'pixel', 'colorSwapRate').toFixed(2)}x`,
+    );
+    console.log(lines.join('\n'));
+  });
+});

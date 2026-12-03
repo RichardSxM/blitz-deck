@@ -50,9 +50,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: current.scheme,
-  // Neon arcade is a dark only look; feature #4 owns the palette.
+  // Neon arcade is a dark only look. Splash and window colors mirror themes.neonGrid.table.bg
+  // in src/ui/theme/tokens.ts (spec 0003); change them together.
   userInterfaceStyle: 'dark',
-  backgroundColor: '#07060D',
+  backgroundColor: '#0b0820',
   ios: {
     bundleIdentifier: current.id,
     supportsTablet: false,
@@ -61,7 +62,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: current.id,
     adaptiveIcon: {
-      backgroundColor: '#07060D',
+      backgroundColor: '#0b0820',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -73,7 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#07060D',
+        backgroundColor: '#0b0820',
         image: './assets/images/splash-icon.png',
         imageWidth: 76,
       },

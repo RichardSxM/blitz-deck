@@ -16,9 +16,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | Stack & architecture | Foundation | in-progress |
 | 2 | Coding standards & tooling | Foundation | done |
 | 3 | Game rules engine & state model | Foundation | done |
-| 4 | Design system & neon UI foundation | Foundation | planned |
-| 5 | Match table | Release 1 | planned |
-| 6 | Bot opponents | Release 1 | planned |
+| 4 | Design system & neon UI foundation | Foundation | done |
+| 5 | Match table | Release 1 | in-progress |
+| 6 | Bot opponents | Release 1 | done |
 | 7 | Home & match setup | Release 1 | planned |
 | 8 | Combo chains & Blitz Meter | Release 2 | planned |
 | 9 | Characters & Blitz Powers | Release 2 | planned |
@@ -65,24 +65,51 @@ spec [0002](../specs/0002-game-rules-engine-state-model/index.md) (twist rules A
 - [x] Review it (fresh model): `/check review game rules engine & state model`
 - [x] Document it: `/document game rules engine & state model`
 
-### 4. Design system & neon UI foundation · needs a decision
+### 4. Design system & neon UI foundation · done
 Neon arcade visual language: palette, type, glow and particle style, motion rules, card face design and base components. Research the best design tooling first (impeccable, ui-ux-pro-max and others) and record the choice.
 **Done when:** `design.md` covers color, type, spacing, motion and card art direction; base components (card, button, panel, meter) render on device at 60fps; and the look is clearly original.
-- [ ] Design it (spec): `/architect design system & neon UI foundation`
+spec [0003](../specs/0003-design-system-neon-ui/index.md) (60fps proven on iPhone 11 in Expo Go perf mode; the Android reference check is deferred to #20, see the spec's Follow-up) · code in `src/ui/theme/` (tokens), `docs/DESIGN.md`, `src/ui/` (controls, `gallery/`), `src/render/cards/`, `src/render/effects/`, route `src/app/dev/design-gallery.tsx`
+- [x] Design it (spec): `/architect design system & neon UI foundation`
+- [x] Build it: `/develop design system & neon UI foundation`
+  - [x] Foundations: deps, skills (you read and install), PRODUCT.md, tokens, theme, motion, fonts, color lint (AC-1, AC-2, AC-8, AC-9, AC-11, AC-12, AC-15) · skills reviewed and installed, `docs/PRODUCT.md` written from your answers
+  - [x] Glowing card on your iPhone: baked glow, `Card`, table, Design Gallery with jank meter (AC-3, AC-5, AC-13) · checked on the iPhone 11 (2026-12-02)
+  - [x] Full card set and UI components: every face, size and state, button, panel, meter, chip, badge, icons (AC-3 to AC-8, AC-15)
+  - [x] Effects, tiers and the 30 second iPhone stress proof (AC-9, AC-10, AC-12, AC-13) · iPhone 11 run passed: 30 s, 0 to 0.5% janky, tier stayed high (recorded in `verify.md`)
+  - [x] DESIGN.md and originality sign off with Impeccable critique (AC-2, AC-14, AC-15) · `docs/DESIGN.md` and its drift test landed; critique (16/24) and audit (15/20) run on your iPhone screenshots, all findings fixed (F5 by an AC-4 update: `playable` now raised 6); you checked the fixes on the iPhone and signed off (2026-12-02)
+- [x] Verify it: `/check verify design system & neon UI foundation` · 2026-12-02: commands run by the agent (check, 263 tests, lint probe); the 17 on screen steps run by you on the iPhone 11 in Expo Go and reported passing (no screenshots); Maestro and the code edit, airplane mode and Low Power value steps left open (see `verify.md`)
+- [x] Test it: `/test design system & neon UI foundation` · 2026-12-02: 91 new tests for the controls, motion, scale, store and the gallery's production redirect; 354 pass
 
 ## Release 1: Core match vs bots (the skateboard)
 
 The smallest version worth shipping: open the app, start a match against bots, play classic match by color or number with action cards, call BLITZ!, and win or lose. No twists yet. This is where we find out whether the game is fun.
 
-### 5. Match table · needs a decision
+### 5. Match table · in-progress
 The main game screen: your hand, opponents, discard and draw piles, turn indicator, BLITZ! button, and win and lose screens, with satisfying card animations.
 **Done when:** you can play a full match start to finish with one thumb; legal cards are highlighted; every move animates smoothly; and a result screen offers a rematch.
-- [ ] Design it (spec): `/architect match table`
+spec [0004](../specs/0004-match-table/index.md) · code in `src/match/`, `src/bots/starter.ts`, `src/stores/matchStore.ts`, `src/render/table/`, `src/ui/match/`, `src/app/match.tsx`
+- [x] Design it (spec): `/architect match table`
+- [x] Build it: `/develop match table`
+  - [x] Starter bots and headless runner: pump, publish, budget, held tap, pause, errors, Jest over many seeds (AC-9, AC-10, AC-11, AC-14, AC-15, AC-16)
+  - [x] Playable table on your iPhone: `/match`, temp Play button, tap to play and draw, flights, plain result with Rematch (AC-1, AC-2, AC-3, AC-5, AC-6, AC-13)
+  - [x] Full interaction: flick, Prism picker, Keep, BLITZ! both ways, early tap, two row hand, 2 and 3 seats, turn banner (AC-3 to AC-7, AC-10)
+  - [x] HUD, feel and safety: color ring, arrows, penalty badge, callouts, win burst, full result, pause, error panel, dev peek (AC-2, AC-8, AC-12 to AC-15, AC-17, AC-18)
+  - [x] Proof: component tests, Maestro flow written, iPhone checklist and perf run, Impeccable critique (AC-17, AC-18) · 2026-12-02: the Impeccable critique is deferred until the new Mac can run an iOS simulator (verify.md, build task 6)
+- [ ] Verify it: `/check verify match table`
+- [x] Test it: `/test match table`
 
-### 6. Bot opponents · needs a decision
+### 6. Bot opponents · done
 1 to 3 AI opponents with distinct personalities (aggressive, cautious, chaotic) and difficulty levels, playing through the same engine moves as you.
 **Done when:** bots always make legal moves with human-like pacing; personalities feel noticeably different; and at least one difficulty beats a casual player sometimes.
-- [ ] Design it (spec): `/architect bot opponents`
+spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/match/runner.ts`, `src/match/params.ts`, `src/stores/matchStore.ts`, `src/ui/PlayerChip.tsx`, `src/render/table/Opponents.tsx`, `src/ui/match/PauseOverlay.tsx`
+- [x] Design it (spec): `/architect bot opponents`
+- [x] Build it: `/develop bot opponents`
+  - [x] Bot core, pure: roster, lineup, tuning, scoring, awareness, RNG order, think time, late call delay (AC-1, AC-4 to AC-8, AC-10)
+  - [x] Runner wiring: difficulty and lineup in setup, bot queue with late calls, `seatMeta`, starter bot kept for tests only (AC-1, AC-2, AC-9, AC-10, AC-14, AC-15)
+  - [x] Route and UI: `difficulty` param, chip tags and labels, pause overlay line, run on the iPhone (AC-2, AC-3)
+  - [x] Arena and proof: parity test, first sweep, legality, win rate and fingerprint suites, tuning (AC-4, AC-11, AC-12)
+  - [x] Playtest: 3 or more matches per difficulty on the iPhone (AC-13)
+- [x] Verify it: `/check verify bot opponents` · 2026-12-03: all 17 command and value steps run by the agent and passing (arena 7 of 7, 115 other tests, `pnpm check`, starter grep clean); the 11 iPhone steps run by you on the dev build and reported passing; the 2 seat and junk difficulty routes covered by `paramsBudget.test.ts` since deep links would not open
+- [x] Test it: `/test bot opponents` · 2026-12-03: 531 of 531 tests passing outside the arena (arena 7 of 7 and the fingerprint measure passing too), `pnpm check` clean; added Nova's Wild +4 hold (AC-6), Pixel's odd draws and keeps (AC-7), the starter import scan (AC-15) and the Home dev buttons in both variants (AC-2)
 
 ### 7. Home & match setup
 Branded home screen with Play, plus quick setup (number of bots, difficulty) that drops you into a match.
@@ -160,10 +187,12 @@ Privacy policy, terms, age rating questionnaires, app icon, screenshots and stor
 ### 20. Build & release pipeline · needs a decision
 Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
 **Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
+Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
 - [ ] Design it (spec): `/architect build & release pipeline`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
+- **Resume after app kill**: save the paused match to MMKV (spec 0001 rule 7) once a dev build runs on a device (#20); until then matches live in memory only · from spec 0004
 - **Online multiplayer**: real time rooms with friends and matchmaking · needs a decision · GA
 - **Accessibility pack**: colorblind safe card symbols, adjustable shot clock, reduced motion · needs a decision
 - **Rule Shifts mode**: modifier cards that change the rules mid match · needs a decision

@@ -1,0 +1,56 @@
+// The presentation budget (spec 0004, Presentation budget): how long each event animates,
+// so the runner knows when to send `settle`. Snappy starting values, tuned on device.
+
+import type { EngineEventType } from '@/engine';
+
+import type { FilteredEvent } from './events';
+
+/** A batch that sums over this is scaled down to fit. */
+export const BATCH_CAP_MS = 2000;
+/** Wall time the deadline timer waits past a deadline, so a tap stamped before it lands first. */
+export const INPUT_GRACE_MS = 80;
+/** First `cardDrawn` (reason `draw` or `blitzPenalty`) in a batch, then each one after it. */
+export const DRAW_FIRST_MS = 240;
+export const DRAW_MORE_MS = 120;
+/** Per card drawn by `penaltyTaken`; its own `cardDrawn` events fly in that time and cost 0. */
+export const PENALTY_PER_CARD_MS = 120;
+
+export const BUDGET: Partial<Record<EngineEventType, number>> = {
+  dealt: 1200,
+  startCardFlipped: 300,
+  cardsPlayed: 360,
+  colorChosen: 200,
+  turnSkipped: 300,
+  directionReversed: 300,
+  penaltyStacked: 200,
+  drawSkipped: 200,
+  pileReshuffled: 500,
+  blitzCalled: 400,
+  turnStarted: 240,
+  matchOver: 1500,
+};
+
+/** Delay from `matchOver` to the result panel: its own budget. */
+export const RESULT_DELAY_MS = BUDGET.matchOver ?? 1500;
+
+/** Each event's duration in order, compressed so the batch never sums over `BATCH_CAP_MS`. */
+export function batchDurations(events: readonly FilteredEvent[]): number[] {
+  let drawsSeen = 0;
+  const raw = events.map((e) => {
+    if (e.type === 'cardDrawn') {
+      if (e.reason === 'penalty') return 0;
+      drawsSeen += 1;
+      return drawsSeen === 1 ? DRAW_FIRST_MS : DRAW_MORE_MS;
+    }
+    if (e.type === 'penaltyTaken') return PENALTY_PER_CARD_MS * e.drawn;
+    return BUDGET[e.type] ?? 0;
+  });
+  const total = raw.reduce((sum, ms) => sum + ms, 0);
+  if (total <= BATCH_CAP_MS) return raw;
+  const scale = BATCH_CAP_MS / total;
+  return raw.map((ms) => ms * scale);
+}
+
+export function sumDurations(durations: readonly number[]): number {
+  return durations.reduce((sum, ms) => sum + ms, 0);
+}

@@ -1,0 +1,40 @@
+# Design Gallery happy path (spec 0003: AC-3, AC-6, AC-8, AC-13).
+# Runs against the development build (dev client). For Expo Go, pass
+#   maestro test -e APP_ID=host.exp.Exponent e2e/design-gallery.yaml
+# after opening the project in Expo Go once.
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - design-system
+---
+- launchApp
+- tapOn:
+    id: open-design-gallery
+- assertVisible:
+    id: design-gallery
+- assertVisible:
+    id: jank-meter
+# The primary button reacts to a tap (AC-6).
+- tapOn:
+    id: gallery-button-primary
+- assertVisible:
+    text: 'Primary · pressed 1'
+# Card 0 (Magenta 1) renders with its spoken label (AC-3, AC-8).
+- scrollUntilVisible:
+    element:
+      id: card-0
+    direction: DOWN
+- assertVisible:
+    id: card-0
+- assertVisible:
+    text: 'Magenta 1'
+# The meter exposes its value (AC-8).
+- scrollUntilVisible:
+    element:
+      id: gallery-meter
+    direction: DOWN
+- assertVisible:
+    text: 'Blitz meter, 3 of 5'
+- tapOn:
+    id: gallery-meter-up
+- assertVisible:
+    text: 'Blitz meter, 4 of 5'

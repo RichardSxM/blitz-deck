@@ -1,0 +1,168 @@
+/**
+ * The result panel (spec 0004, AC-13, `result-panel`): every seat's place, name and cards left,
+ * your stats, the match time and turn count, with Rematch and Home. It rises over the table
+ * about 1.5 s after the match ends (the runner opens the `result` overlay).
+ */
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { useMatchStore, type ResultSummary } from '@/stores/matchStore';
+import { Button } from '@/ui/Button';
+import { GameText } from '@/ui/GameText';
+import { Panel } from '@/ui/Panel';
+import { animateTo, color, space, useMotion, useScale, useTheme } from '@/ui/theme';
+
+const RISE = 48;
+
+/** `m:ss` of active match time. */
+export function formatMatchTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+export function ordinal(place: number): string {
+  const tens = place % 100;
+  const ones = place % 10;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][ones] ?? 'th');
+  return `${place}${suffix}`;
+}
+
+export function resultHeading(result: ResultSummary): string {
+  if (result.reason !== 'out') return "Time's up";
+  if (result.youWon) return 'You win!';
+  const winner = result.rows.find((r) => r.place === 1);
+  return winner ? `${winner.name} wins` : 'Match over';
+}
+
+function cards(n: number): string {
+  return `${n} ${n === 1 ? 'card' : 'cards'}`;
+}
+
+export function ResultPanel({ onRematch, onHome }: { onRematch: () => void; onHome: () => void }) {
+  const open = useMatchStore((s) => s.overlay === 'result');
+  const result = useMatchStore((s) => s.result);
+  if (!open || !result) return null;
+  return <ResultBody result={result} onRematch={onRematch} onHome={onHome} />;
+}
+
+function ResultBody({
+  result,
+  onRematch,
+  onHome,
+}: {
+  result: ResultSummary;
+  onRematch: () => void;
+  onHome: () => void;
+}) {
+  const scale = useScale();
+  const theme = useTheme();
+  const motion = useMotion();
+  const rise = useSharedValue(RISE);
+  const fade = useSharedValue(0);
+
+  useEffect(() => {
+    rise.set(animateTo(0, motion.spring('gentle')));
+    fade.set(withTiming(1, motion.timing('base')));
+  }, [motion, rise, fade]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [{ translateY: rise.get() * scale }],
+  }));
+
+  const rows = [...result.rows].sort((a, b) => a.place - b.place || a.seat - b.seat);
+  const accent = result.youWon ? color.ui.success : color.ui.ink;
+
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: theme.table.vignette }]}
+    >
+      <Animated.View style={[{ width: '100%', paddingHorizontal: space[5] * scale }, style]}>
+        <Panel testID="result-panel">
+          <GameText
+            variant="title"
+            align="center"
+            color={accent}
+            glow={{ color: accent, radius: 10 }}
+            accessibilityRole="header"
+          >
+            {resultHeading(result)}
+          </GameText>
+
+          <View style={{ gap: space[2] * scale }}>
+            {rows.map((row) => (
+              <View
+                key={row.seat}
+                accessible
+                accessibilityLabel={`${ordinal(row.place)}, ${row.name}, ${cards(row.cardsLeft)} left`}
+                testID={`result-row-${row.seat}`}
+                style={[
+                  styles.row,
+                  {
+                    gap: space[3] * scale,
+                    paddingVertical: space[2] * scale,
+                    paddingHorizontal: space[3] * scale,
+                    borderRadius: space[3] * scale,
+                    backgroundColor: row.seat === 0 ? color.ui.cardBody : undefined,
+                  },
+                ]}
+              >
+                <GameText variant="heading" family="display" style={{ minWidth: 48 * scale }}>
+                  {ordinal(row.place)}
+                </GameText>
+                <GameText variant="body" numberOfLines={1} style={styles.grow}>
+                  {row.name}
+                </GameText>
+                <GameText variant="label" family="ui" tabular color={color.ui.inkDim}>
+                  {cards(row.cardsLeft)} left
+                </GameText>
+              </View>
+            ))}
+          </View>
+
+          <View style={[styles.stats, { gap: space[2] * scale }]}>
+            <Stat label="Cards played" value={String(result.you.cardsPlayed)} />
+            <Stat label="Penalties passed" value={String(result.you.stacksPassed)} />
+            <Stat label="BLITZ! misses" value={String(result.you.blitzMisses)} />
+            <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
+            <Stat label="Turns" value={String(result.turnCount)} />
+          </View>
+
+          <View style={{ gap: space[3] * scale }}>
+            <Button variant="primary" label="Rematch" testID="rematch-button" onPress={onRematch} />
+            <Button variant="secondary" label="Home" testID="home-button" onPress={onHome} />
+          </View>
+        </Panel>
+      </Animated.View>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  const scale = useScale();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={[styles.stat, { paddingHorizontal: space[2] * scale }]}
+    >
+      <GameText variant="heading" family="ui" tabular align="center">
+        {value}
+      </GameText>
+      <GameText variant="caption" color={color.ui.inkDim} align="center">
+        {label}
+      </GameText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  grow: { flex: 1 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  stat: { alignItems: 'center', minWidth: '30%' },
+});

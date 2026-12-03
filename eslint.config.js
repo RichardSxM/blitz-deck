@@ -17,6 +17,39 @@ const APPLY_MESSAGE =
 const CLOCK_MESSAGE =
   'The engine is deterministic (spec 0001, rule 1). Take time as an input; the match runner owns clocks and timers.';
 
+const COLOR_MESSAGE =
+  'Colors live only in src/ui/theme (spec 0003). Use a token from @/ui/theme instead of a color literal.';
+
+const NAMED_COLORS = [
+  'white',
+  'black',
+  'red',
+  'green',
+  'blue',
+  'yellow',
+  'orange',
+  'purple',
+  'pink',
+  'gray',
+  'grey',
+  'cyan',
+  'magenta',
+];
+
+/** AST selectors for hex, rgb/rgba/hsl/hsla and named color literals (spec 0003, Key invariants). */
+function colorLiteralSelectors() {
+  const hex = '/^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/';
+  const fn = '/^(?:rgb|rgba|hsl|hsla|RGB|RGBA|HSL|HSLA)\\(/';
+  const named = `/^(?:${NAMED_COLORS.join('|')})$/`;
+  return [
+    `Literal[value=${hex}]`,
+    `Literal[value=${fn}]`,
+    `Literal[value=${named}]`,
+    `TemplateElement[value.raw=${hex}]`,
+    `TemplateElement[value.raw=${fn}]`,
+  ];
+}
+
 // The only package engine and bot tests may import beyond engine/ and bots/ (spec 0002 names it).
 const PURE_TEST_LIBS = ['fast-check'];
 
@@ -124,6 +157,22 @@ module.exports = defineConfig([
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // Spec 0003, invariant "Colors live only in src/ui/theme/": no hex, rgb or hsl literals
+    // and no named colors in UI code. `transparent` is allowed. Read colors from `@/ui/theme`.
+    files: [
+      'src/ui/**/*.{js,jsx,ts,tsx}',
+      'src/render/**/*.{js,jsx,ts,tsx}',
+      'src/app/**/*.{js,jsx,ts,tsx}',
+    ],
+    ignores: ['src/ui/theme/**', 'src/render/spike/**', '**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...colorLiteralSelectors().map((selector) => ({ selector, message: COLOR_MESSAGE })),
       ],
     },
   },
