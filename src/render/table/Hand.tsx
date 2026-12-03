@@ -9,9 +9,21 @@
  * the last, lift to play, or move `hand.cancelDrop` below the front row to cancel. Hit testing
  * and collection run on the UI thread from the store's `ChainMap`; only the collected states
  * (discrete changes) and the finished play cross to JS.
+ *
+ * Starters show the chain hint edge on your `choose` turn (AC-15). Screen reader users build the
+ * same chain with accessibility actions (AC-16): "Start chain" on a starter, "Add to chain" on
+ * each card that extends it, "Play chain" and "Cancel chain" on collected cards. That chain is
+ * the hand's own collected state, so it walks the same map and clears on the same events.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -23,7 +35,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { CardId } from '@/engine';
-import type { ChainMap } from '@/match/chainMap';
+import { nextFromMap, type ChainMap } from '@/match/chainMap';
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
@@ -69,6 +81,11 @@ interface HandCardProps {
   onTap: (cardId: CardId) => void;
   /** True once the current touch became a chain slide, so its release is never also a tap. */
   slidRef: RefObject<boolean>;
+  /** Chain starter hint edge (AC-15). */
+  hint: boolean;
+  /** Chain actions for screen readers (AC-16); undefined when the card has none. */
+  chainActions: readonly AccessibilityActionInfo[] | undefined;
+  onChainAction: (cardId: CardId, action: string) => void;
 }
 
 function HandCard({
@@ -80,6 +97,9 @@ function HandCard({
   timeline,
   onTap,
   slidRef,
+  hint,
+  chainActions,
+  onChainAction,
 }: HandCardProps) {
   const scale = useScale();
   const motion = useMotion();
@@ -182,11 +202,43 @@ function HandCard({
           onPress={onPress}
           style={StyleSheet.absoluteFill}
         >
-          <Card cardId={cardId} faceUp size="md" state={state} testID={`card-${cardId}`} />
+          <Card
+            cardId={cardId}
+            faceUp
+            size="md"
+            state={state}
+            hint={hint}
+            accessibilityActions={chainActions}
+            onAccessibilityAction={
+              chainActions
+                ? (e: AccessibilityActionEvent) => onChainAction(cardId, e.nativeEvent.actionName)
+                : undefined
+            }
+            testID={`card-${cardId}`}
+          />
         </Pressable>
       </GestureDetector>
     </Animated.View>
   );
+}
+
+/** The chain actions a screen reader offers (AC-16). */
+const CHAIN_ACTIONS = {
+  start: [{ name: 'startChain', label: 'Start chain' }],
+  add: [{ name: 'addToChain', label: 'Add to chain' }],
+  collected: [
+    { name: 'playChain', label: 'Play chain' },
+    { name: 'cancelChain', label: 'Cancel chain' },
+  ],
+} as const satisfies Record<string, readonly AccessibilityActionInfo[]>;
+const CHAIN_CANCELLED = 'Chain cancelled';
+
+export function chainAnnouncement(cards: number): string {
+  return `Chain, ${cards} ${cards === 1 ? 'card' : 'cards'}`;
+}
+
+function announceChain(cards: number): void {
+  AccessibilityInfo.announceForAccessibility(chainAnnouncement(cards));
 }
 
 /** No card under the touch, in the slide's start card shared value. */
@@ -341,6 +393,37 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const playable = new Set(playableIds);
   const chaining = chain.length > 0 && chainMap !== null;
   const slideStates = chaining ? chainStates(chainMap, chain, playableIds) : null;
+  const extenders = chaining ? new Set(nextFromMap(chainMap, chain, playableIds)) : null;
+  const starters = chainMap && !chaining ? new Set(chainMap.starters) : null;
+
+  /** Which chain actions a card offers right now (AC-16). None in Classic or off turn. */
+  const chainActionsFor = (cardId: CardId): readonly AccessibilityActionInfo[] | undefined => {
+    if (!chainMap) return undefined;
+    if (!chaining) return starters?.has(cardId) ? CHAIN_ACTIONS.start : undefined;
+    if (chain.includes(cardId)) return CHAIN_ACTIONS.collected;
+    if (extenders?.has(cardId)) return CHAIN_ACTIONS.add;
+    return undefined;
+  };
+
+  const onChainAction = (cardId: CardId, action: string) => {
+    if (!chainMap) return;
+    if (action === 'startChain' && !chaining && chainMap.starters.includes(cardId)) {
+      setChain([cardId]);
+      announceChain(1);
+    } else if (action === 'addToChain' && chaining) {
+      if (!nextFromMap(chainMap, chain, playableIds).includes(cardId)) return;
+      const next = [...chain, cardId];
+      setChain(next);
+      announceChain(next.length);
+    } else if (action === 'playChain' && chaining) {
+      const ids = chain;
+      setChain(EMPTY);
+      runner.playChain(ids, performance.now());
+    } else if (action === 'cancelChain' && chaining) {
+      setChain(EMPTY);
+      AccessibilityInfo.announceForAccessibility(CHAIN_CANCELLED);
+    }
+  };
   // AC-6: the drawn card waiting on Keep sits raised above its slot, drawn on top.
   const raised = yours && view.turn.stage === 'drawnDecision' ? view.drawnCard : null;
   const onTap = (cardId: CardId) => runner.tapCard(cardId, performance.now());
@@ -373,6 +456,9 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
               timeline={timeline}
               onTap={onTap}
               slidRef={slidRef}
+              hint={starters !== null && starters.has(cardId) && state === 'playable'}
+              chainActions={chainActionsFor(cardId)}
+              onChainAction={onChainAction}
             />
           );
         })}

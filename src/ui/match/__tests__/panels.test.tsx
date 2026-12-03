@@ -67,6 +67,7 @@ function summary(over: Partial<ResultSummary> = {}): ResultSummary {
       { seat: 3, name: 'Pixel', place: 2, cardsLeft: 3 },
     ],
     you: { cardsPlayed: 14, stacksPassed: 2, blitzMisses: 1 },
+    longestChain: null,
     matchTimeMs: 65_400,
     turnCount: 37,
     reason: 'out',

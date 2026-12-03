@@ -43,6 +43,7 @@ import {
 } from '@/stores/matchStore';
 
 import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
+import { blitzLit } from './blitzRule';
 import { buildChainMap } from './chainMap';
 import { filterEvents, type EventBatch } from './events';
 import { isMatchMode, type MatchMode } from './params';
@@ -184,9 +185,12 @@ function resultSummary(
   event: Extract<EngineEvent, { type: 'matchOver' }>,
   state: MatchState,
   names: readonly string[],
+  mode: MatchMode,
 ): ResultSummary {
   const stats = event.stats[HUMAN_SEAT];
   const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
+  // Spec 0007 AC-17: Blitz shows the engine's value as is; Classic has no line.
+  const longestChain = mode === 'blitz' ? (stats?.longestChain ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -199,6 +203,7 @@ function resultSummary(
       stacksPassed: stats?.stacksPassed ?? 0,
       blitzMisses: stats?.blitzMisses ?? 0,
     },
+    longestChain,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,
@@ -386,7 +391,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     );
     if (overEvent) {
       const names = prev.seatMeta.map((m) => m.name);
-      result = resultSummary(overEvent, s.state, names);
+      result = resultSummary(overEvent, s.state, names, s.setup.mode);
     }
 
     store.setState({
@@ -874,12 +879,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
           humanMove(s, { type: 'callBlitz', seat: HUMAN_SEAT }, at);
           return;
         }
-        const stage = v.turn.stage;
-        const lit =
-          v.current === HUMAN_SEAT &&
-          (stage === 'choose' || stage === 'drawnDecision') &&
-          v.hand.length === 2 &&
-          legalPlays(v).playable.length > 0;
+        const lit = blitzLit(v, legalPlays(v).playable.length, store.getState().chainMap);
         if (lit) {
           store.setState({ blitzArmed: true });
           return;

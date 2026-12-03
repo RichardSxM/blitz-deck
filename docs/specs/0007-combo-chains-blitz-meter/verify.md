@@ -75,3 +75,29 @@ _These add to the sections above; nothing above changed. The commands run anywhe
 ### Coverage after task 3
 - AC-18 to AC-21: built and tested; the device check above is still owed
 - AC-11, AC-13 to AC-17: task 4 · AC-22, AC-23: task 5
+
+## Build plan task 4: Feel and HUD (added 2026-12-03)
+
+### UI / manual
+_On the iPhone dev build, Blitz, 4 players, unless a step says Classic._
+- [ ] With 3 cards that hold a 2 card run, BLITZ! lights on your `choose` turn; arm it, play the run, and you are safe at 1 card. With 3 cards and only singles it stays dark. Classic keeps the 2 card rule → AC-11
+- [ ] Each rival chip shows `meterMax` pips: lit ones filled Magenta, the rest hollow, pulsing while full. VoiceOver reads "Volt, Aggro, 5 cards, meter 3 of 5, their turn". Classic chips have no pips → AC-13
+- [ ] A 2 card chain shows "COMBO x2" (Cyan) and one beat of that seat's meter glow; 3 cards a larger "COMBO x3" (Amber) plus a spark from the discard; 4 or more "BLITZ CHAIN xN" (Magenta), a Magenta table edge flash and the largest burst. A rival's chain does the same from its chip, smaller → AC-14
+- [ ] With Reduce Motion on, every tier is a short fade in place: no pop, no rise, no particles, no flash → AC-14
+- [ ] On your Blitz turn only chain starters show the dashed linked edge; none in Classic, off turn, in `drawnDecision`, or while a chain is being collected → AC-15
+- [ ] With VoiceOver: on a starter pick "Start chain", then "Add to chain" on each next card (hear "Chain, 2 cards" and so on), then "Play chain": the cards fly in order. "Cancel chain" sends nothing → AC-16
+- [ ] The Blitz result panel shows "Longest chain" (1 if you played only singles); Classic has no such line → AC-17
+
+### Commands
+- [ ] `npx jest src/ui/match/__tests__/chainFeel.test.tsx src/render/table/__tests__/handChainFeel.test.tsx` → 29 pass → AC-11, AC-13 to AC-17
+
+### Value sourcing
+- BLITZ! lit: `view.hand.length` and `ChainMap.longestPlay` (`src/match/blitzRule.ts`, shared by the button and `tapBlitz`). Vary a 3 card hand with and without a run (AC-11)
+- Rival pips: `view.seats[i].meter` (AC-13)
+- Feedback tier and origin: `cardsPlayed.cards.length` and its `seat`; yours rises from the discard, a rival's from its chip (AC-14)
+- Chain hint: `ChainMap.starters` (AC-15)
+- Result line: `matchOver` stats `longestChain` for seat 0, null in Classic (AC-17)
+
+### Coverage after task 4
+- AC-11, AC-13 to AC-17: built and unit tested, device checks above still owed
+- AC-22, AC-23: task 5

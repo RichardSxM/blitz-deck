@@ -2,7 +2,8 @@
  * The table: a deep indigo radial gradient, a faint grid and a soft vignette, drawn in one
  * retained Skia canvas behind the cards. Colors come only from the theme (AC-12).
  * `gridShimmer` slowly breathes the grid's opacity on the UI thread (off on the low tier
- * and under Reduce Motion).
+ * and under Reduce Motion). `edgeFlash` (0 to 1, driven on the UI thread) ramps the vignette
+ * to Hot Magenta for a 4+ card chain (spec 0007, AC-14).
  */
 import {
   Canvas,
@@ -22,9 +23,10 @@ import {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 
-import { useMotion, useScale, type Theme } from '@/ui/theme';
+import { color, useMotion, useScale, type Theme } from '@/ui/theme';
 
 const GRID_STEP = 32; // design units
 
@@ -41,7 +43,15 @@ function gridPath(width: number, height: number, step: number): SkPath {
   return builder.build();
 }
 
-export function TableBackground({ theme, gridShimmer }: { theme: Theme; gridShimmer: boolean }) {
+export function TableBackground({
+  theme,
+  gridShimmer,
+  edgeFlash,
+}: {
+  theme: Theme;
+  gridShimmer: boolean;
+  edgeFlash?: SharedValue<number>;
+}) {
   const { width, height } = useWindowDimensions();
   const scale = useScale();
   const motion = useMotion();
@@ -86,6 +96,18 @@ export function TableBackground({ theme, gridShimmer }: { theme: Theme; gridShim
           positions={[0, 0.55, 1]}
         />
       </Rect>
+      {edgeFlash && (
+        <Group opacity={edgeFlash}>
+          <Rect x={0} y={0} width={width} height={height}>
+            <RadialGradient
+              c={center}
+              r={reach}
+              colors={['transparent', 'transparent', color.card.a.base]}
+              positions={[0, 0.55, 1]}
+            />
+          </Rect>
+        </Group>
+      )}
     </Canvas>
   );
 }

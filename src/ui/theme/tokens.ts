@@ -112,6 +112,42 @@ export const hand = {
   cancelDrop: 36,
 } as const;
 
+/**
+ * Combo chain feel (spec 0007, AC-13 to AC-15). Tier arrays run 2 cards, 3 cards, 4 or more.
+ * Starting values, tuned on device.
+ */
+export const chain = {
+  /** A chain's cards leave the hand this far apart, in ms. Mirrors `CHAIN_STAGGER_MS` (budget.ts). */
+  stagger: 90,
+  /** Callout scale per tier. */
+  calloutScale: [1, 1.25, 1.5],
+  /** An opponent's callout and particles, as a share of yours. */
+  opponentScale: 0.6,
+  /** Particles per tier, as a share of the win burst's count for the effects tier. */
+  particleShare: [0, 0.35, 1],
+  /** The 4+ table edge flash: a ramp of the vignette to Hot Magenta and back, in ms. */
+  edgeFlashMs: 200,
+  /** How strong the Magenta edge gets at the flash's peak. */
+  edgeFlashPeak: 0.7,
+  /** The starter hint (AC-15): a dashed "linked" edge this far outside the card, this thick. */
+  hintGap: 4,
+  hintStroke: 1.5,
+  /** One pip on a rival's chip (AC-13): diameter and gap. */
+  pip: 6,
+  pipGap: 3,
+} as const satisfies {
+  stagger: number;
+  calloutScale: readonly [number, number, number];
+  opponentScale: number;
+  particleShare: readonly [number, number, number];
+  edgeFlashMs: number;
+  edgeFlashPeak: number;
+  hintGap: number;
+  hintStroke: number;
+  pip: number;
+  pipGap: number;
+};
+
 /** Opponents on the match table (spec 0004). */
 export const opponent = {
   /** Most card backs shown in an opponent's fan. */
@@ -258,6 +294,9 @@ export const names = {
     missedBlitz: 'Missed BLITZ!',
     reshuffle: 'Reshuffle!',
   },
+  /** Chain callouts (spec 0007, AC-14). `{n}` is the chain's card count. */
+  combo: 'COMBO x{n}',
+  blitzChain: 'BLITZ CHAIN x{n}',
 } as const satisfies {
   color: Record<CardColor, string>;
   face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
@@ -267,6 +306,8 @@ export const names = {
     'block' | 'flip' | 'stackPrefix' | 'colorSuffix' | 'blitz' | 'missedBlitz' | 'reshuffle',
     string
   >;
+  combo: string;
+  blitzChain: string;
 };
 
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
@@ -280,6 +321,7 @@ export const tokens = {
   radius,
   size,
   hand,
+  chain,
   opponent,
   cardState,
   playablePulse,

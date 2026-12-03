@@ -24,6 +24,8 @@ export interface ResultRow {
 export interface ResultSummary {
   rows: ResultRow[];
   you: { cardsPlayed: number; stacksPassed: number; blitzMisses: number };
+  /** Your longest play, from `matchOver` stats (spec 0007, AC-17). Null in Classic. */
+  longestChain: number | null;
   matchTimeMs: number;
   turnCount: number;
   reason: MatchEndReason;

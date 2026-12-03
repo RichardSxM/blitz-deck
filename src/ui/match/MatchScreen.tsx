@@ -7,6 +7,7 @@
  */
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { MatchRunner } from '@/match/runner';
@@ -20,10 +21,12 @@ import { useMatchStore } from '@/stores/matchStore';
 import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
 import { PlayerChip } from '@/ui/PlayerChip';
-import { space, useScale, useTheme } from '@/ui/theme';
+import { space, useScale, useStore, useTheme } from '@/ui/theme';
 
 import { BlitzButton } from './BlitzButton';
 import { Callouts } from './Callouts';
+import { ChainFeedback } from './ChainFeedback';
+import { meterGlow } from './chainFx';
 import { ColorPicker } from './ColorPicker';
 import { ErrorPanel } from './ErrorPanel';
 import { HudOverlay, HudUnderlay } from './Hud';
@@ -107,10 +110,11 @@ function YourMeter() {
   const blitz = useMatchStore((s) => s.mode === 'blitz');
   const value = useMatchStore((s) => s.view?.meter ?? 0);
   const max = useMatchStore((s) => s.view?.rules.meterMax ?? 0);
+  const glowKey = useStore(meterGlow)[0] ?? 0;
   if (!blitz || max <= 0) return null;
   return (
     <View style={{ width: METER_WIDTH * scale }}>
-      <BlitzMeter value={value} max={max} testID="blitz-meter" />
+      <BlitzMeter value={value} max={max} glowKey={glowKey} testID="blitz-meter" />
     </View>
   );
 }
@@ -119,6 +123,8 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
   const scale = useScale();
   const theme = useTheme();
   const fx = useEffects();
+  /** The 4+ chain edge flash (spec 0007, AC-14): `ChainFeedback` drives it, the table draws it. */
+  const edgeFlash = useSharedValue(0);
 
   useMatchLifecycle(runner, onHome);
 
@@ -128,7 +134,7 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.table.bg }]} testID="match-screen">
-      <TableBackground theme={theme} gridShimmer={fx.gridShimmer} />
+      <TableBackground theme={theme} gridShimmer={fx.gridShimmer} edgeFlash={edgeFlash} />
       <JankMonitor onStats={onJankStats} />
       <SafeAreaView style={styles.safe}>
         <View
@@ -138,6 +144,7 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           <HudUnderlay />
           <Table runner={runner} />
           <HudOverlay />
+          <ChainFeedback runner={runner} edgeFlash={edgeFlash} />
           <Callouts runner={runner} />
           <TurnBanner />
           <ActionRow runner={runner} />

@@ -8,9 +8,20 @@
  *   playable  outline 2.5, glow 0.85 with a slow pulse (off under Reduce Motion)
  *   selected  lifted 14 and scaled 1.06, outline 2.5, glow 1.0
  *   disabled  outline 1, body opacity 0.45, glow 0.2
+ *
+ * `hint` adds the chain starter edge (spec 0007, AC-15): a dashed "linked" tube in the card's
+ * color just outside its outline, riding the same lift. The accessibility action props pass
+ * through to the card's accessible element (chain actions, AC-16).
  */
 import { useEffect } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -25,7 +36,9 @@ import { cardOf, type CardId, type Color } from '@/engine';
 import {
   animateTo,
   cardState,
+  chain,
   color,
+  glow,
   playablePulse,
   radius,
   size as sizes,
@@ -52,9 +65,24 @@ export interface CardProps {
   style?: StyleProp<AnimatedStyle<ViewStyle>>;
   /** Required. Face up cards use `card-<id>`. */
   testID: string;
+  /** Show the chain starter edge (spec 0007, AC-15). */
+  hint?: boolean;
+  accessibilityActions?: readonly AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }
 
-export function Card({ cardId, faceUp, size, state, chosenColor, style, testID }: CardProps) {
+export function Card({
+  cardId,
+  faceUp,
+  size,
+  state,
+  chosenColor,
+  style,
+  testID,
+  hint = false,
+  accessibilityActions,
+  onAccessibilityAction,
+}: CardProps) {
   const card = cardOf(cardId);
   const scale = useScale();
   const theme = useTheme();
@@ -105,9 +133,30 @@ export function Card({ cardId, faceUp, size, state, chosenColor, style, testID }
       accessibilityRole={interactive ? 'button' : 'image'}
       accessibilityLabel={spokenLabel(faceUp ? card : null, chosenColor)}
       accessibilityState={{ selected: state === 'selected', disabled: state === 'disabled' }}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
     >
       <Animated.View style={[StyleSheet.absoluteFill, liftStyle]}>
         <CardGlow size={size} tint={accent} intensity={glowLevel} />
+        {hint && (
+          <View
+            pointerEvents="none"
+            testID={`${testID}-chain-hint`}
+            style={[
+              styles.hint,
+              {
+                top: -chain.hintGap * scale,
+                bottom: -chain.hintGap * scale,
+                left: -chain.hintGap * scale,
+                right: -chain.hintGap * scale,
+                borderRadius: (radius.card[size] + chain.hintGap) * scale,
+                borderWidth: chain.hintStroke * scale,
+                borderColor: accent,
+                boxShadow: `0px 0px ${glow.textShadowRadius[size] * scale}px ${accent}`,
+              },
+            ]}
+          />
+        )}
         <View
           style={[
             styles.body,
@@ -133,4 +182,5 @@ export function Card({ cardId, faceUp, size, state, chosenColor, style, testID }
 
 const styles = StyleSheet.create({
   body: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  hint: { position: 'absolute', borderStyle: 'dashed' },
 });
