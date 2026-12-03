@@ -19,7 +19,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 4 | Design system & neon UI foundation | Foundation | done |
 | 5 | Match table | Release 1 | in-progress |
 | 6 | Bot opponents | Release 1 | done |
-| 7 | Home & match setup | Release 1 | planned |
+| 7 | Home & match setup | Release 1 | in-progress |
 | 8 | Combo chains & Blitz Meter | Release 2 | planned |
 | 9 | Characters & Blitz Powers | Release 2 | planned |
 | 10 | Slam-In | Release 2 | planned |
@@ -111,10 +111,18 @@ spec [0005](../specs/0005-bot-opponents/index.md) · code in `src/bots/`, `src/m
 - [x] Verify it: `/check verify bot opponents` · 2026-12-03: all 17 command and value steps run by the agent and passing (arena 7 of 7, 115 other tests, `pnpm check`, starter grep clean); the 11 iPhone steps run by you on the dev build and reported passing; the 2 seat and junk difficulty routes covered by `paramsBudget.test.ts` since deep links would not open
 - [x] Test it: `/test bot opponents` · 2026-12-03: 531 of 531 tests passing outside the arena (arena 7 of 7 and the fingerprint measure passing too), `pnpm check` clean; added Nova's Wild +4 hold (AC-6), Pixel's odd draws and keeps (AC-7), the starter import scan (AC-15) and the Home dev buttons in both variants (AC-2)
 
-### 7. Home & match setup
+### 7. Home & match setup · in-progress
 Branded home screen with Play, plus quick setup (number of bots, difficulty) that drops you into a match.
 **Done when:** you go from app launch to a dealt match in two taps or fewer.
+spec [0006](../specs/0006-home-match-setup.md)
+- [x] Design it (spec): `/architect home & match setup`
 - [ ] Build it: `/develop home & match setup`
+  - [ ] Setup store and chips: `setupStore`, `ChoiceChips`, difficulty words, gallery entry, pause overlay switch (AC-2, AC-3, AC-5, AC-9)
+  - [ ] Home screen: hero fan, chip rows, hint, Play with the focus guard, thin route, dev block in a ScrollView, home tests updated (AC-1, AC-3 to AC-6, AC-8, AC-9)
+  - [ ] Entrance motion: once per process fan in, wordmark fade, Reduce Motion fade (AC-7)
+  - [ ] Device check: `e2e/home.yaml`, iPhone run, SE layout in a simulator (AC-1, AC-4, AC-5, AC-7)
+- [ ] Verify it: `/check verify home & match setup`
+- [ ] Test it: `/test home & match setup`
 
 ## Release 2: The twists (what makes it Blitz Deck)
 
