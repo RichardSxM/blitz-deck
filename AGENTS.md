@@ -43,6 +43,8 @@ Run lint and typecheck before declaring any task done.
 
 Project scripts: `pnpm check` runs lint (zero warnings allowed), the Prettier check and the typecheck. `pnpm format` and `pnpm lint:fix` fix what they can. A husky `pre-commit` hook runs lint-staged and the typecheck on every commit.
 
+Tests: `pnpm test` runs Jest (jest-expo, RNTL, fast-check; tests in `__tests__/` beside the source, helpers in `__tests__/support/`). The bot arena suites (`arena.test`, `arenaMeasure`) take about a minute; skip them while iterating with `npx jest src --testPathIgnorePatterns /__tests__/support/ /bots/__tests__/arena`. Maestro flows live in `e2e/` and need a dev build.
+
 ## Git
 
 - integration: on
@@ -74,6 +76,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - Per frame motion, particles and gestures run in worklets on the UI thread. React state and Zustand never drive frames.
 - Routes in `src/app/` stay thin; native SDKs are wrapped in `src/services/`. Import with the `@/` alias (`@/*` → `src/*`). Dev only screens redirect away in the production variant.
 - Every interactive control gets a `testID` and an accessibility role (Maestro targets `testID`). Never commit `SENTRY_AUTH_TOKEN`.
+- Design system: build all UI to [`docs/DESIGN.md`](docs/DESIGN.md) (art direction and the product bar); token values live in `src/ui/theme/tokens.ts`, and a drift test keeps the two in step.
 
 ## Agent skills
 
@@ -85,6 +88,10 @@ Docs: https://docs.expo.dev/eas/index.md
 - [sentry-sdk-setup](.agents/skills/sentry-sdk-setup/): `getsentry/sentry-for-ai`, Sentry setup for React Native
 - [react-native-skia](.agents/skills/react-native-skia/): `tristanmanchester/agent-skills` (community), Skia canvas, Atlas, profiling
 - [reanimated-skia-performance](.agents/skills/reanimated-skia-performance/): `andreev-danila/skills` (community), worklets and jank diagnosis. Written for Reanimated 4.8 / worklets 0.14 / Skia v3: use only what fits the installed 4.7 / 0.13 / Skia 2.14
+- [expo-animation](.agents/skills/expo-animation/): `expo/skills`, Reanimated, Gesture Handler and haptics motion decisions
+- [impeccable](.agents/skills/impeccable/): `pbakaus/impeccable` (community), design critique, audit and polish (used for the DESIGN.md sign off)
+- [game-ui-ux](.agents/skills/game-ui-ux/): `gamedev-skills/awesome-gamedev-agent-skills` (community), game HUD and menu layout, safe areas, accessibility minimums
+- [mobile-app-ui-design](.agents/skills/mobile-app-ui-design/): `ceorkm/mobile-app-ui-design` (community), mobile screen and flow design conventions
 
 Declined: limrun-maestro-testing
 MCP servers: expo (connected), sentry (connected), maestro (connected)
