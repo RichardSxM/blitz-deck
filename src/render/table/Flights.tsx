@@ -25,7 +25,7 @@ function FlightCard({ flight }: { flight: Flight }) {
     const duration = Math.max(16, flight.endMs - Math.max(flight.startMs, now));
     return { delay, duration };
   });
-  const visibleAtStart = timing.delay === 0;
+  const visibleAtStart = timing.delay === 0 || flight.visibleBeforeStart === true;
 
   useEffect(() => {
     const config = { ...motion.timing('base'), duration: timing.duration };

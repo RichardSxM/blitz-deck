@@ -91,3 +91,25 @@ describe('chain flights (AC-10)', () => {
     expect(first.at(-1)?.endMs).toBeLessThanOrEqual(start + (b.durations[0] ?? 0) + 1e-6);
   });
 });
+
+// Your chain's cards leave the hand when the view publishes, so a delayed flight must show at its
+// hand slot until it starts, or the card blinks out for up to 270 ms. A rival's waiting card would
+// sit on its chip, so it stays hidden until it starts.
+describe('waiting chain cards (AC-10)', () => {
+  const playedBy = (seat: number, cards: CardId[]): FilteredEvent =>
+    ({ type: 'cardsPlayed', seat, cards, at: 0 }) as unknown as FilteredEvent;
+
+  it('keeps your own waiting cards in view at their hand slot', () => {
+    const { timeline } = makeTimeline();
+    timeline.ingest(batch([playedBy(0, [10, 11, 12, 13])]));
+    const flights = timeline.store.get().flights.filter((f) => f.cardId !== null);
+    expect(flights.map((f) => f.visibleBeforeStart)).toEqual([true, true, true, true]);
+  });
+
+  it('keeps a rival chain hidden until each card starts', () => {
+    const { timeline } = makeTimeline();
+    timeline.ingest(batch([playedBy(2, [10, 11, 12, 13])]));
+    const flights = timeline.store.get().flights.filter((f) => f.cardId !== null);
+    expect(flights.map((f) => f.visibleBeforeStart ?? false)).toEqual([false, false, false, false]);
+  });
+});

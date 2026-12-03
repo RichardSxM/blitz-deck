@@ -1,10 +1,11 @@
 // Spec 0007, AC-6 to AC-8: the hand's slide. Press a playable card and move sideways to start a
 // chain, pass over cards to collect what the chain map allows, back up to drop the last, lift to
 // play in collected order, or drop below the front row to cancel. Classic has no slide.
-import { act, render } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { useEffect, type ReactElement } from 'react';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import * as Worklets from 'react-native-worklets';
 
 import {
   builtTwists,
@@ -202,6 +203,54 @@ describe('slide to chain (AC-6, AC-7)', () => {
     const { runner, at } = await mount(false);
     await act(async () => slide([at.get(A5)!, at.get(A6)!]));
     expect(runner.playChain).not.toHaveBeenCalled();
+  });
+});
+
+describe('a late update from the UI thread (AC-7)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('drops a chain update queued before your hand changed', async () => {
+    // Worklets capture `scheduleOnRN` when the hand renders, so spy before the first render.
+    // Calls pass through until `hold` is on, then wait, as if the JS thread were busy.
+    const pass = Worklets.scheduleOnRN;
+    const queued: { fn: (...a: unknown[]) => void; args: unknown[] }[] = [];
+    let hold = false;
+    jest.spyOn(Worklets, 'scheduleOnRN').mockImplementation(((
+      fn: (...a: unknown[]) => void,
+      ...args: unknown[]
+    ) => {
+      if (hold) queued.push({ fn, args });
+      else pass(fn, ...args);
+    }) as typeof Worklets.scheduleOnRN);
+
+    const hand = [A5, A6, A7, B9];
+    const s = setup(hand);
+    await render(inRoot(<Hand runner={s.runner} timeline={s.timeline} />));
+    await publish(yourTurn(hand));
+    const at = pointsFor(hand);
+
+    hold = true;
+    await act(async () => slide([at.get(A5)!, at.get(A6)!]));
+    hold = false;
+    // The first two calls with ids grew the chain: [A5], then [A5, A6]. The lift comes after.
+    const growing = queued
+      .filter((q) => Array.isArray(q.args[0]) && (q.args[0] as unknown[]).length > 0)
+      .slice(0, 2);
+    expect(growing.map((q) => q.args[0])).toEqual([[A5], [A5, A6]]);
+    expect(growing[0]!.fn).toBe(growing[1]!.fn);
+
+    // Your hand changes before those calls reach JS, then they arrive late.
+    const newHand = [A5, A6, A7, B9, card('c', 2)];
+    await publish(yourTurn(newHand));
+    await act(async () => {
+      for (const q of growing) q.fn(...q.args);
+    });
+
+    const actions = (id: CardId) =>
+      (
+        (screen.getByTestId(`card-${id}`).props.accessibilityActions ?? []) as { name: string }[]
+      ).map((a) => a.name);
+    expect(actions(A5)).toEqual(['startChain']);
   });
 });
 

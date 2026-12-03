@@ -321,11 +321,14 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const mapOn = chainMap !== null;
   const resetKey = `${view?.hand.join(',') ?? ''}|${stage ?? ''}|${mapOn}|${paused}`;
   const keyRef = useRef(resetKey);
+  /** The key the slide worklets stamp on each chain update, so a late one can be told apart. */
+  const keySV = useSharedValue(resetKey);
   useEffect(() => {
     keyRef.current = resetKey;
+    keySV.set(resetKey);
     chainSV.set(EMPTY);
     dead.set(1);
-  }, [resetKey, chainSV, dead]);
+  }, [resetKey, keySV, chainSV, dead]);
   // Drop a chain from an earlier key for good, so it cannot return when the key does (pause then
   // resume, or `choose` again with the same hand). Setting state while rendering is React's
   // pattern for resetting state when an input changes.
@@ -333,7 +336,11 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     setCollected({ key: resetKey, ids: EMPTY });
   }
   const chain = collected.key === resetKey ? collected.ids : EMPTY;
-  const setChain = (ids: readonly CardId[]) => setCollected({ key: keyRef.current, ids });
+  // An update queued on the UI thread can reach JS after the key moved on: drop it, or it would
+  // save the old chain under the new key (review minor, AC-7).
+  const setChain = (ids: readonly CardId[], key: string = keyRef.current) => {
+    if (key === keyRef.current) setCollected({ key, ids });
+  };
 
   const onLift = (ids: readonly CardId[]) => runner.playChain(ids, performance.now());
   const markSlid = () => {
@@ -362,7 +369,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       }
       const started = [first];
       chainSV.set(started);
-      scheduleOnRN(setChain, started);
+      scheduleOnRN(setChain, started, keySV.get());
     },
     onUpdate: (e) => {
       'worklet';
@@ -373,7 +380,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       if (y > cancelYSV.get()) {
         dead.set(1);
         chainSV.set(EMPTY);
-        scheduleOnRN(setChain, EMPTY);
+        scheduleOnRN(setChain, EMPTY, keySV.get());
         return;
       }
       const prev = chainSV.get();
@@ -381,7 +388,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       const next = slideStep(map, prev, hit, playableSV.get());
       if (next === prev) return;
       chainSV.set(next);
-      scheduleOnRN(setChain, next);
+      scheduleOnRN(setChain, next, keySV.get());
     },
     onDeactivate: (e) => {
       'worklet';
@@ -389,7 +396,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       chainSV.set(EMPTY);
       if (!e.canceled && dead.get() === 0 && collected.length > 0) scheduleOnRN(onLift, collected);
       dead.set(1);
-      scheduleOnRN(setChain, EMPTY);
+      scheduleOnRN(setChain, EMPTY, keySV.get());
     },
   });
 

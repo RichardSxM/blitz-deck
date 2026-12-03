@@ -28,6 +28,11 @@ export interface Flight {
   /** Wall clock (`performance.now()`) the flight starts and lands. */
   startMs: number;
   endMs: number;
+  /**
+   * Shown at `from` while it waits to start. Your chain's cards have already left the hand, so
+   * they wait in view at their slot (spec 0007, AC-10); other delayed flights stay hidden.
+   */
+  visibleBeforeStart?: boolean;
 }
 
 /** A card flying into your hand: the hand card itself makes the trip when it mounts. */
@@ -241,6 +246,7 @@ export function createTimeline(deps: TimelineDeps): Timeline {
             endMs: startMs + flightMs,
           };
           if (chosen) flight.chosenColor = chosen;
+          if (mine) flight.visibleBeforeStart = true;
           if (!mine) later(startMs - deps.now(), () => bumpCount(event.seat, -1));
           fly(flight, () => land(card, chosen ?? null));
         });
