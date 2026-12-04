@@ -3,6 +3,7 @@
 import { drawLineup } from '@/bots/roster';
 import type { Policy } from '@/engine';
 
+import { resolveCharacters } from '../characters';
 import { makeHarness, playUntil } from './support/harness';
 
 let mockBroken: 'illegal' | 'pass' | false = false;
@@ -46,6 +47,8 @@ describe('a rejected bot move (AC-14)', () => {
       seed: 31,
       difficulty: 'normal',
       lineup: drawLineup(31, 3),
+      character: 'random',
+      characters: [null, null, null, null],
     });
     expect(context.moves.length).toBeGreaterThan(0);
     expect(error.message).toMatch(/rejected/);
@@ -70,6 +73,20 @@ describe('a rejected bot move (AC-14)', () => {
       difficulty: 'hard',
       lineup: ['pixel', 'pixel', 'volt'],
     });
+  });
+
+  it('reports your Blitz pick and the resolved characters (spec 0008, AC-11)', () => {
+    const lineup = ['volt', 'nova', 'pixel'] as const;
+    const h = makeHarness({ seed: 31, mode: 'blitz', character: 'glitch', lineup: [...lineup] });
+    h.runner.start();
+    mockBroken = 'illegal';
+    playUntil(h, () => h.store.getState().status === 'error', { maxMs: 60_000 });
+
+    expect(h.reports).toHaveLength(1);
+    const { setup } = h.reports[0]!.context;
+    expect(setup).toMatchObject({ mode: 'blitz', character: 'glitch' });
+    expect(setup.characters).toEqual(resolveCharacters(31, 'blitz', 'glitch', [...lineup]));
+    expect(setup.characters?.[0]).toBe('glitch');
   });
 
   it('a human move the engine rejects only shakes and leaves a breadcrumb', () => {

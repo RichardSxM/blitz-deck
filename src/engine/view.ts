@@ -1,9 +1,11 @@
 // The read side: `view` (AC-14), `legalPlays` and `chainNext` (AC-18). All read only.
 // Every array in a view is a fresh copy, so a caller can never mutate the match state.
 
+import { CHARACTERS } from './characters';
 import { isChainShape } from './rules/chains';
 import { cloneJson, topOf } from './rules/context';
 import { singlePlayError } from './rules/classic';
+import { inputFromView, POWERS, powerHints } from './rules/powers';
 import type { CardId, LegalPlays, MatchState, PlayerView, Seat } from './types';
 
 /** What one seat may see. Never another seat's cards, the draw order, the RNG or others' claims. */
@@ -26,12 +28,16 @@ export function view(state: MatchState, seat: Seat): PlayerView {
     calledBlitz: own.calledBlitz,
     characterId: own.characterId,
     meter: own.meter,
+    frozen: own.frozen,
+    shielded: own.shield > 0,
     seats: state.seats.map((s) => ({
       handCount: s.hand.length,
       meter: s.meter,
       powerArmed: state.rules.twists.meter && s.characterId !== null && s.meter >= meterMax,
       calledBlitz: s.calledBlitz,
       characterId: s.characterId,
+      frozen: s.frozen,
+      shielded: s.shield > 0,
     })),
     topCard: topOf(state),
     activeColor: state.activeColor,
@@ -57,26 +63,30 @@ export function view(state: MatchState, seat: Seat): PlayerView {
   };
 }
 
-const NOTHING: LegalPlays = {
+/** Fresh every call, so no caller shares an array with another. */
+const nothing = (): LegalPlays => ({
   playable: [],
   canDraw: false,
   canKeep: false,
   canCallBlitz: false,
   slammable: null,
   canFirePower: false,
-};
+  powerTargets: [],
+  powerCards: [],
+  fireBlock: null,
+});
 
 /** Hints for one seat, from its view. `apply` accepts exactly these single plays (AC-18). */
 export function legalPlays(v: PlayerView): LegalPlays {
-  if (v.phase === 'over') return { ...NOTHING, playable: [] };
+  if (v.phase === 'over') return nothing();
   const canCallBlitz = v.hand.length === 1 && !v.calledBlitz;
   const myTurn = v.current === v.seat;
   if (!myTurn || v.turn.stage === 'awaitingSettle') {
-    return { ...NOTHING, playable: [], canCallBlitz };
+    return { ...nothing(), canCallBlitz };
   }
   if (v.turn.stage === 'drawnDecision') {
     return {
-      ...NOTHING,
+      ...nothing(),
       playable: v.drawnCard === null ? [] : [v.drawnCard],
       canKeep: true,
       canCallBlitz,
@@ -85,11 +95,18 @@ export function legalPlays(v: PlayerView): LegalPlays {
   const playable = v.hand.filter(
     (id) => singlePlayError(id, v.topCard, v.activeColor, v.penalty) === null,
   );
-  // The meter (#8, AC-20): a full meter with a character fires on your own choosing turn.
-  const canFirePower =
-    v.rules.twists.meter && v.characterId !== null && v.meter >= v.rules.meterMax;
   // Slam-In (#10) fills `slammable`.
-  return { ...NOTHING, playable, canDraw: true, canCallBlitz, canFirePower };
+  const legal: LegalPlays = { ...nothing(), playable, canDraw: true, canCallBlitz };
+  // Powers (spec 0008 AC-2): a full meter with a character fires on your own choosing turn,
+  // when the power has something to act on; else `fireBlock` says why not.
+  if (v.rules.twists.meter && v.characterId !== null && v.meter >= v.rules.meterMax) {
+    const hints = powerHints(POWERS[CHARACTERS[v.characterId].powerId], inputFromView(v));
+    legal.canFirePower = hints.canFire;
+    legal.powerTargets = hints.powerTargets;
+    legal.powerCards = hints.powerCards;
+    legal.fireBlock = hints.fireBlock;
+  }
+  return legal;
 }
 
 /**

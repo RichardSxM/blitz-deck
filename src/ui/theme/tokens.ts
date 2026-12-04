@@ -8,7 +8,7 @@
  *  - All sizes are design units: the 390 × 844 design space (spec 0001), scaled by `useScale()`.
  *  - Pure data only: no React, no React Native, so tests and config can import it anywhere.
  */
-import type { ActionFace, Color, WildFace } from '@/engine';
+import type { ActionFace, CharacterId, Color, FireBlock, PowerId, WildFace } from '@/engine';
 
 export type CardColor = Color;
 export type CardSize = 'sm' | 'md' | 'lg';
@@ -310,6 +310,132 @@ export const names = {
   blitzChain: string;
 };
 
+/** A character's looks (spec 0008, Data model sketch). Rules live in the engine's `CHARACTERS`. */
+export interface CharacterLook {
+  name: string;
+  powerName: string;
+  /** One line, shown in the picker and the rival info card. */
+  powerText: string;
+  /** A palette color, never a new hex. */
+  color: string;
+  icon: 'Snowflake' | 'Fire' | 'HandGrabbing' | 'ShieldChevron' | 'Shuffle';
+}
+
+/** Every character's looks, plus Random's (spec 0008 AC-9, AC-10). Names change in one line. */
+export const characters = {
+  random: {
+    name: 'Random',
+    powerName: 'Surprise',
+    powerText: 'A surprise every match',
+    color: color.ui.ink,
+    icon: 'Shuffle',
+  },
+  frostbyte: {
+    name: 'Frostbyte',
+    powerName: 'Freeze',
+    powerText: "Skip a rival's next turn",
+    color: color.card.b.base,
+    icon: 'Snowflake',
+  },
+  ember: {
+    name: 'Ember',
+    powerName: 'Wildfire',
+    powerText: 'Burn up to 2 cards of the active color',
+    color: color.card.d.base,
+    icon: 'Fire',
+  },
+  glitch: {
+    name: 'Glitch',
+    powerName: 'Steal',
+    powerText: "Take a rival's meter",
+    color: color.card.a.base,
+    icon: 'HandGrabbing',
+  },
+  aegis: {
+    name: 'Aegis',
+    powerName: 'Shield',
+    powerText: 'Bounce the next stack and block powers',
+    color: color.card.c.base,
+    icon: 'ShieldChevron',
+  },
+} as const satisfies Record<CharacterId | 'random', CharacterLook>;
+
+/** Power words for the fire control and aim mode (spec 0008 AC-12, AC-13, AC-17). */
+export const powerWords = {
+  /** The reason line under a dim full meter, shown for `reasonLineMs`. */
+  fireBlock: {
+    noTarget: 'No rival to hit',
+    noCards: 'No cards of this color',
+    shielded: 'Shield already up',
+  },
+  reasonLineMs: 1500,
+  blitzOnly: 'Characters are Blitz only',
+  /** `{power}` is the power's name. */
+  fire: 'Fire {power}',
+  target: 'Target with {power}',
+  burn: 'Burn',
+  unburn: 'Unburn',
+  shieldUp: 'Shield up',
+  back: 'Back',
+  /** Announced as aim mode opens, and shown as its prompt. */
+  prompt: {
+    freeze: '{power}, choose a rival',
+    steal: '{power}, choose a rival',
+    wildfire: '{power}, choose up to 2 cards',
+    shield: '{power}, confirm',
+  },
+  cancelled: 'Power cancelled',
+  /** The cut in banner's words: the power's name in caps. */
+  fired: '{power}!',
+  /** Screen reader fire lines (AC-14): `{who}` is the firer, "You" for you. */
+  firedAt: '{who} fired {power} at {target}',
+  firedSelf: '{who} fired {power}',
+  you: 'you',
+  /** The result panel line (AC-18). */
+  powersFired: 'Powers fired',
+  /** Rival info card (AC-16). */
+  infoLabel: '{name}, {character}, {power}: {text}',
+} as const satisfies {
+  fireBlock: Record<FireBlock, string>;
+  reasonLineMs: number;
+  blitzOnly: string;
+  fire: string;
+  target: string;
+  burn: string;
+  unburn: string;
+  shieldUp: string;
+  back: string;
+  prompt: Record<PowerId, string>;
+  cancelled: string;
+  fired: string;
+  firedAt: string;
+  firedSelf: string;
+  you: string;
+  powersFired: string;
+  infoLabel: string;
+};
+
+/**
+ * Power feel timings (spec 0008 AC-14, AC-16). The cut in and the landing effect share the
+ * `powerFired` budget (1000 ms); the bounce owns `penaltyBounced` (600 ms).
+ */
+export const powerFx = {
+  cutInMs: 500,
+  effectMs: 500,
+  bounceMs: 600,
+  /** The ice shatter, inside the freeze skip's own budget. */
+  shatterMs: 300,
+  infoHoldMs: 400,
+  infoMs: 3000,
+  /** Emblem size on the banner, and the overlays' reach past a chip's edge. */
+  bannerEmblem: 40,
+  overlayPad: 5,
+  /** Shards, embers and streamed cells per effect, before the particle budget trims them. */
+  shards: 8,
+  embers: 10,
+  cells: 5,
+} as const;
+
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
 export const neutral = { white: '#ffffff', black: '#000000' } as const;
 
@@ -332,5 +458,8 @@ export const tokens = {
   jank,
   themes,
   names,
+  characters,
+  powerWords,
+  powerFx,
   neutral,
 } as const;

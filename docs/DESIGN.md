@@ -212,16 +212,40 @@ Indigo Surface with a 1 unit Violet Edge and an 18 radius. No blur, no shadow. A
 ### Blitz Meter
 A row of segments, one per step up to the match's `meterMax`. Cells light Magenta one by one (staggered 40 ms), the bar's glow rises with the fill, and it pulses when full. When one of your chains lands, the bar plays one beat of that full pulse. Screen readers hear "Blitz meter, 3 of 5" with a progress value. Shown in Blitz only; Classic has no meter.
 
+### Character Emblem (spec 0008)
+A round badge for a character: a ring in the character's color, its Phosphor icon filled inside, and a soft glow baked in (a static shadow, no animation). Sizes: 20 on chips, 24 on the info card, 28 beside your meter, 32 on the Home tile, 40 on the cut in banner. `dim` lowers it when the power cannot fire. Always hidden from screen readers; the element it sits in names the character.
+
+| Character | Power | Color | Icon | One line |
+|---|---|---|---|---|
+| Random | (a surprise) | Ink | Shuffle | A surprise every match |
+| Frostbyte | Freeze | Cyan | Snowflake | Skip a rival's next turn |
+| Ember | Wildfire | Amber | Fire | Burn up to 2 cards of the active color |
+| Glitch | Steal | Magenta | HandGrabbing | Take a rival's meter |
+| Aegis | Shield | Lime | ShieldChevron | Bounce the next stack and block powers |
+
+### Character picker (spec 0008)
+On Home, a small **character tile** sits at the end of the Mode row: your emblem and the character's name, one line caption under the row with the power's one liner. In Classic the tile dims (0.45) and is disabled at the same size, and the caption reads "Characters are Blitz only". Tapping it opens a form sheet (detents 60% and full, grabber, 24 corner radius) with five radio rows, Random first, each at least 44 tall: emblem, name, power and its one liner. A tap picks and closes.
+
+### Fire Control and aim mode (spec 0008)
+Your emblem sits left of your Blitz Meter. When the meter is full and the power can fire, the pair becomes one button ("Fire Freeze"). A tap enters **aim mode** and sends nothing: an aim bar shows the prompt ("Freeze, choose a rival"), Back, and for Shield and Wildfire a confirm button ("Shield up", "Burn"). Valid rival chips glow in the power's color and become buttons; the rest dim to 0.4. Wildfire picks cards in your hand, up to the limit; cards that cannot burn dim. A full meter that cannot fire stays dim, and a tap shows its reason above it for 1500 ms ("No rival to hit").
+
 ### Player Chip
 A round pill with the player's name and card count. The active player gets a thicker Cyan outline, a glow and a turn marker, so whose turn it is never reads by color alone. The name scales and truncates; the count stays fixed in Inter tabular figures.
 
 In Blitz a rival's chip adds a **pip strip** under the name: `meterMax` pips of `chain.pip` (6), `chain.pipGap` (3) apart. Lit pips are filled Magenta with a small glow, the rest are hollow Violet Edge rings, so the fill reads by shape too. The strip pulses while full and plays one beat when that rival's chain lands. The label adds the meter: "Volt, Aggro, 5 cards, meter 3 of 5, their turn".
 
+With characters (spec 0008) a chip shows the seat's emblem (20) before the name, and its label adds the character and power and any status: "Volt, Aggro, Frostbyte, Freeze, 5 cards, meter 3 of 5, shielded, their turn". Statuses draw over the chip:
+
+- **Ice crust** (frozen): a Cyan edge with an inner frost glow and a small snowflake at the top right corner, until the skip. Your own ice runs along your hand's top edge instead.
+- **Hex ring** (shielded): a Lime hexagon outline with a wide soft stroke behind it, around the chip, until the shield goes. Your own ring sits around your meter.
+
+A long press (400 ms) on a rival's chip opens its **info card** below it: emblem, name, character and power, and the one liner, edged and glowing in the character's color. It closes on release or after 3 s. Screen readers get the same facts from the chip's label. Classic chips are unchanged.
+
 ### Badge
 A small filled pill in one of four tones (`brand` is the theme frame, then success, warn, danger), with Card Body text on top. One line, at most 160 wide.
 
 ### Icons
-Phosphor icons, each imported on its own: Pause, Play, X, ArrowLeft, GearSix, SpeakerHigh, SpeakerSlash, ArrowClockwise, Question, Trophy. Card icons are our own (see Shapes) and never come from Phosphor.
+Phosphor icons, each imported on its own: Pause, Play, X, ArrowLeft, GearSix, SpeakerHigh, SpeakerSlash, ArrowClockwise, Question, Trophy, and for characters Shuffle, Snowflake, Fire, HandGrabbing, ShieldChevron. Card icons are our own (see Shapes) and never come from Phosphor.
 
 ## Motion
 
@@ -270,6 +294,24 @@ Every play of 2 or more cards escalates by tier. It starts as the chain's last c
 - **Reduce Motion**: every tier is a short fade in place. No pop, no rise, no particles, no flash. The meter beat stays (it is a fade).
 - A chain's cards leave `chain.stagger` (90) ms apart, the same value the runner budgets with.
 
+### Blitz Powers (spec 0008)
+
+Every fire, yours or a rival's, plays in the `powerFired` budget (1000 ms): the cut in, then the landing.
+
+| Moment | Time (`powerFx`) | What you see |
+|---|---|---|
+| Cut in banner | `cutInMs` 500 | A band across the table at the turn banner's height, edged and glowing in the character's color, with the emblem (40) and the power in caps ("FREEZE!"). It slides in from the left, holds, and leaves to the right, skewed a little. |
+| Freeze lands | `effectMs` 500 | The ice crust forms on the target's chip (or your hand's top edge). |
+| Wildfire lands | `effectMs` 500 | The burned cards fly from the hand to the discard in an Amber flame wash, shrinking as they tuck under the top card. |
+| Steal lands | `effectMs` 500 | `powerFx.cells` (5) Magenta cells arc from the target's chip to the firer's meter, staggered. |
+| Shield lands | `effectMs` 500 | The hex ring rises into place around the firer. |
+| Freeze skip | `shatterMs` 300 | The ice shatters: `powerFx.shards` (8) shards fly out and fade, inside the skip's own budget. |
+| Bounce | `bounceMs` 600 | The hex ring flashes and fades while a "+N" stack badge slides from the shielded seat to the next one. |
+
+- Shards and streamed cells follow the effect tier: with no particle budget (Reduce Motion) there are no shards and a single cell. Everything runs on the UI thread.
+- **Reduce Motion**: the banner fades in place, overlays fade without rising or growing, and flights jump to their landing point and fade. Same budgets.
+- Each fire is announced politely: "Volt fired Freeze at you", "You fired Wildfire".
+
 ## Names
 
 Every color and action name a player sees or hears comes from the `names` tokens. The engine's internal face names never reach the screen.
@@ -292,6 +334,13 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | callout `reshuffle` | Reshuffle! | not spoken |
 | `combo` (2 or 3 cards) | COMBO x2, COMBO x3 | announced politely, with the rival's name |
 | `blitzChain` (4 or more) | BLITZ CHAIN x4 | announced politely, with the rival's name |
+
+| characters | Frostbyte, Ember, Glitch, Aegis (and Random) | same |
+| powers | Freeze, Wildfire, Steal, Shield | same |
+| fire banner | the power in caps and `!`, like FREEZE! | the fire line, like "Volt fired Freeze at you" |
+| fire reasons | No rival to hit, No cards of this color, Shield already up | shown on tap |
+| aim words | Fire Freeze, Target with Freeze, Burn, Unburn, Shield up, Back | same; Power cancelled is announced on Back |
+| result line | Powers fired | same |
 
 The last card call is always "BLITZ!". A test renders the whole Design Gallery and fails if any text or label says Skip, Reverse, Wild or Draw Two.
 

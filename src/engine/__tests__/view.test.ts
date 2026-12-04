@@ -62,6 +62,9 @@ describe('legalPlays (AC-18)', () => {
       canKeep: false,
       slammable: null,
       canFirePower: false,
+      powerTargets: [],
+      powerCards: [],
+      fireBlock: null,
     });
   });
 
@@ -73,6 +76,9 @@ describe('legalPlays (AC-18)', () => {
       canCallBlitz: false,
       slammable: null,
       canFirePower: false,
+      powerTargets: [],
+      powerCards: [],
+      fireBlock: null,
     });
     expect(legalPlays(view(table(), 2)).canCallBlitz).toBe(true);
   });

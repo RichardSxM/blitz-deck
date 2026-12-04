@@ -3,6 +3,7 @@
 // `ARENA_SEEDS` overrides the seed counts (default 2000 win rate, 1000 fingerprint seeds).
 
 import {
+  characterBalance,
   chainFingerprints,
   chainLead,
   fingerprints,
@@ -16,6 +17,8 @@ declare const process: { env: Record<string, string | undefined> };
 const enabled = process.env.ARENA_MEASURE === '1';
 /** `ARENA_MEASURE=blitz` runs only the Blitz chain sweep (spec 0007 AC-21). */
 const blitz = process.env.ARENA_MEASURE === 'blitz';
+/** `ARENA_MEASURE=powers` runs only the character balance sweep (spec 0008 AC-22). */
+const powers = process.env.ARENA_MEASURE === 'powers';
 const seeds = Number(process.env.ARENA_SEEDS ?? 0);
 
 (enabled ? describe : describe.skip)('arena measuring sweep', () => {
@@ -59,6 +62,18 @@ const seeds = Number(process.env.ARENA_SEEDS ?? 0);
           `nova numberChain ${chainLead(f, 'nova', 'numberChainShare').toFixed(2)}x`,
       );
     }
+    console.log(lines.join('\n'));
+  });
+});
+
+(powers ? describe : describe.skip)('character balance sweep (spec 0008 AC-22)', () => {
+  it('prints each character win rate and the fires per personality', () => {
+    const b = characterBalance(seeds || 1000, 'normal');
+    const lines = Object.entries(b.wins).map(
+      ([id, w]) => `${id}: ${((w / b.seeds) * 100).toFixed(1)}%`,
+    );
+    lines.push(`capped ${b.capped}, fires per match ${(b.fires / b.seeds).toFixed(2)}`);
+    for (const [id, by] of Object.entries(b.firesBy)) lines.push(`${id}: ${JSON.stringify(by)}`);
     console.log(lines.join('\n'));
   });
 });

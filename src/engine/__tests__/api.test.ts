@@ -39,8 +39,8 @@ describe('public engine API', () => {
     expect(ENGINE_VERSION).toBeGreaterThanOrEqual(1);
   });
 
-  it('lists exactly the 27 error codes the spec names', () => {
-    // covers: AC-12 (typed error codes)
+  it('lists exactly the 29 error codes the specs name', () => {
+    // covers: AC-12 (typed error codes); spec 0008 AC-2 adds NO_TARGET and BAD_POWER_ARGS
     expect([...ERROR_CODES].sort()).toEqual(
       [
         'MATCH_OVER',
@@ -68,6 +68,8 @@ describe('public engine API', () => {
         'MOVE_ALREADY_HELD',
         'METER_NOT_FULL',
         'NO_POWER',
+        'NO_TARGET',
+        'BAD_POWER_ARGS',
         'TWIST_DISABLED',
         'SETTLE_TOO_LATE',
       ].sort(),

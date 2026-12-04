@@ -1,15 +1,21 @@
 /**
  * `Icon`: UI control icons from Phosphor (MIT). Only the names below are allowed, and each is
- * imported on its own (never from the package root) so the bundle carries only these ten.
- * Decorative by default: the control around it carries the accessible label.
+ * imported on its own (never from the package root) so the bundle carries only these fifteen
+ * (the last five are the character emblems, spec 0008). Decorative by default: the control
+ * around it carries the accessible label.
  */
 import type { IconWeight } from 'phosphor-react-native';
 import { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+import { FireIcon } from 'phosphor-react-native/src/icons/Fire';
 import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
+import { HandGrabbingIcon } from 'phosphor-react-native/src/icons/HandGrabbing';
 import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 import { QuestionIcon } from 'phosphor-react-native/src/icons/Question';
+import { ShieldChevronIcon } from 'phosphor-react-native/src/icons/ShieldChevron';
+import { ShuffleIcon } from 'phosphor-react-native/src/icons/Shuffle';
+import { SnowflakeIcon } from 'phosphor-react-native/src/icons/Snowflake';
 import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
 import { SpeakerSlashIcon } from 'phosphor-react-native/src/icons/SpeakerSlash';
 import { TrophyIcon } from 'phosphor-react-native/src/icons/Trophy';
@@ -29,6 +35,11 @@ const ICONS = {
   ArrowClockwise: ArrowClockwiseIcon,
   Question: QuestionIcon,
   Trophy: TrophyIcon,
+  Snowflake: SnowflakeIcon,
+  Fire: FireIcon,
+  HandGrabbing: HandGrabbingIcon,
+  ShieldChevron: ShieldChevronIcon,
+  Shuffle: ShuffleIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

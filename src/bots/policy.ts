@@ -5,7 +5,16 @@
 // seeded stream it is handed, consumed in the documented order. With chains on (spec 0007),
 // chain candidates come from the engine's `chainNext`, so no run or set rule is copied here.
 
-import { cardOf, chainNext, COLORS, legalPlays, nextFloat, randInt } from '../engine';
+import {
+  burnLimit,
+  cardOf,
+  chainNext,
+  COLORS,
+  legalPlays,
+  nextFloat,
+  powerOf,
+  randInt,
+} from '../engine';
 import type {
   Card,
   CardId,
@@ -14,6 +23,7 @@ import type {
   PlayerView,
   PlayMove,
   Policy,
+  PowerArgs,
   RngState,
   Seat,
 } from '../engine';
@@ -317,6 +327,108 @@ export function scoreCandidates(id: BotId, difficulty: Difficulty, v: PlayerView
 }
 
 // ---------------------------------------------------------------------------
+// The fire step (spec 0008 AC-19, AC-20)
+
+/** One way to fire: the power's args (`undefined` for Shield). */
+export type FireCandidate = { args: PowerArgs | undefined };
+
+/**
+ * Fire candidates in the fixed order: one per `powerTargets` entry (Freeze, Steal); every 1
+ * card burn in hand order, then every 2 card burn in pair order when the limit allows
+ * (Wildfire); one for Shield. Empty unless `canFirePower`.
+ */
+export function fireCandidates(v: PlayerView): FireCandidate[] {
+  const legal = legalPlays(v);
+  if (!legal.canFirePower || v.characterId === null) return [];
+  const power = powerOf(v.characterId);
+  if (power === 'freeze' || power === 'steal') {
+    return legal.powerTargets.map((target) => ({ args: { target } }));
+  }
+  if (power === 'wildfire') {
+    const cards = v.hand.filter((id) => legal.powerCards.includes(id));
+    const list: FireCandidate[] = cards.map((id) => ({ args: { cards: [id] } }));
+    if (burnLimit(v.hand.length) >= 2) {
+      cards.forEach((a, i) => {
+        for (const b of cards.slice(i + 1)) list.push({ args: { cards: [a, b] } });
+      });
+    }
+    return list;
+  }
+  return [{ args: undefined }];
+}
+
+/** Rivals with a meter of 3 or more whose power can hit this seat (Freeze or Steal). */
+function armingRivals(v: PlayerView): number {
+  return v.seats.filter((s, seat) => {
+    if (seat === v.seat || s.characterId === null || s.meter < 3) return false;
+    const power = powerOf(s.characterId);
+    return power === 'freeze' || power === 'steal';
+  }).length;
+}
+
+/** AC-20: a fire candidate's style score, without noise. */
+function scoreFire(v: PlayerView, c: FireCandidate, style: StyleWeights): number {
+  const args = c.args;
+  if (args && 'target' in args) {
+    const target = v.seats[args.target];
+    if (!target) return 0;
+    if (v.characterId !== null && powerOf(v.characterId) === 'freeze') {
+      const threat = style.freezeThreat * Math.max(0, 8 - target.handCount);
+      return threat + (args.target === seatFrom(v, 1) ? style.freezeNext : 0);
+    }
+    const armed = target.meter >= v.rules.meterMax ? style.stealArmed : 0;
+    return style.stealPerCell * target.meter + armed;
+  }
+  if (args && 'cards' in args) {
+    const points = args.cards.reduce((sum, id) => sum + cardOf(id).points, 0);
+    return style.burnPerCard * args.cards.length + style.burnPoints * points;
+  }
+  if (v.penalty) return style.shieldStack * v.penalty.amount;
+  return style.shieldThreat * armingRivals(v);
+}
+
+/** The fire scores of each candidate, in candidate order, without noise (for tests and tuning). */
+export function scoreFireCandidates(id: BotId, v: PlayerView): number[] {
+  const style = STYLES[botProfile(id).personality];
+  return fireCandidates(v).map((c) => scoreFire(v, c, style));
+}
+
+/**
+ * AC-19, in the fixed RNG order: the slip roll (and its uniform pick over the candidates plus
+ * hold), else Pixel's noise per candidate in order, then the best fires at `fireAt` or more;
+ * a fire under `powerAim: 'random'` then re-aims at a uniform random candidate (Shield has no
+ * aim, so it draws nothing there). Returns null for a hold. Draws nothing when the power
+ * cannot fire.
+ */
+function fireStep(v: PlayerView, sc: Scorer, rng: RngState): MoveIntent | null {
+  const list = fireCandidates(v);
+  if (list.length === 0) return null;
+  let pick: FireCandidate | null;
+  if (nextFloat(rng) < sc.skill.slip) {
+    pick = list[randInt(rng, list.length + 1)] ?? null;
+  } else {
+    pick = null;
+    let bestScore = -Infinity;
+    for (const c of list) {
+      let score = scoreFire(v, c, sc.style);
+      if (sc.style.noise > 0) score += sc.style.noise * nextFloat(rng);
+      if (score > bestScore) {
+        pick = c;
+        bestScore = score;
+      }
+    }
+    if (bestScore < sc.style.fireAt) pick = null;
+  }
+  if (pick === null) return null;
+  if (sc.skill.powerAim === 'random' && pick.args !== undefined) {
+    pick = list[randInt(rng, list.length)] as FireCandidate;
+  }
+  return pick.args === undefined
+    ? { type: 'firePower', seat: v.seat }
+    : { type: 'firePower', seat: v.seat, args: pick.args };
+}
+
+// ---------------------------------------------------------------------------
 // The decision, in the fixed RNG order
 
 function decide(v: PlayerView, list: Candidate[], sc: Scorer, rng: RngState): Candidate {
@@ -381,6 +493,9 @@ export function policyWithSkill(id: BotId, skill: SkillDials): Policy {
   const personality = botProfile(id).personality;
   const sc: Scorer = { personality, style: STYLES[personality], skill };
   return (v, rng) => {
+    // Spec 0008 AC-19: the fire step comes first and keeps the turn; a hold goes on below.
+    const fire = fireStep(v, sc, rng);
+    if (fire) return fire;
     const list = candidates(v, skill);
     if (list.length === 0) return null;
     return toIntent(v, decide(v, list, sc, rng), sc, rng);

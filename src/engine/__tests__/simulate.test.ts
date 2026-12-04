@@ -6,8 +6,10 @@ import * as fc from 'fast-check';
 
 import { apply } from '../apply';
 import { cardOf, needsColor } from '../cards';
+import { CHARACTERS, rotateCharacters } from '../characters';
 import { createMatch } from '../create';
 import { nextDeadline } from '../deadline';
+import { inputFromState, POWERS } from '../rules/powers';
 import { resolveRules } from '../ruleset';
 import { randomPolicy, simulate } from '../simulate';
 import type { MatchState, Move, Setup } from '../types';
@@ -15,18 +17,14 @@ import { chainNext, legalPlays, view } from '../view';
 import { allCards } from './support/fixtures';
 
 const DECK = Array.from({ length: 104 }, (_, i) => i);
-type Mode = 'classic' | 'blitz';
+/** `powers` is Blitz with every seat given a character by the arena rotation (spec 0008 AC-7). */
+type Mode = 'classic' | 'blitz' | 'powers';
 /** Blitz here pins the #8 twists (spec 0007 AC-2), not `builtTwists()`, so it keeps its meaning. */
 const BLITZ_TWISTS = { chains: true, meter: true };
-const setupFor = (
-  seed: number,
-  seats: 2 | 3 | 4,
-  mode: Mode = 'classic',
-  characters?: (string | null)[],
-): Setup => ({
+const setupFor = (seed: number, seats: 2 | 3 | 4, mode: Mode = 'classic'): Setup => ({
   seed,
-  rules: resolveRules('classic', mode === 'blitz' ? { seats, twists: BLITZ_TWISTS } : { seats }),
-  ...(characters ? { characters } : {}),
+  rules: resolveRules('classic', mode === 'classic' ? { seats } : { seats, twists: BLITZ_TWISTS }),
+  ...(mode === 'powers' ? { characters: rotateCharacters(seed, seats) } : {}),
 });
 
 /** Every state a seeded match passes through, from createMatch to the end. */
@@ -52,6 +50,8 @@ function checkInvariants(s: MatchState): void {
     if (seat.calledBlitz) expect(seat.hand).toHaveLength(1);
     expect(seat.meter).toBeGreaterThanOrEqual(0);
     expect(seat.meter).toBeLessThanOrEqual(s.rules.twists.meter ? s.rules.meterMax : 0);
+    // A shielded seat can't be frozen, and a frozen one never gets a turn to raise a shield.
+    expect(seat.frozen && seat.shield > 0).toBe(false);
   }
   for (const w of s.blitzWindows) {
     expect(s.seats[w.seat]?.hand).toHaveLength(1);
@@ -72,7 +72,7 @@ function checkInvariants(s: MatchState): void {
 
 const seedArb = fc.integer({ min: 0, max: 0xffff_ffff });
 const seatsArb = fc.constantFrom<2 | 3 | 4>(2, 3, 4);
-const modeArb = fc.constantFrom<Mode>('classic', 'blitz');
+const modeArb = fc.constantFrom<Mode>('classic', 'blitz', 'powers');
 
 describe('simulate (AC-15)', () => {
   it('finishes 1000 seeded classic matches with 2, 3 and 4 seats', () => {
@@ -130,17 +130,81 @@ describe('simulate (AC-15)', () => {
     expect(fullMeters).toBeGreaterThan(0);
   }, 10_000);
 
-  it('fires powers in seeded Blitz matches where every seat has a character', () => {
-    let fired = 0;
-    for (let seed = 0; seed < 200; seed++) {
+  it('finishes 1000 seeded matches with characters, keeping every power rule (spec 0008 AC-7)', () => {
+    const fires: Record<string, number> = {};
+    for (let seed = 0; seed < 1000; seed++) {
       const seats = ([2, 3, 4] as const)[seed % 3] as 2 | 3 | 4;
-      const characters = Array.from({ length: seats }, () => 'test');
-      const { state, events } = simulate(setupFor(seed, seats, 'blitz', characters), randomPolicy);
-      expect(state.phase).toBe('over');
-      fired += events.filter((e) => e.type === 'powerFired').length;
+      const setup = setupFor(seed, seats, 'powers');
+      const { state: end, moves } = simulate(setup, randomPolicy);
+      if (end.phase !== 'over') throw new Error(`seed ${seed} did not finish`);
+      let state = createMatch(setup).state;
+      let wildfireTurn: { seat: number; turnCount: number } | null = null;
+      for (const move of moves) {
+        const before = state;
+        // The view's hints and the state's own check agree before every move (AC-2).
+        if (before.phase === 'playing' && before.turn.stage === 'choose') {
+          const seat = before.current;
+          const legal = legalPlays(view(before, seat));
+          const id = before.seats[seat]?.characterId ?? null;
+          const full = id !== null && before.seats[seat]?.meter === before.rules.meterMax;
+          const power = id === null ? null : POWERS[CHARACTERS[id].powerId];
+          const input = inputFromState(before, seat);
+          if (legal.canFirePower !== (full && power !== null && power.canFire(input))) {
+            throw new Error(`seed ${seed}: canFirePower disagrees with the state`);
+          }
+          if (
+            full &&
+            power &&
+            JSON.stringify(legal.powerTargets) !== JSON.stringify(power.targets(input))
+          ) {
+            throw new Error(`seed ${seed}: powerTargets disagree with the state`);
+          }
+        }
+        const r = apply(before, move);
+        if (!r.ok) throw new Error(`seed ${seed}: replay rejected ${move.type} (${r.error})`);
+        state = r.state;
+        let count = state.drawPile.length + state.discard.length;
+        const seen = new Set([...state.drawPile, ...state.discard]);
+        for (const seat of state.seats) {
+          count += seat.hand.length;
+          for (const id of seat.hand) seen.add(id);
+          if (seat.meter < 0 || seat.meter > state.rules.meterMax) {
+            throw new Error(`seed ${seed}: meter ${seat.meter} out of bounds`);
+          }
+          if (seat.frozen && seat.shield > 0) throw new Error(`seed ${seed}: frozen and shielded`);
+        }
+        if (count !== DECK.length || seen.size !== DECK.length) {
+          throw new Error(`seed ${seed}: cards not conserved after ${move.type}`);
+        }
+        if (move.type === 'firePower') {
+          const fired = r.events.find((e) => e.type === 'powerFired');
+          if (fired?.type !== 'powerFired')
+            throw new Error(`seed ${seed}: fire without powerFired`);
+          fires[fired.powerId] = (fires[fired.powerId] ?? 0) + 1;
+          if (r.events.some((e) => e.type === 'matchOver')) {
+            throw new Error(`seed ${seed}: a fire ended the match`);
+          }
+          if (fired.powerId === 'wildfire') {
+            if ((state.seats[move.seat]?.hand.length ?? 0) < 2) {
+              throw new Error(`seed ${seed}: Wildfire left fewer than 2 cards`);
+            }
+            wildfireTurn = { seat: move.seat, turnCount: state.turnCount };
+          }
+        }
+        const over = r.events.find((e) => e.type === 'matchOver');
+        if (over?.type === 'matchOver' && over.reason === 'out' && wildfireTurn) {
+          const winner = state.seats.findIndex((x) => x.hand.length === 0);
+          if (winner === wildfireTurn.seat && state.turnCount === wildfireTurn.turnCount) {
+            throw new Error(`seed ${seed}: a seat went out on its Wildfire turn`);
+          }
+        }
+      }
     }
-    expect(fired).toBeGreaterThan(0);
-  });
+    // The random policy really fires every power.
+    for (const power of ['freeze', 'wildfire', 'steal', 'shield']) {
+      expect(fires[power] ?? 0).toBeGreaterThan(50);
+    }
+  }, 10_000);
 
   it('throws when the policy sends an illegal move', () => {
     expect(() =>
@@ -213,6 +277,15 @@ describe('properties', () => {
       }),
       fc.record({ type: fc.constantFrom('slam' as const), seat, card, at }),
       fc.record({ type: fc.constant('firePower' as const), seat, at }),
+      fc.record({
+        type: fc.constant('firePower' as const),
+        seat,
+        args: fc.oneof(
+          fc.record({ target: fc.integer({ min: -1, max: s.seats.length }) }),
+          fc.record({ cards: fc.array(card, { maxLength: 3 }) }),
+        ),
+        at,
+      }) as fc.Arbitrary<Move>,
       fc.record({ type: fc.constantFrom('settle' as const, 'tick' as const), at }),
     );
   };
@@ -262,6 +335,7 @@ describe('properties', () => {
             expect(hidden.has(v.topCard)).toBe(false);
             const json = JSON.stringify(v);
             for (const key of [
+              '"shield":',
               '"rng"',
               '"drawPile"',
               '"claims"',

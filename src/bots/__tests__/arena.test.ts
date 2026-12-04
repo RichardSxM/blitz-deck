@@ -7,8 +7,10 @@ import { botThinkMs, lateCallDelay, makeBotPolicy, policyWithSkill } from '../po
 import { BOT_IDS, drawLineup } from '../roster';
 import { SKILLS } from '../tuning';
 import type { BotId, Difficulty } from '../types';
+import { rotateCharacters } from '../../engine';
 import {
   BLITZ_TWISTS,
+  characterBalance,
   chainFingerprints,
   chainLead,
   fingerprints,
@@ -81,6 +83,7 @@ describe('legal and exact (AC-4)', () => {
         lateCall: 0,
         awareness: 'next' as const,
         chainCap: 3 as const,
+        powerAim: 'best' as const,
       };
       let stale = 0;
       for (let seed = 1; seed <= 400 && stale === 0; seed++) {
@@ -217,6 +220,56 @@ describe('Blitz arena (spec 0007 AC-21)', () => {
       const hard = meanChainCards(chainFingerprints(1000, 'hard'));
       expect(easy).toBeGreaterThan(0);
       expect(hard).toBeGreaterThanOrEqual(easy);
+    },
+    SLOW,
+  );
+});
+
+describe('Blitz Powers (spec 0008 AC-19, AC-22)', () => {
+  it(
+    'with characters, over 200 seeds × 3 difficulties × 2, 3 and 4 seats, no bot move is rejected',
+    () => {
+      let fires = 0;
+      for (const difficulty of DIFFICULTIES) {
+        for (const seats of [2, 3, 4] as const) {
+          for (let seed = 1; seed <= 200; seed++) {
+            const ids: BotId[] = [
+              BOT_IDS[seed % 3] as BotId,
+              ...drawLineup(seed, (seats - 1) as 1 | 2 | 3),
+            ];
+            // playArena throws on any rejected turn move, settle or tick.
+            const { state, moves } = playArena({
+              seed,
+              seats,
+              seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
+              think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
+              lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
+              twists: BLITZ_TWISTS,
+              characters: rotateCharacters(seed, seats),
+            });
+            expect(state.phase).toBe('over');
+            fires += moves.filter((m) => m.type === 'firePower').length;
+          }
+        }
+      }
+      expect(fires).toBeGreaterThan(0);
+    },
+    SLOW,
+  );
+
+  it(
+    'at Normal over 1000 seeds, every character wins between 20% and 30%',
+    () => {
+      const b = characterBalance(1000, 'normal');
+      // Reported, not asserted: capped matches, fires per match, fires per personality.
+      console.log(
+        `balance: ${JSON.stringify(b.wins)}, capped ${b.capped}, ` +
+          `fires per match ${(b.fires / b.seeds).toFixed(2)}, by bot ${JSON.stringify(b.firesBy)}`,
+      );
+      for (const wins of Object.values(b.wins)) {
+        expect(wins / b.seeds).toBeGreaterThanOrEqual(0.2);
+        expect(wins / b.seeds).toBeLessThanOrEqual(0.3);
+      }
     },
     SLOW,
   );

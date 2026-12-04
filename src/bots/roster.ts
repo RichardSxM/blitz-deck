@@ -4,9 +4,9 @@ import { deriveSeed, seedRng, shuffle } from '../engine';
 import type { BotId, BotProfile, Difficulty } from './types';
 
 export const BOT_ROSTER: readonly BotProfile[] = [
-  { id: 'volt', name: 'Volt', personality: 'aggressive', tag: 'Aggro' },
-  { id: 'nova', name: 'Nova', personality: 'cautious', tag: 'Careful' },
-  { id: 'pixel', name: 'Pixel', personality: 'chaotic', tag: 'Chaos' },
+  { id: 'volt', name: 'Volt', personality: 'aggressive', tag: 'Aggro', favorite: 'frostbyte' },
+  { id: 'nova', name: 'Nova', personality: 'cautious', tag: 'Careful', favorite: 'aegis' },
+  { id: 'pixel', name: 'Pixel', personality: 'chaotic', tag: 'Chaos', favorite: null },
 ];
 
 export const BOT_IDS: readonly BotId[] = BOT_ROSTER.map((b) => b.id);

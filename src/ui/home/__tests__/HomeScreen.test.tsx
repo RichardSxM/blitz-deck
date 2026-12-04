@@ -55,7 +55,7 @@ describe('HomeScreen setup and Play', () => {
     expect(checked('difficulty-normal')).toBe(true);
     await userEvent.setup().press(screen.getByTestId('play-button'));
 
-    expect(onPlay).toHaveBeenCalledWith(4, 'normal', 'blitz');
+    expect(onPlay).toHaveBeenCalledWith(4, 'normal', 'blitz', 'random');
   });
 
   it('sends the chips you lit: Classic, Rivals 1 and Hard deal 2 seats at Hard', async () => {
@@ -68,7 +68,7 @@ describe('HomeScreen setup and Play', () => {
     await user.press(screen.getByTestId('difficulty-hard'));
     await user.press(screen.getByTestId('play-button'));
 
-    expect(onPlay).toHaveBeenCalledWith(2, 'hard', 'classic');
+    expect(onPlay).toHaveBeenCalledWith(2, 'hard', 'classic', 'random');
     expect(['mode-classic', 'mode-blitz'].filter(checked)).toEqual(['mode-classic']);
     expect(['rivals-1', 'rivals-2', 'rivals-3'].filter(checked)).toEqual(['rivals-1']);
     expect(DIFFICULTIES.filter((d) => checked(`difficulty-${d}`))).toEqual(['hard']);

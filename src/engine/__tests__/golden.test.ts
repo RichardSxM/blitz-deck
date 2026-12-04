@@ -1,8 +1,10 @@
 // Golden Classic replay (spec 0007 AC-1). `support/golden/classic-replay.json` holds three
 // classic matches (2, 3 and 4 seats) recorded with the engine before #8 changed any rule:
 // each setup, every move, and the final state and events. Replaying the moves today must
-// give the very same result. The only expected difference is `engineVersion`, which #8
-// bumped on purpose; the test swaps it back before comparing.
+// give the very same result. The only expected differences are `engineVersion`, which #8 and
+// #9 bumped on purpose, and the seat fields #9 added (`frozen`, `shield`), which a Classic
+// seat always holds at false and 0. The test puts both back as recorded before comparing.
+// Any other difference fails.
 //
 // Never re-record this file to make the test pass: a failure means classic play changed.
 
@@ -22,20 +24,32 @@ interface GoldenMatch {
 const RECORDED = golden.recordedWithEngineVersion;
 const matches = golden.matches as unknown as GoldenMatch[];
 
-/** Puts the recorded engine version back, so only rule outcomes are compared. */
+/**
+ * Puts the recorded engine version back and drops the #9 seat fields, so only rule outcomes
+ * are compared. A Classic seat must hold them at their neutral values (spec 0008 AC-1).
+ */
 function asRecorded<T>(value: T): T {
+  const json = JSON.stringify(value, (key, v: unknown) => {
+    if (key === 'frozen') {
+      expect(v).toBe(false);
+      return undefined;
+    }
+    if (key === 'shield') {
+      expect(v).toBe(0);
+      return undefined;
+    }
+    return v;
+  });
   return JSON.parse(
-    JSON.stringify(value).replaceAll(
-      `"engineVersion":${ENGINE_VERSION}`,
-      `"engineVersion":${RECORDED}`,
-    ),
+    json.replaceAll(`"engineVersion":${ENGINE_VERSION}`, `"engineVersion":${RECORDED}`),
   ) as T;
 }
 
 describe('golden Classic replay (spec 0007 AC-1)', () => {
   it('was recorded with an older engine version', () => {
     expect(RECORDED).toBe(1);
-    expect(ENGINE_VERSION).toBe(RECORDED + 1);
+    // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1).
+    expect(ENGINE_VERSION).toBe(RECORDED + 2);
   });
 
   it.each(matches.map((m) => [m.setup.rules.seats, m] as const))(

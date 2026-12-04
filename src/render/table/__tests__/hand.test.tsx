@@ -133,7 +133,7 @@ describe('Opponents', () => {
       current: 2,
       seats: v.seats.map((s, i) => (i === 3 ? { ...s, handCount: 1 } : s)),
     });
-    await render(<Opponents timeline={makeTimeline()} />);
+    await render(<Opponents runner={fakeRunner()} timeline={makeTimeline()} />);
     const label = (seat: number) =>
       screen.getByTestId(`opponent-chip-${seat}`).props.accessibilityLabel as string;
     const count = v.seats[1]?.handCount ?? 0;

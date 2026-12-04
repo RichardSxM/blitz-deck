@@ -3,18 +3,21 @@
 // put flipped non numbers back with one reshuffle, then draw the first seat.
 
 import { cardOf, deckFor, isNumberCard } from './cards';
+import { isCharacterId, type CharacterId } from './characters';
 import { randInt, seedRng, shuffle } from './rng';
 import { emit, type Ctx } from './rules/context';
 import { unbuiltTwists } from './rules/twists';
 import type { CardId, EngineEvent, MatchState, Setup, SeatState } from './types';
 import { ENGINE_VERSION } from './version';
 
-function emptySeat(characterId: string | null): SeatState {
+function emptySeat(characterId: CharacterId | null): SeatState {
   return {
     hand: [],
     meter: 0,
     characterId,
     calledBlitz: false,
+    frozen: false,
+    shield: 0,
     stats: {
       cardsPlayed: 0,
       chains: 0,
@@ -46,6 +49,17 @@ function assertValidSetup(setup: Setup): void {
   }
   if (characters !== undefined && characters.length !== rules.seats) {
     throw new RangeError(`createMatch: characters must have one entry per seat (${rules.seats})`);
+  }
+  // Characters (spec 0008 AC-1, AC-7): real ids only, each at most once, and only with the meter.
+  const picked = (characters ?? []).filter((id) => id !== null);
+  for (const id of picked) {
+    if (!isCharacterId(id)) throw new RangeError(`createMatch: unknown character ${String(id)}`);
+  }
+  if (new Set(picked).size !== picked.length) {
+    throw new RangeError('createMatch: a character may sit at only one seat');
+  }
+  if (picked.length > 0 && !rules.twists.meter) {
+    throw new RangeError('createMatch: characters need the meter twist');
   }
   const unbuilt = unbuiltTwists(rules);
   if (unbuilt.length > 0) {

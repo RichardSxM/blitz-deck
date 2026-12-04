@@ -32,7 +32,7 @@ export function Table({ runner }: { runner: MatchRunner }) {
 
   return (
     <>
-      <Opponents timeline={timeline} />
+      <Opponents runner={runner} timeline={timeline} />
       <Piles runner={runner} timeline={timeline} />
       <Hand runner={runner} timeline={timeline} />
       <Flights timeline={timeline} />

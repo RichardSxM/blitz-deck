@@ -14,6 +14,10 @@
  * same chain with accessibility actions (AC-16): "Start chain" on a starter, "Add to chain" on
  * each card that extends it, "Play chain" and "Cancel chain" on collected cards. That chain is
  * the hand's own collected state, so it walks the same map and clears on the same events.
+ *
+ * Aim mode (spec 0008 AC-12, AC-13, AC-17) owns the hand while it lasts: no slide or flick can
+ * start. For Wildfire, cards in `powerCards` glow and a tap (or "Burn" / "Unburn") toggles one, up
+ * to the limit; then unselected cards dim. A slide in progress blocks the meter (`sliding`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
@@ -38,6 +42,7 @@ import type { CardId } from '@/engine';
 import { nextFromMap, type ChainMap } from '@/match/chainMap';
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
+import { aimStore, burnLimit, useAimStore } from '@/stores/aimStore';
 import { useMatchStore } from '@/stores/matchStore';
 import {
   animateTo,
@@ -79,6 +84,8 @@ interface HandCardProps {
   shakeToken: number;
   timeline: Timeline;
   onTap: (cardId: CardId) => void;
+  /** An upward flick's release; ignored while aiming. */
+  onFlick: (cardId: CardId) => void;
   /** True once the current touch became a chain slide, so its release is never also a tap. */
   slidRef: RefObject<boolean>;
   /** Chain starter hint edge (AC-15). */
@@ -96,6 +103,7 @@ function HandCard({
   shakeToken,
   timeline,
   onTap,
+  onFlick,
   slidRef,
   hint,
   chainActions,
@@ -136,7 +144,7 @@ function HandCard({
     onDeactivate: (e) => {
       'worklet';
       if (e.translationY <= -FLICK.distance || e.velocityY <= -FLICK.velocity) {
-        scheduleOnRN(onTap, cardId);
+        scheduleOnRN(onFlick, cardId);
       }
       lift.set(animateTo(0, settleBack));
     },
@@ -232,6 +240,11 @@ const CHAIN_ACTIONS = {
   ],
 } as const satisfies Record<string, readonly AccessibilityActionInfo[]>;
 const CHAIN_CANCELLED = 'Chain cancelled';
+/** Wildfire's aim actions (spec 0008 AC-17). */
+const BURN_ACTIONS = {
+  burn: [{ name: 'burn', label: 'Burn' }],
+  unburn: [{ name: 'unburn', label: 'Unburn' }],
+} as const satisfies Record<string, readonly AccessibilityActionInfo[]>;
 
 export function chainAnnouncement(cards: number): string {
   return `Chain, ${cards} ${cards === 1 ? 'card' : 'cards'}`;
@@ -239,6 +252,11 @@ export function chainAnnouncement(cards: number): string {
 
 function announceChain(cards: number): void {
   AccessibilityInfo.announceForAccessibility(chainAnnouncement(cards));
+}
+
+/** A JS stamp for a move (spec 0004 AC-16), read when the handler runs, never during render. */
+function stamp(): number {
+  return performance.now();
 }
 
 /** No card under the touch, in the slide's start card shared value. */
@@ -250,6 +268,10 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const hints = useMatchStore((s) => s.hints);
   const chainMap = useMatchStore((s) => s.chainMap);
   const paused = useMatchStore((s) => s.status === 'paused');
+  const aimPower = useAimStore((s) => s.power);
+  const burnPicked = useAimStore((s) => s.cards);
+  const powerCards = useMatchStore((s) => s.hints?.powerCards);
+  const aiming = aimPower !== null;
   const scale = useScale();
   // Rematch can deal the same card ids again: the generation in the key replays the deal.
   const generation = useStore(timeline.store).generation;
@@ -268,7 +290,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   useEffect(
     () =>
       runner.onShake((target) => {
-        if (target !== 'draw') setShake((prev) => ({ id: target, n: (prev?.n ?? 0) + 1 }));
+        if (typeof target === 'number') setShake((prev) => ({ id: target, n: (prev?.n ?? 0) + 1 }));
       }),
     [runner],
   );
@@ -336,20 +358,26 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     setCollected({ key: resetKey, ids: EMPTY });
   }
   const chain = collected.key === resetKey ? collected.ids : EMPTY;
+  // A slide in progress blocks the meter (spec 0008 AC-12).
+  const sliding = chain.length > 0;
+  useEffect(() => {
+    aimStore.getState().setSliding(sliding);
+  }, [sliding]);
   // An update queued on the UI thread can reach JS after the key moved on: drop it, or it would
   // save the old chain under the new key (review minor, AC-7).
   const setChain = (ids: readonly CardId[], key: string = keyRef.current) => {
     if (key === keyRef.current) setCollected({ key, ids });
   };
 
-  const onLift = (ids: readonly CardId[]) => runner.playChain(ids, performance.now());
+  const onLift = (ids: readonly CardId[]) => runner.playChain(ids, stamp());
   const markSlid = () => {
     slidRef.current = true;
   };
 
   const slide = usePanGesture({
     testID: 'hand-slide',
-    enabled: mapOn && !paused,
+    // Aim mode owns the hand: no slide can start (spec 0008 AC-12).
+    enabled: mapOn && !paused && !aiming,
     activeOffsetX: [-handTokens.slideStart, handTokens.slideStart],
     onBegin: (e) => {
       'worklet';
@@ -410,8 +438,14 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const starters = chainMap && !chaining ? new Set(chainMap.starters) : null;
 
   /** Which chain actions a card offers right now (AC-16). None in Classic or off turn. */
+  const burnable = new Set(aimPower === 'wildfire' ? (powerCards ?? EMPTY) : EMPTY);
+  const limit = burnLimit(view.hand.length);
   const chainActionsFor = (cardId: CardId): readonly AccessibilityActionInfo[] | undefined => {
-    if (!chainMap) return undefined;
+    if (aimPower === 'wildfire') {
+      if (burnPicked.includes(cardId)) return BURN_ACTIONS.unburn;
+      return burnable.has(cardId) && burnPicked.length < limit ? BURN_ACTIONS.burn : undefined;
+    }
+    if (aiming || !chainMap) return undefined;
     if (!chaining) return starters?.has(cardId) ? CHAIN_ACTIONS.start : undefined;
     if (chain.includes(cardId)) return CHAIN_ACTIONS.collected;
     if (extenders?.has(cardId)) return CHAIN_ACTIONS.add;
@@ -419,7 +453,12 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   };
 
   const onChainAction = (cardId: CardId, action: string) => {
-    if (!chainMap) return;
+    if (action === 'burn' || action === 'unburn') {
+      if (aimPower === 'wildfire' && burnable.has(cardId))
+        aimStore.getState().toggleCard(cardId, limit);
+      return;
+    }
+    if (aiming || !chainMap) return;
     if (action === 'startChain' && !chaining && chainMap.starters.includes(cardId)) {
       setChain([cardId]);
       announceChain(1);
@@ -431,7 +470,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     } else if (action === 'playChain' && chaining) {
       const ids = chain;
       setChain(EMPTY);
-      runner.playChain(ids, performance.now());
+      runner.playChain(ids, stamp());
     } else if (action === 'cancelChain' && chaining) {
       setChain(EMPTY);
       AccessibilityInfo.announceForAccessibility(CHAIN_CANCELLED);
@@ -439,7 +478,19 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   };
   // AC-6: the drawn card waiting on Keep sits raised above its slot, drawn on top.
   const raised = yours && view.turn.stage === 'drawnDecision' ? view.drawnCard : null;
-  const onTap = (cardId: CardId) => runner.tapCard(cardId, performance.now());
+  const onTap = (cardId: CardId) => {
+    const aim = aimStore.getState();
+    if (aim.power === 'wildfire') {
+      if (burnable.has(cardId)) aim.toggleCard(cardId, limit);
+      return;
+    }
+    if (aim.power !== null) return;
+    runner.tapCard(cardId, stamp());
+  };
+  const onFlick = (cardId: CardId) => {
+    if (aimStore.getState().power !== null) return;
+    runner.tapCard(cardId, stamp());
+  };
 
   return (
     <GestureDetector gesture={slide}>
@@ -453,11 +504,14 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
           if (!base) return null;
           const up = cardId === raised;
           const slot = up ? { ...base, y: base.y - DRAWN_RAISE, rotate: 0 } : base;
-          const state: CardStateName = slideStates
-            ? (slideStates.get(cardId) ?? 'rest')
-            : playable.has(cardId)
-              ? 'playable'
-              : 'rest';
+          const state: CardStateName =
+            aimPower === 'wildfire'
+              ? burnState(cardId, burnable, burnPicked, limit)
+              : slideStates
+                ? (slideStates.get(cardId) ?? 'rest')
+                : playable.has(cardId) && !aiming
+                  ? 'playable'
+                  : 'rest';
           return (
             <HandCard
               key={`${generation}-${cardId}`}
@@ -468,8 +522,9 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
               shakeToken={shake?.id === cardId ? shake.n : 0}
               timeline={timeline}
               onTap={onTap}
+              onFlick={onFlick}
               slidRef={slidRef}
-              hint={starters !== null && starters.has(cardId) && state === 'playable'}
+              hint={!aiming && starters !== null && starters.has(cardId) && state === 'playable'}
               chainActions={chainActionsFor(cardId)}
               onChainAction={onChainAction}
             />
@@ -478,6 +533,17 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       </View>
     </GestureDetector>
   );
+}
+
+/** A card's look in Wildfire aim (AC-13): picked, pickable (glows), or dim. */
+function burnState(
+  cardId: CardId,
+  burnable: ReadonlySet<CardId>,
+  picked: readonly CardId[],
+  limit: number,
+): CardStateName {
+  if (picked.includes(cardId)) return 'selected';
+  return burnable.has(cardId) && picked.length < limit ? 'playable' : 'disabled';
 }
 
 const styles = StyleSheet.create({

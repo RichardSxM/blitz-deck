@@ -1,12 +1,12 @@
-// The Blitz Meter and powers (spec 0002 AC-20; spec 0007 AC-1). Fills, the cap, firePower,
-// the test.surge power and its errors, and `builtTwists()`.
+// The Blitz Meter (spec 0002 AC-20; spec 0007 AC-1): fills, the cap, arming, and
+// `builtTwists()`. Firing and the powers are in `powers.test.ts` (spec 0008).
 
 import { createMatch } from '../create';
 import { resolveRules } from '../ruleset';
 import { builtTwists } from '../rules/twists';
-import type { EngineEvent, MatchState } from '../types';
-import { legalPlays, view } from '../view';
-import { act, craft, eventTypes, num, ok, rejects, type CraftOptions } from './support/fixtures';
+import type { CharacterId, EngineEvent, MatchState } from '../types';
+import { view } from '../view';
+import { act, craft, eventTypes, num, ok, type CraftOptions } from './support/fixtures';
 
 const BLITZ = { twists: { chains: true, meter: true } };
 
@@ -14,7 +14,7 @@ const ofType = <T extends EngineEvent['type']>(events: EngineEvent[], type: T) =
   events.filter((e): e is Extract<EngineEvent, { type: T }> => e.type === type);
 
 function meterState(
-  o: Partial<CraftOptions> & { meter?: number; characterId?: string | null } = {},
+  o: Partial<CraftOptions> & { meter?: number; characterId?: CharacterId | null } = {},
 ): MatchState {
   const { meter = 0, characterId = null, ...rest } = o;
   const s = craft({
@@ -92,7 +92,7 @@ describe('meter fills (AC-20)', () => {
     expect(eventTypes(bare.events)).not.toContain('powerArmed');
     expect(view(bare.state, 1).seats[0]?.powerArmed).toBe(false);
 
-    const armed = ok(meterState({ meter: 4, characterId: 'test' }), chain);
+    const armed = ok(meterState({ meter: 4, characterId: 'frostbyte' }), chain);
     expect(armed.state.seats[0]?.meter).toBe(5);
     expect(ofType(armed.events, 'powerArmed')).toEqual([{ type: 'powerArmed', at: 0, seat: 0 }]);
     expect(view(armed.state, 1).seats[0]?.powerArmed).toBe(true);
@@ -118,88 +118,6 @@ describe('meter fills (AC-20)', () => {
     });
     expect(r.state.seats[0]?.meter).toBe(0);
     expect(eventTypes(r.events)).not.toContain('meterChanged');
-  });
-});
-
-describe('firePower and test.surge (AC-20)', () => {
-  const fire = { type: 'firePower' as const, seat: 0, at: 100 };
-
-  it('empties the meter, makes the next seat draw 1, and waits for settle on the same seat', () => {
-    const s = meterState({ meter: 5, characterId: 'test' });
-    const r = ok(s, fire);
-    expect(r.state.seats[0]?.meter).toBe(0);
-    expect(r.state.seats[0]?.stats.powersFired).toBe(1);
-    expect(r.state.seats[1]?.hand).toHaveLength(3);
-    expect(eventTypes(r.events)).toEqual(['meterChanged', 'powerFired', 'cardDrawn']);
-    expect(ofType(r.events, 'powerFired')[0]).toMatchObject({ seat: 0, characterId: 'test' });
-    expect(ofType(r.events, 'cardDrawn')[0]).toMatchObject({ seat: 1, reason: 'power' });
-    expect(r.state.current).toBe(0);
-    expect(r.state.turnCount).toBe(s.turnCount);
-    expect(r.state.turn).toEqual({
-      stage: 'awaitingSettle',
-      after: 'choose',
-      drawnCard: null,
-      deadline: null,
-    });
-
-    const settled = ok(r.state, { type: 'settle', at: 200 });
-    expect(settled.state.turn.stage).toBe('choose');
-    ok(settled.state, { type: 'play', seat: 0, cards: [num('a', 5)], at: 300 });
-  });
-
-  it("cancels the next seat's BLITZ! window when its hand grows", () => {
-    const s = meterState({ meter: 5, characterId: 'test', hands: [[num('a', 5)], [num('d', 1)]] });
-    s.blitzWindows = [{ seat: 1, deadline: 2000 }];
-    const r = ok(s, fire);
-    expect(r.state.blitzWindows).toEqual([]);
-  });
-
-  it('is offered by legalPlays only with a character and a full meter on your choosing turn', () => {
-    expect(legalPlays(view(meterState({ meter: 5, characterId: 'test' }), 0)).canFirePower).toBe(
-      true,
-    );
-    expect(legalPlays(view(meterState({ meter: 5 }), 0)).canFirePower).toBe(false);
-    expect(legalPlays(view(meterState({ meter: 4, characterId: 'test' }), 0)).canFirePower).toBe(
-      false,
-    );
-    const drawn = meterState({
-      meter: 5,
-      characterId: 'test',
-      stage: 'drawnDecision',
-      drawnCard: num('a', 5),
-    });
-    expect(legalPlays(view(drawn, 0)).canFirePower).toBe(false);
-  });
-
-  it('rejects firing with no character (NO_POWER)', () => {
-    rejects(meterState({ meter: 5 }), fire, 'NO_POWER');
-  });
-
-  it('rejects firing a meter that is not full (METER_NOT_FULL)', () => {
-    rejects(meterState({ meter: 4, characterId: 'test' }), fire, 'METER_NOT_FULL');
-  });
-
-  it('rejects firing off turn, while deciding on a drawn card, or before settle', () => {
-    const s = meterState({ meter: 5, characterId: 'test' });
-    rejects(s, { ...fire, seat: 1 }, 'NOT_YOUR_TURN');
-    rejects(
-      meterState({ meter: 5, characterId: 'test', stage: 'drawnDecision', drawnCard: num('a', 5) }),
-      fire,
-      'NOT_DRAWN_CARD',
-    );
-    rejects(
-      meterState({ meter: 5, characterId: 'test', stage: 'awaitingSettle' }),
-      fire,
-      'NOT_SETTLED',
-    );
-  });
-
-  it('rejects firing with the meter off (TWIST_DISABLED)', () => {
-    rejects(
-      meterState({ meter: 5, characterId: 'test', rules: { twists: { chains: true } } }),
-      fire,
-      'TWIST_DISABLED',
-    );
   });
 });
 

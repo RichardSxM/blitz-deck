@@ -1,0 +1,126 @@
+# Blitz Powers (spec 0008: AC-9, AC-12, AC-13, AC-17). Pick Aegis on Home, play a seeded Blitz
+# match until your meter is full, then fire Shield: a tap on the meter only enters aim mode,
+# Back sends nothing, and "Shield up" fires and empties the meter. Written in build task 5;
+# run it once a dev build exists (the same as chains.yaml).
+#
+# Seed 219 at 4 seats fills your meter on your third turn with the test harness's greedy chain
+# player (a draw, five Blocks, then three 6s), with no rival firing at you first. A real swipe
+# may collect a different chain, so the loop below plays on (swipe a hinted chain, else draw)
+# until the fire control shows, at most 30 rounds.
+#
+# Maestro cannot fire custom accessibility actions, so "Fire Shield" as an action (AC-17) is
+# covered by `src/ui/match/__tests__/aim.test.tsx`; here the same control is tapped.
+#
+# Dev build (default):
+#   maestro test e2e/powers.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=4&seed=219&mode=blitz&character=aegis' \
+#     e2e/powers.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+  - powers
+---
+- launchApp:
+    clearState: true
+
+# Pick Aegis on Home (AC-9, AC-10).
+- extendedWaitUntil:
+    visible:
+      id: character-tile
+    timeout: 10000
+- tapOn:
+    id: character-tile
+- extendedWaitUntil:
+    visible:
+      id: character-aegis
+    timeout: 5000
+- tapOn:
+    id: character-aegis
+- assertVisible:
+    id: character-tile
+    text: 'Character, Aegis'
+
+# A seeded Blitz match as Aegis, through the deep link, so the deal is known.
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=219&mode=blitz&character=aegis'}
+- extendedWaitUntil:
+    visible:
+      id: blitz-meter
+      text: 'Blitz meter, 0 of .*'
+    timeout: 10000
+- assertNotVisible:
+    id: fire-power
+
+# Play your turns until the meter is full and Shield can fire.
+- repeat:
+    times: 30
+    while:
+      notVisible:
+        id: fire-power
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: player-chip-0
+            text: '.*their turn.*'
+          timeout: 30000
+      - runFlow:
+          when:
+            visible:
+              id: 'card-\d+-chain-hint'
+          commands:
+            - swipe:
+                from:
+                  id: 'card-\d+-chain-hint'
+                direction: RIGHT
+                duration: 900
+            # Your turn reads on until the chain settles: let it pass before checking again.
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - runFlow:
+          when:
+            visible:
+              id: player-chip-0
+              text: '.*their turn.*'
+          commands:
+            - tapOn:
+                id: draw-pile
+      - runFlow:
+          when:
+            visible:
+              id: keep-button
+          commands:
+            - tapOn:
+                id: keep-button
+- extendedWaitUntil:
+    visible:
+      id: player-chip-0
+      text: '.*their turn.*'
+    timeout: 30000
+
+# A tap only enters aim mode; Back sends nothing and the meter stays full (AC-12).
+- tapOn:
+    id: fire-power
+- assertVisible:
+    id: aim-prompt
+    text: 'Shield, confirm'
+- tapOn:
+    id: power-cancel
+- assertNotVisible:
+    id: aim-bar
+- assertVisible:
+    id: fire-power
+
+# Fire for real: Shield up empties the meter and your chip reads shielded.
+- tapOn:
+    id: fire-power
+- tapOn:
+    id: power-confirm
+- extendedWaitUntil:
+    visible:
+      id: blitz-meter
+      text: 'Blitz meter, 0 of .*'
+    timeout: 5000
+- assertVisible:
+    id: player-chip-0
+    text: '.*shielded.*'

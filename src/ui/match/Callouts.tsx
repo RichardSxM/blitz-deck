@@ -1,6 +1,7 @@
 /**
  * Action callouts (spec 0004, AC-8): short words that float up and fade when a Block, a Flip, a
- * stack, a Prism's color call, a BLITZ!, a missed BLITZ! or a reshuffle happens. All text comes
+ * stack, a Prism's color call, a BLITZ!, a missed BLITZ! or a reshuffle happens (a power fire
+ * has its own cut in banner, spec 0008 AC-14). All text comes
  * from the `names` tokens. Each callout appears when its event starts animating (its offset in
  * the batch's presentation budget). Callouts spawn at move speed; their motion runs on the UI
  * thread. Under Reduce Motion they fade in place without rising.
@@ -51,6 +52,8 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
   const c = names.callout;
   switch (event.type) {
     case 'turnSkipped':
+      // A freeze skip is the ice shattering (spec 0008 AC-14), never a Block.
+      if (event.reason === 'freeze') return null;
       return { kind: 'block', text: c.block, tint: color.card.b.base, seat: null };
     case 'directionReversed':
       return { kind: 'flip', text: c.flip, tint: color.card.c.base, seat: null };

@@ -3,10 +3,12 @@
 
 export { apply } from './apply';
 export { cardOf, COLORS, CARD_COUNT, CLASSIC_DECK_SIZE, handPoints } from './cards';
+export { CHARACTER_IDS, CHARACTERS, isCharacterId, powerOf, rotateCharacters } from './characters';
 export { createMatch } from './create';
 export { nextDeadline } from './deadline';
 export { deriveSeed, nextFloat, nextU32, randInt, seedRng, shuffle } from './rng';
 export { resolveRules } from './ruleset';
+export { burnLimit } from './rules/powers/wildfire';
 export { builtTwists } from './rules/twists';
 export { randomPolicy, simulate } from './simulate';
 export type { SimulateOptions, SimulateResult } from './simulate';

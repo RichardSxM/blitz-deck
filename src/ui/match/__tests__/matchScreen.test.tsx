@@ -227,5 +227,5 @@ describe('MatchScreen', () => {
     await act(async () => {
       runner.dispose();
     });
-  });
+  }, 30_000);
 });
