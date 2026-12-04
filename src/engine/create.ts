@@ -61,6 +61,11 @@ function assertValidSetup(setup: Setup): void {
   if (picked.length > 0 && !rules.twists.meter) {
     throw new RangeError('createMatch: characters need the meter twist');
   }
+  // Shot Clock (spec 0010 AC-1): a move held for a slam window always resolves before a turn
+  // deadline, because both clocks outlast the window.
+  if (!(rules.turnMs > rules.slamWindowMs) || !(rules.drawDecisionMs > rules.slamWindowMs)) {
+    throw new RangeError('createMatch: turnMs and drawDecisionMs must be above slamWindowMs');
+  }
   const unbuilt = unbuiltTwists(rules);
   if (unbuilt.length > 0) {
     const list = unbuilt.map((t) => `${t.twist} (${t.feature}, ${t.acs})`).join(', ');

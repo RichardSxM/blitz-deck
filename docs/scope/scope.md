@@ -174,7 +174,7 @@ Every turn has a visible countdown (about 6 seconds). If it runs out, you draw a
 spec [0010](../specs/0010-shot-clock/index.md)
 - [x] Design it (spec): `/architect shot clock`
 - [ ] Build it: `/develop shot clock`
-  - [ ] Engine: clock slot, timeouts, rule tests, simulation idle (AC-1 to AC-3)
+  - [x] Engine: clock slot, timeouts, rule tests, simulation idle (AC-1 to AC-3)
   - [ ] Bots hold: longest think test, arenas with the clock pinned, zero timeouts (AC-4)
   - [ ] Play it, plain: timeout path, closing open choices, late timer yield, plain ring and bar, callouts, relaxed clock, pause, result line, breadcrumb (AC-5 to AC-10, AC-12, AC-14, AC-15)
   - [ ] Feel: urgency color, stroke and pulse, 3 2 1 digits, spoken warning, Reduce Motion, tokens (AC-11, AC-13)

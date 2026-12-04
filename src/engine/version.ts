@@ -7,5 +7,7 @@
  *    freeze skip and the shield bounce. Classic play is unchanged.
  * 4: #10 built Slam-In (spec 0009 AC-1): slam windows, claims, held moves and the winning
  *    slam; a claim may carry `blitz`. Classic play is unchanged.
+ * 5: #11 built the Shot Clock (spec 0010 AC-1): turn and drawn decision deadlines, timeouts,
+ *    and the setup check that both clocks outlast the slam window. Classic play is unchanged.
  */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
