@@ -284,6 +284,7 @@ describe('result line (AC-18)', () => {
     you: { cardsPlayed: 12, stacksPassed: 0, blitzMisses: 0 },
     longestChain: powersFired === null ? null : 3,
     powersFired,
+    slams: powersFired === null ? null : 0,
     matchTimeMs: 60_000,
     turnCount: 20,
     reason: 'out',

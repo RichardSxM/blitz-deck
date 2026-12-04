@@ -51,8 +51,9 @@ describe('modes (AC-3)', () => {
     blitz.runner.start();
     const bv = blitz.store.getState().view;
     expect(blitz.store.getState().mode).toBe('blitz');
-    expect(bv?.rules.twists).toMatchObject({ chains: true, meter: true });
-    expect(bv?.rules.twists).toMatchObject({ slamIn: false, shotClock: false, bomb: false });
+    // Spec 0009 AC-1: Slam-In joins Blitz on its own once built.
+    expect(bv?.rules.twists).toMatchObject({ chains: true, meter: true, slamIn: true });
+    expect(bv?.rules.twists).toMatchObject({ shotClock: false, bomb: false });
     // Spec 0008 AC-8: Blitz seats get characters, one each, all different.
     const ids = bv?.seats.map((s) => s.characterId) ?? [];
     expect(ids.every((id) => id !== null)).toBe(true);
@@ -66,6 +67,7 @@ describe('modes (AC-3)', () => {
     expect(classic.store.getState().view?.rules.twists).toMatchObject({
       chains: false,
       meter: false,
+      slamIn: false,
     });
     expect(classic.store.getState().view?.seats.every((s) => s.characterId === null)).toBe(true);
   });

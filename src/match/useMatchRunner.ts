@@ -7,6 +7,7 @@ import { createStore } from 'zustand/vanilla';
 
 import { randomSeed } from '@/services/random';
 import { addBreadcrumb, reportMatchError } from '@/services/sentry';
+import { calibrateUiClock } from '@/services/uiClock';
 import { isProduction } from '@/services/variant';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
 
@@ -45,6 +46,7 @@ export function useMatchRunner(
       report: (error, context) => reportMatchError(error, context),
       breadcrumb: (message, data) => addBreadcrumb('match', message, data),
       allowPeek: !isProduction,
+      calibrateClock: calibrateUiClock,
     });
     holder.setState({ runner: created });
     return () => {

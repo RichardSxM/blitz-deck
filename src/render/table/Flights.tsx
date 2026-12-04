@@ -1,7 +1,8 @@
 /**
  * Cards in flight between the piles, the fans and your hand. Each flight is one progress value
  * animated on the UI thread from its start to its landing time; React only spawns and removes
- * flights, at move speed (spec 0004, AC-9).
+ * flights, at move speed (spec 0004, AC-9). A flight marked `fadeWhenReduced` (the slam snap)
+ * fades in at the pile under Reduce Motion instead (spec 0009 AC-13).
  */
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -35,9 +36,20 @@ function FlightCard({ flight }: { flight: Flight }) {
   const { from, to, fromScale, toScale, fromRotate } = flight;
   const w = MD.width * scale;
   const h = MD.height * scale;
+  const fades = motion.reduced && flight.fadeWhenReduced === true;
 
   const style = useAnimatedStyle(() => {
     const p = progress.get();
+    if (fades) {
+      return {
+        opacity: p,
+        transform: [
+          { translateX: to.x * scale - w / 2 },
+          { translateY: to.y * scale - h / 2 },
+          { scale: toScale },
+        ],
+      };
+    }
     const x = (from.x + (to.x - from.x) * p) * scale - w / 2;
     const y = (from.y + (to.y - from.y) * p) * scale - h / 2;
     return {

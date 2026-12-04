@@ -436,6 +436,55 @@ export const powerFx = {
   cells: 5,
 } as const;
 
+/**
+ * Slam-In words (spec 0009 AC-13 to AC-17). Screen reader lines are announced politely.
+ * `{ms}` is your reaction time, `{name}` a rival's name.
+ */
+export const slamWords = {
+  slam: 'SLAM!',
+  tooSlow: 'Too slow',
+  slammed: 'Slammed!',
+  skipped: 'Skipped',
+  /** The result panel line (AC-17). */
+  slams: 'Slams',
+  /** Announced once per window when you hold the twin (AC-16). */
+  holdTwin: 'Slam window, you hold the twin',
+  /** Added to the twin card's label while it can be slammed (AC-16). */
+  twin: 'twin',
+  /** The twin card's accessibility action (AC-16). */
+  action: 'Slam',
+  reactMs: '{ms} ms',
+  youSlammed: 'You slammed, {ms} milliseconds',
+  rivalSlammed: '{name} slammed',
+} as const;
+
+/**
+ * Slam-In feel (spec 0009 AC-12 to AC-15). The snap and the SLAM! pop share the `slamWon`
+ * budget (600 ms); outcome labels hold `labelMs`. Starting values, tuned on device.
+ */
+export const slamFx = {
+  /** The slammed card's trip from the slammer to the pile. */
+  snapMs: 240,
+  /** "Too slow", "Slammed!" and "Skipped" stay this long. */
+  labelMs: 900,
+  /** The window ring: its gap past the active color ring, and its stroke (quiet, loud). */
+  ringGap: 16,
+  ringStroke: [2, 4],
+  /** The quiet ring's opacity; the loud ring pulses between these. */
+  quietOpacity: 0.35,
+  loudPulse: [0.7, 1],
+  /** One pulse of the loud ring and the twin, in ms. */
+  pulseMs: 300,
+  /** Your twin lifts this far (design units) while the window is open. */
+  twinLift: 22,
+  /** Your held card waits this high above its slot, at this opacity. */
+  heldLift: 30,
+  heldOpacity: 0.6,
+  /** The shockwave ring's reach past the card, and its particle share of the win burst. */
+  shockReach: 70,
+  shockShare: 0.25,
+} as const;
+
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
 export const neutral = { white: '#ffffff', black: '#000000' } as const;
 
@@ -461,5 +510,7 @@ export const tokens = {
   characters,
   powerWords,
   powerFx,
+  slamWords,
+  slamFx,
   neutral,
 } as const;

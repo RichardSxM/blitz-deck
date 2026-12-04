@@ -4,6 +4,7 @@
 // batch's presentation budget elapses. Truth lives only here (Key invariants).
 
 import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
+import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from '@/bots/queue';
 import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
 import type { BotId, Difficulty } from '@/bots/types';
 import {
@@ -17,6 +18,7 @@ import {
   nextDeadline,
   resolveRules,
   seedRng,
+  slamTwin,
   view,
 } from '@/engine';
 import type {
@@ -37,14 +39,24 @@ import type {
 } from '@/engine';
 import {
   initialMatchState,
+  type HeldCue,
   type MatchOverlay,
   type MatchStatus,
   type MatchStoreApi,
   type ResultSummary,
   type SeatMeta,
+  type SlamCue,
+  type SlamMine,
 } from '@/stores/matchStore';
 
-import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
+import {
+  batchDurations,
+  INPUT_GRACE_MS,
+  LATE_TAP_MS,
+  RESULT_DELAY_MS,
+  SLAM_FLOOR_MS,
+  sumDurations,
+} from './budget';
 import { blitzLit } from './blitzRule';
 import { buildChainMap } from './chainMap';
 import { resolveCharacters } from './characters';
@@ -97,6 +109,11 @@ export interface RunnerDeps {
   breadcrumb?(message: string, data?: Record<string, unknown>): void;
   /** False in the production variant: the dev peek returns null (AC-15). */
   allowPeek?: boolean;
+  /**
+   * Spec 0009 AC-5: measures JS wall time minus UI thread time (5 round trips, the shortest
+   * wins) and calls `done` with it. Absent (tests), the offset stays 0.
+   */
+  calibrateClock?(done: (offsetMs: number) => void): void;
 }
 
 export type PauseReason = 'button' | 'back' | 'appState';
@@ -104,6 +121,10 @@ export type ShakeTarget = CardId | 'draw' | 'meter';
 
 export interface MatchRunner {
   start(): void;
+  /**
+   * A tap on a hand card, stamped at touch down on the UI thread (spec 0009 AC-5). While the
+   * card is your slam twin it sends `slam`, never a play (AC-6).
+   */
   tapCard(cardId: CardId, stampMs: number): void;
   /**
    * Plays the cards collected by a slide (spec 0007, AC-7), in order: the first goes first, the
@@ -112,8 +133,11 @@ export interface MatchRunner {
   playChain(cardIds: readonly CardId[], stampMs: number): void;
   chooseColor(color: Color, stampMs: number): void;
   cancelColor(): void;
+  /** A tap on the draw pile, stamped at touch down on the UI thread (spec 0009 AC-5). */
   tapDraw(stampMs: number): void;
   keep(stampMs: number): void;
+  /** The accessibility "Slam" action (spec 0009 AC-16): JS stamped, ignored with no twin. */
+  slam(): void;
   tapBlitz(stampMs: number): void;
   /**
    * Fires your power (spec 0008 AC-12, AC-13, AC-17): the aim mode's one move. Ignored off your
@@ -148,8 +172,24 @@ interface Session {
   seed: number;
   state: MatchState;
   moves: Move[];
-  clock: { originMs: number; pausedAtMs: number | null; pausedTotalMs: number };
+  clock: {
+    originMs: number;
+    pausedAtMs: number | null;
+    pausedTotalMs: number;
+    /** Wall time the last pause began: a touch that started before it is dropped (AC-5). */
+    lastPausedAtMs: number | null;
+  };
+  /** JS wall time minus UI thread time (spec 0009 AC-5). Added to every UI thread stamp. */
+  clockOffsetMs: number;
   heldTap: { kind: 'card' | 'draw'; cardId: CardId | null } | null;
+  /** Your twin tapped while its window was pending: sent right after the window's settle (AC-6). */
+  heldSlam: { cardId: CardId } | null;
+  /** The slam window you last saw, and your part in it (spec 0009). */
+  win: WindowTrack | null;
+  /** Your unclaimed twin for `LATE_TAP_MS` after its window closed (AC-7). */
+  lastTwin: { cardId: CardId; closesAt: number; untilWallMs: number } | null;
+  /** The lag of your last UI stamped move, for the slam breadcrumb (AC-18). */
+  lastLagMs: number;
   /** Index = seat; seat 0's stream is unused. */
   botRng: RngState[];
   timers: Record<TimerKey, Timer | null>;
@@ -163,17 +203,42 @@ interface Session {
   batchId: number;
 }
 
-/** A turn decision, or a late BLITZ! call (AC-9). */
+/** A turn decision, a late BLITZ! call (AC-9), or a slam (spec 0009 AC-8). */
 interface BotEntry {
-  kind: 'turn' | 'late';
+  kind: BotEntryKind;
   move: SeatMove;
 }
 
-/** Queue order: `at`, then `late` before `turn`, then seat. */
-function entryBefore(a: BotEntry, b: BotEntry): boolean {
-  if (a.move.at !== b.move.at) return a.move.at < b.move.at;
-  if (a.kind !== b.kind) return a.kind === 'late';
-  return a.move.seat < b.move.seat;
+/** One slam window as seat 0 saw it (spec 0009, Runner session). */
+interface WindowTrack {
+  target: CardId;
+  opensAt: number;
+  closesAt: number;
+  twin: CardId | null;
+  open: boolean;
+  mine: SlamMine;
+  reactMs: number | null;
+  myClaimAt: number | null;
+  /** Your held move's `at`, when you had one in this window. */
+  heldAt: number | null;
+  heldDropped: boolean;
+  lagMs: number;
+}
+
+function slamCue(w: WindowTrack | null): SlamCue | null {
+  if (!w) return null;
+  const { target, opensAt, closesAt, twin, open, mine, reactMs } = w;
+  return { target, opensAt, closesAt, twin, open, mine, reactMs };
+}
+
+/** Your queued move, from your own view (spec 0009 AC-15). */
+function heldCue(held: Move | null): HeldCue {
+  if (held?.type === 'play') {
+    const first = held.cards[0];
+    return first === undefined ? null : { kind: 'card', cardId: first };
+  }
+  if (held?.type === 'draw') return { kind: 'draw' };
+  return null;
 }
 
 type Published = { total: number };
@@ -205,6 +270,8 @@ function resultSummary(
   const longestChain = mode === 'blitz' ? (stats?.longestChain ?? 0) : null;
   // Spec 0008 AC-18: the same rule for the fires you made.
   const powersFired = mode === 'blitz' ? (stats?.powersFired ?? 0) : null;
+  // Spec 0009 AC-17: and for your winning slams.
+  const slams = mode === 'blitz' ? (stats?.slams ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -219,6 +286,7 @@ function resultSummary(
     },
     longestChain,
     powersFired,
+    slams,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,
@@ -345,6 +413,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     clearAllTimers(s);
     s.botQueue = [];
     s.heldTap = null;
+    s.heldSlam = null;
     store.setState({ status: 'error', overlay: 'error', pendingPrism: null, blitzArmed: false });
     const err = error instanceof Error ? error : new Error(String(error));
     deps.report(err, {
@@ -365,6 +434,76 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   // ---------------------------------------------------------------------------
+  // Slam windows as seat 0 sees them (spec 0009, AC-7, AC-14, AC-17, AC-18)
+
+  function humanTwin(s: Session): CardId | null {
+    return slamTwin(view(s.state, HUMAN_SEAT));
+  }
+
+  function publishClock(s: Session): void {
+    const { originMs, pausedTotalMs, pausedAtMs } = s.clock;
+    store.setState({ clock: { originMs, pausedTotalMs, pausedAtMs, offsetMs: s.clockOffsetMs } });
+  }
+
+  /** AC-18: one breadcrumb per window you claimed in or had a held move in. No other data. */
+  function slamCrumb(w: WindowTrack, at: number | null, outcome: string): void {
+    crumb('slam', { opensAt: w.opensAt, closesAt: w.closesAt, at, lagMs: w.lagMs, outcome });
+  }
+
+  /** Follows this batch's window events for seat 0. Called by `publish` before it writes. */
+  function trackSlam(s: Session, events: readonly EngineEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'slamWindowOpened') {
+        s.win = {
+          target: e.target,
+          opensAt: e.opensAt,
+          closesAt: e.closesAt,
+          twin: humanTwin(s),
+          open: true,
+          mine: 'none',
+          reactMs: null,
+          myClaimAt: null,
+          heldAt: null,
+          heldDropped: false,
+          lagMs: 0,
+        };
+        s.lastTwin = null;
+      } else if (e.type === 'moveHeld' && e.seat === HUMAN_SEAT && s.win) {
+        s.win.heldAt = s.state.heldMove?.at ?? e.at;
+        s.win.lagMs = s.lastLagMs;
+      } else if (e.type === 'heldMoveRejected' && e.seat === HUMAN_SEAT && s.win) {
+        s.win.heldDropped = true;
+      } else if (e.type === 'slamWindowClosed' && s.win?.open) {
+        closeTrack(s, s.win, e.winner);
+      }
+    }
+  }
+
+  function closeTrack(s: Session, w: WindowTrack, winner: number | null): void {
+    w.open = false;
+    s.heldSlam = null;
+    if (winner === HUMAN_SEAT && w.myClaimAt !== null) {
+      w.mine = 'won';
+      w.reactMs = w.myClaimAt - w.opensAt;
+    } else if (w.myClaimAt !== null) {
+      // The only way to lose a claim: the next seat's held move had an earlier `at` (AC-14).
+      w.mine = 'late';
+    }
+    if (w.myClaimAt !== null) {
+      slamCrumb(w, w.myClaimAt, winner === HUMAN_SEAT ? 'won' : 'heldBeatYou');
+    } else if (w.heldAt !== null) {
+      slamCrumb(w, w.heldAt, w.heldDropped ? 'heldDropped' : 'heldApplied');
+    }
+    if (w.twin !== null && winner !== HUMAN_SEAT) {
+      s.lastTwin = {
+        cardId: w.twin,
+        closesAt: w.closesAt,
+        untilWallMs: deps.clock() + LATE_TAP_MS,
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Publish
 
   function publish(
@@ -382,6 +521,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const yours = v.current === HUMAN_SEAT;
 
     if (!yours) s.heldTap = null;
+    trackSlam(s, events);
 
     const chainMap =
       !over && yours && v.turn.stage === 'choose' && v.rules.twists.chains
@@ -424,6 +564,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       banner,
       result,
       peek: prev.peek !== null ? peekHands(s) : null,
+      slam: slamCue(s.win),
+      held: heldCue(v.heldMove),
     });
 
     if (overEvent) {
@@ -461,16 +603,25 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     return result;
   }
 
+  /**
+   * One `tick` at a deadline. A tick that leaves the turn waiting for `settle` (a slam won, or a
+   * held move applied, at a window's close) schedules that settle with its batch's budget, as a
+   * seat move does (spec 0009 AC-7).
+   */
+  function runTick(s: Session, deadline: number): void {
+    const result = applyMove(s, { type: 'tick', at: deadline });
+    if (!result.ok) throw new Error(`tick at ${deadline} rejected: ${result.error}`);
+    const { total } = publish(s, deadline, result.events, 'tick');
+    if (!s.timers.settle) scheduleSettle(s, deadline, total);
+  }
+
   /** Applies a `tick` at each deadline due at or before `until`, in order. */
   function pumpTicks(s: Session, until: number): void {
     for (;;) {
       if (s.state.phase !== 'playing') return;
       const deadline = nextDeadline(s.state);
       if (deadline === null || deadline > until) return;
-      const tick: Move = { type: 'tick', at: deadline };
-      const result = applyMove(s, tick);
-      if (!result.ok) throw new Error(`tick at ${deadline} rejected: ${result.error}`);
-      publish(s, deadline, result.events, 'tick');
+      runTick(s, deadline);
     }
   }
 
@@ -485,18 +636,23 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   /**
-   * Runs the runner's own moves (settles and queued bot moves) due at or before `until`,
-   * earliest first; at equal times a settle goes first, then the queue in its order. Timers
-   * can fire late, so a later move (a tick, a human tap) must never overtake one of them: it
-   * would push `state.now` past it and the engine would reject it as stale.
+   * Runs everything due at or before `until`, earliest first: ticks, settles and queued bot
+   * moves. At equal times a tick goes first (a move at a deadline would be rejected), then a
+   * settle, then the queue in its order. Timers can fire late, so a later move (a human tap)
+   * must never overtake one of them: it would push `state.now` past it and the engine would
+   * reject it as stale. A tick can schedule a settle (spec 0009 AC-7), which runs here too.
    */
   function catchUp(s: Session, until: number): void {
     for (;;) {
       if (s.state.phase !== 'playing') return;
       const settle = s.timers.settle?.targetActiveMs ?? Infinity;
       const bot = s.botQueue[0]?.move.at ?? Infinity;
-      if (Math.min(settle, bot) > until) return;
-      if (settle <= bot) runSettle(s, takeTimer(s, 'settle'));
+      const tick = nextDeadline(s.state) ?? Infinity;
+      if (Math.min(settle, bot, tick) > until) return;
+      if (tick <= settle && tick <= bot) {
+        runTick(s, tick);
+        if (s.state.phase === 'playing') armDeadline(s);
+      } else if (settle <= bot) runSettle(s, takeTimer(s, 'settle'));
       else runBotEntry(s);
     }
   }
@@ -610,11 +766,13 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     rearmBot(s);
     if (!entry) return;
     const move = entry.move;
-    if (entry.kind === 'late') {
-      // After catch up and due ticks, right before apply; a stale call is dropped, never an error.
-      pumpTicks(s, move.at);
-      if (s.state.phase !== 'playing' || !lateCallValid(s, move.seat, move.at)) return;
-    }
+    // After catch up and due ticks, right before apply, a stale entry is dropped, never an
+    // error (spec 0005 AC-9; spec 0009 AC-8): the table moved on since it was stamped.
+    pumpTicks(s, move.at);
+    if (s.state.phase !== 'playing') return;
+    if (entry.kind === 'late' && !lateCallValid(s, move.seat, move.at)) return;
+    if (entry.kind === 'turn' && turnEntryStale(s.state, move)) return;
+    if (entry.kind === 'slam' && slamEntryStale(s.state, move)) return;
     const result = pump(s, move, 'seat', true);
     if (result === null) return;
     if (!result.ok) {
@@ -655,6 +813,9 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   function afterSettle(s: Session, at: number): void {
     if (s.state.phase !== 'playing') return;
+    // A settle opened a window when its `opensAt` is this settle's `at` (spec 0009 AC-8).
+    if (s.state.slamWindow?.opensAt === at) sendHeldSlam(s);
+    if (s.state.phase !== 'playing') return;
     rollLateCalls(s, at);
     const seat = s.state.current;
     const stage = s.state.turn.stage;
@@ -675,10 +836,12 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     enqueueBot(s, { kind: 'turn', move: { ...intent, at: moveAt } as SeatMove });
   }
 
-  function applyHeldTap(s: Session, at: number): void {
+  function applyHeldTap(s: Session, settleAt: number): void {
     const held = s.heldTap;
     s.heldTap = null;
     if (!held) return;
+    // A held slam sent at this settle may have moved `now` on (spec 0009 AC-6).
+    const at = Math.max(settleAt, s.state.now);
     const hints = humanHints(s);
     if (held.kind === 'draw') {
       if (hints.canDraw) humanMove(s, { type: 'draw', seat: HUMAN_SEAT }, at);
@@ -732,6 +895,105 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     humanMove(s, intent, at, cards[0]);
   }
 
+  // ---------------------------------------------------------------------------
+  // Slams (spec 0009, AC-5 to AC-7, AC-16)
+
+  /** A UI thread stamp in JS wall time. */
+  function uiToWall(s: Session, stampMs: number): number {
+    return stampMs + s.clockOffsetMs;
+  }
+
+  /** AC-5: a touch that began before the last pause (and so ended after resume) sends nothing. */
+  function spannedPause(s: Session, wallMs: number): boolean {
+    return s.clock.lastPausedAtMs !== null && wallMs < s.clock.lastPausedAtMs;
+  }
+
+  /**
+   * AC-6: a stamp (JS wall time) as a claim's `at`: active time with no raise to `now`, clamped
+   * to `[opensAt + SLAM_FLOOR_MS, closesAt − 1]`. A touch down at or after `closesAt` is late.
+   */
+  function slamStampToActive(
+    s: Session,
+    wallMs: number,
+  ): { at: number; lagMs: number; late: boolean } | null {
+    const w = s.state.slamWindow;
+    if (!w || w.opensAt === null || w.closesAt === null) return null;
+    const raw = wallMs - s.clock.originMs - s.clock.pausedTotalMs;
+    const lagMs = Math.max(0, s.state.now - raw);
+    if (raw >= w.closesAt) return { at: raw, lagMs, late: true };
+    const at = Math.min(Math.max(raw, w.opensAt + SLAM_FLOOR_MS), w.closesAt - 1);
+    return { at, lagMs, late: false };
+  }
+
+  /** AC-7, AC-14: a tap that came too late sends nothing and says so. */
+  function markLate(s: Session, at: number | null, lagMs: number): void {
+    s.lastTwin = null;
+    const w = s.win;
+    if (!w) return;
+    w.mine = 'late';
+    w.lagMs = lagMs;
+    slamCrumb(w, at, 'late');
+    store.setState({ slam: slamCue(w) });
+  }
+
+  function sendSlam(s: Session, cardId: CardId, at: number, lagMs: number): void {
+    const left = (s.state.seats[HUMAN_SEAT]?.hand.length ?? 0) - 1;
+    // An armed BLITZ! rides along when the slam leaves exactly 1 card (AC-6).
+    const blitz = store.getState().blitzArmed && left === 1;
+    const move: Move = {
+      type: 'slam',
+      seat: HUMAN_SEAT,
+      card: cardId,
+      at,
+      ...(blitz ? { blitz } : {}),
+    };
+    const result = pump(s, move, 'seat');
+    if (result === null) return;
+    if (!result.ok) {
+      crumb('human move rejected', { move, error: result.error });
+      shake(cardId);
+      return;
+    }
+    const w = s.win;
+    if (w?.open) {
+      w.myClaimAt = at;
+      w.lagMs = lagMs;
+      w.mine = 'claimed';
+      store.setState({ slam: slamCue(w) });
+    }
+  }
+
+  /** The early tap held while its window was pending, sent right after that window's settle. */
+  function sendHeldSlam(s: Session): void {
+    const held = s.heldSlam;
+    s.heldSlam = null;
+    const w = s.state.slamWindow;
+    if (!held || w?.opensAt == null || w.closesAt === null) return;
+    if (humanTwin(s) !== held.cardId) return;
+    sendSlam(s, held.cardId, Math.min(w.opensAt + SLAM_FLOOR_MS, w.closesAt - 1), 0);
+  }
+
+  /**
+   * Routes a tap on your twin (AC-6, AC-7): late after its window closed, held while its window
+   * is pending, else a claim. Returns false when the tap is not a slam.
+   */
+  function slamTap(s: Session, cardId: CardId, wallMs: number): boolean {
+    const last = s.lastTwin;
+    if (last && last.cardId === cardId && deps.clock() <= last.untilWallMs) {
+      markLate(s, wallMs - s.clock.originMs - s.clock.pausedTotalMs, 0);
+      return true;
+    }
+    if (humanTwin(s) !== cardId) return false;
+    const conv = slamStampToActive(s, wallMs);
+    if (conv === null) {
+      s.heldSlam = { cardId };
+      return true;
+    }
+    if (conv.late) markLate(s, conv.at, conv.lagMs);
+    else sendSlam(s, cardId, conv.at, conv.lagMs);
+    return true;
+  }
+
   /** A tap on a hand card (spec 0004, AC-5), and a slide that collected one card. */
   function tapIn(s: Session, cardId: CardId, stampMs: number): void {
     if (yourTurnSettling(s)) {
@@ -749,7 +1011,9 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (store.getState().overlay === 'colorPicker') {
       store.setState({ overlay: 'none', pendingPrism: null });
     }
-    humanPlay(s, [cardId], undefined, stampToActive(s, stampMs).at);
+    const { at, lagMs } = stampToActive(s, stampMs);
+    s.lastLagMs = lagMs;
+    humanPlay(s, [cardId], undefined, at);
   }
 
   function openPicker(card: CardId): void {
@@ -795,8 +1059,13 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       seed,
       state: created.state,
       moves: [],
-      clock: { originMs: deps.clock(), pausedAtMs: null, pausedTotalMs: 0 },
+      clock: { originMs: deps.clock(), pausedAtMs: null, pausedTotalMs: 0, lastPausedAtMs: null },
+      clockOffsetMs: 0,
       heldTap: null,
+      heldSlam: null,
+      win: null,
+      lastTwin: null,
+      lastLagMs: 0,
       botRng: created.state.seats.map((_, seat) => seedRng(deriveSeed(seed, seat))),
       timers: { deadline: null, settle: null, bot: null, result: null },
       botQueue: [],
@@ -809,6 +1078,14 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       true,
     );
     guarded(s.generation, 'start', () => {
+      publishClock(s);
+      // AC-5: always calibrated at match start; taps before it lands use offset 0.
+      deps.calibrateClock?.((offsetMs) =>
+        guarded(s.generation, 'calibrate', () => {
+          s.clockOffsetMs = offsetMs;
+          publishClock(s);
+        }),
+      );
       const { total } = publish(s, 0, created.events, 'create');
       setTimer(s, 'settle', 0 + total);
       armDeadline(s);
@@ -828,7 +1105,12 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     },
 
     tapCard(cardId, stampMs) {
-      input('tapCard', (s) => tapIn(s, cardId, stampMs));
+      input('tapCard', (s) => {
+        const wall = uiToWall(s, stampMs);
+        if (spannedPause(s, wall)) return;
+        if (slamTap(s, cardId, wall)) return;
+        tapIn(s, cardId, wall);
+      });
     },
 
     playChain(cardIds, stampMs) {
@@ -872,12 +1154,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
     tapDraw(stampMs) {
       input('tapDraw', (s) => {
+        const wall = uiToWall(s, stampMs);
+        if (spannedPause(s, wall)) return;
         if (yourTurnSettling(s)) {
           s.heldTap = { kind: 'draw', cardId: null };
           return;
         }
         if (!humanHints(s).canDraw) return;
-        humanMove(s, { type: 'draw', seat: HUMAN_SEAT }, stampToActive(s, stampMs).at, 'draw');
+        const { at, lagMs } = stampToActive(s, wall);
+        s.lastLagMs = lagMs;
+        humanMove(s, { type: 'draw', seat: HUMAN_SEAT }, at, 'draw');
       });
     },
 
@@ -889,6 +1175,17 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
         }
         if (!humanHints(s).canKeep) return;
         humanMove(s, { type: 'keep', seat: HUMAN_SEAT }, stampToActive(s, stampMs).at);
+      });
+    },
+
+    slam() {
+      input('slam', (s) => {
+        const card = humanHints(s).slammable;
+        if (card === null) return;
+        const conv = slamStampToActive(s, deps.clock());
+        if (conv === null) return;
+        if (conv.late) markLate(s, conv.at, conv.lagMs);
+        else sendSlam(s, card, conv.at, conv.lagMs);
       });
     },
 
@@ -928,7 +1225,9 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
         const { status, overlay } = store.getState();
         if (status === 'over' || status === 'error' || s.clock.pausedAtMs !== null) return;
         s.clock.pausedAtMs = deps.clock();
+        s.clock.lastPausedAtMs = s.clock.pausedAtMs;
         for (const key of TIMER_KEYS) clearHandle(s, key);
+        publishClock(s);
         s.beforePause = { status, overlay };
         store.setState({ status: 'paused', overlay: 'pause' });
         crumb('match paused', { reason });
@@ -942,6 +1241,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
         if (s.clock.pausedAtMs === null) return;
         s.clock.pausedTotalMs += deps.clock() - s.clock.pausedAtMs;
         s.clock.pausedAtMs = null;
+        publishClock(s);
         const before = s.beforePause ?? { status: 'playing' as const, overlay: 'none' as const };
         s.beforePause = null;
         store.setState({ status: before.status, overlay: before.overlay });

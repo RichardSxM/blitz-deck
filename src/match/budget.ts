@@ -36,7 +36,22 @@ export const BUDGET: Partial<Record<EngineEventType, number>> = {
   // Spec 0008 AC-14: the cut in banner (500) then the power's effect (500); a bounce's slide.
   powerFired: 1000,
   penaltyBounced: 600,
+  // Spec 0009: the SLAM! beat; a dropped held move's card dropping back. The window's own
+  // events and a held move cost nothing: the ring and the queued look run beside play.
+  slamWon: 600,
+  heldMoveRejected: 300,
+  slamWindowOpened: 0,
+  slamWindowClosed: 0,
+  moveHeld: 0,
 };
+
+/**
+ * Spec 0009 AC-6: no human slam claim is faster than this after the window opens, so a tap on a
+ * card still landing never beats a bot's held move and never shows "0 ms".
+ */
+export const SLAM_FLOOR_MS = 150;
+/** Spec 0009 AC-7, AC-14: how long after a close a tap on your twin still counts as too slow. */
+export const LATE_TAP_MS = 900;
 
 /** The uncompressed budget of a `cardsPlayed` of `count` cards. */
 export function cardsPlayedMs(count: number): number {

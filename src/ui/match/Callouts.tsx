@@ -5,6 +5,11 @@
  * from the `names` tokens. Each callout appears when its event starts animating (its offset in
  * the batch's presentation budget). Callouts spawn at move speed; their motion runs on the UI
  * thread. Under Reduce Motion they fade in place without rising.
+ *
+ * Slam-In (spec 0009 AC-13, AC-14, AC-16): "SLAM!" pops at the slammer (above your hand when it
+ * is you, with your reaction time under it), each seat a slam jumps over flashes "Skipped", your
+ * dropped held move says "Slammed!", and a slam you were too slow for says "Too slow". Screen
+ * readers hear the slam window you hold the twin for, and every slam outcome, politely.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -19,14 +24,25 @@ import Animated, {
 import type { EventBatch, FilteredEvent } from '@/match/events';
 import type { MatchRunner } from '@/match/runner';
 import { CALLOUT, PILES, seatAnchor, TABLE, type Point } from '@/render/table/layout';
-import { matchStore } from '@/stores/matchStore';
+import { matchStore, type SlamCue } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
-import { animateTo, color, names, size, space, useMotion, useScale } from '@/ui/theme';
+import { animateTo, color, names, size, slamWords, space, useMotion, useScale } from '@/ui/theme';
 
 import { chainTier, comboScale, comboText, comboTint, lastCardLeadMs } from './chainFx';
 
 export type CalloutKind =
-  'block' | 'flip' | 'stack' | 'color' | 'blitz' | 'missedBlitz' | 'reshuffle' | 'combo';
+  | 'block'
+  | 'flip'
+  | 'stack'
+  | 'color'
+  | 'blitz'
+  | 'missedBlitz'
+  | 'reshuffle'
+  | 'combo'
+  | 'slam'
+  | 'skipped'
+  | 'slammed'
+  | 'tooSlow';
 
 export interface Callout {
   kind: CalloutKind;
@@ -41,6 +57,8 @@ export interface Callout {
   delayMs: number;
   /** Size against a plain callout: the chain tier's scale, 1 for everything else. */
   scale: number;
+  /** A small line under the text: your reaction time under your "SLAM!" (spec 0009 AC-13). */
+  sub?: string;
 }
 
 /** How long a callout stays on screen, in ms. */
@@ -77,6 +95,12 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
       return { kind: 'missedBlitz', text: c.missedBlitz, tint: color.ui.danger, seat: event.seat };
     case 'pileReshuffled':
       return { kind: 'reshuffle', text: c.reshuffle, tint: color.ui.ink, seat: null };
+    case 'slamWon':
+      return { kind: 'slam', text: slamWords.slam, tint: color.ui.ink, seat: event.seat };
+    case 'heldMoveRejected':
+      return event.seat === 0
+        ? { kind: 'slammed', text: slamWords.slammed, tint: color.ui.danger, seat: 0 }
+        : null;
     default:
       return null;
   }
@@ -89,9 +113,21 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
 export function calloutsFor(batch: Pick<EventBatch, 'events' | 'durations'>): Callout[] {
   const out: Callout[] = [];
   let offset = 0;
+  // A winning slam's seats in between lose their turn before its `slamWon` (spec 0009 AC-13):
+  // those skips flash "Skipped" at the seat, not a Block.
+  const slamAt = batch.events.findIndex((e) => e.type === 'slamWon');
   batch.events.forEach((event, i) => {
     const duration = batch.durations[i] ?? 0;
-    if (event.type === 'cardsPlayed') {
+    if (event.type === 'turnSkipped' && i < slamAt && event.reason === undefined) {
+      out.push({
+        kind: 'skipped',
+        text: slamWords.skipped,
+        tint: color.ui.warn,
+        seat: event.seat,
+        delayMs: offset,
+        scale: 1,
+      });
+    } else if (event.type === 'cardsPlayed') {
       const n = event.cards.length;
       const tier = chainTier(n);
       if (tier !== null) {
@@ -158,9 +194,10 @@ function CalloutText({ callout }: { callout: Shown }) {
   const scale = useScale();
   const motion = useMotion();
   const combo = callout.kind === 'combo';
+  const pops = combo || callout.kind === 'slam';
   const rise = useSharedValue(0);
   const opacity = useSharedValue(0);
-  const pop = useSharedValue(combo && !motion.reduced ? COMBO_POP_FROM : 1);
+  const pop = useSharedValue(pops && !motion.reduced ? COMBO_POP_FROM : 1);
 
   useEffect(() => {
     const appear = motion.timing('quick');
@@ -171,9 +208,9 @@ function CalloutText({ callout }: { callout: Shown }) {
     // Reduce Motion: every tier is a short fade in place (spec 0007, AC-14).
     if (!motion.reduced) {
       rise.set(withTiming(1, { ...motion.timing('hero'), duration: CALLOUT_LIFE_MS }));
-      if (combo) pop.set(animateTo(1, motion.spring('bouncy')));
+      if (pops) pop.set(animateTo(1, motion.spring('bouncy')));
     }
-  }, [motion, combo, rise, opacity, pop]);
+  }, [motion, pops, rise, opacity, pop]);
 
   const tierScale = callout.scale;
   const style = useAnimatedStyle(() => ({
@@ -206,6 +243,11 @@ function CalloutText({ callout }: { callout: Shown }) {
       >
         {callout.text}
       </GameText>
+      {callout.sub !== undefined && (
+        <GameText variant="label" align="center" color={callout.tint}>
+          {callout.sub}
+        </GameText>
+      )}
     </Animated.View>
   );
 }
@@ -215,6 +257,25 @@ function announceCombo(callout: Callout): void {
   const who = callout.seat === 0 ? null : matchStore.getState().seatMeta[callout.seat ?? -1]?.name;
   const text = who ? `${who}, ${callout.text}` : callout.text;
   AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true, priority: 'low' });
+}
+
+/** Slam lines are polite: queued behind whatever is being read (spec 0009 AC-13, AC-16). */
+function announcePolitely(text: string): void {
+  AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true, priority: 'low' });
+}
+
+/** "SLAM!" for you carries your time (spec 0009 AC-13, AC-17); it is read either way. */
+function slamDetails(callout: Callout): Callout {
+  if (callout.kind !== 'slam') return callout;
+  if (callout.seat === 0) {
+    const ms = matchStore.getState().slam?.reactMs;
+    if (ms == null) return callout;
+    announcePolitely(slamWords.youSlammed.replace('{ms}', String(ms)));
+    return { ...callout, sub: slamWords.reactMs.replace('{ms}', String(ms)) };
+  }
+  const name = matchStore.getState().seatMeta[callout.seat ?? -1]?.name;
+  if (name) announcePolitely(slamWords.rivalSlammed.replace('{name}', name));
+  return callout;
 }
 
 export function Callouts({ runner }: { runner: MatchRunner }) {
@@ -232,6 +293,36 @@ export function Callouts({ runner }: { runner: MatchRunner }) {
       }, ms);
       pending.add(handle);
     };
+    const show = (callout: Callout, seats: number) => {
+      const key = ++nextKey.current;
+      const item: Shown = { ...callout, key, at: calloutOrigin(callout, seats) };
+      setShown((list) => [...list, item].slice(-MAX_SHOWN));
+      later(CALLOUT_LIFE_MS, () => setShown((list) => list.filter((c) => c.key !== key)));
+    };
+
+    // Spec 0009 AC-14, AC-16: "Too slow" and the window line come from your slam cue.
+    const unwatch = matchStore.subscribe((state, prev) => {
+      const cue: SlamCue | null = state.slam;
+      const was = prev.slam;
+      if (!cue) return;
+      const fresh = was?.opensAt !== cue.opensAt;
+      if (fresh && cue.open && cue.twin !== null) announcePolitely(slamWords.holdTwin);
+      if (cue.mine === 'late' && (fresh || was?.mine !== 'late')) {
+        announcePolitely(slamWords.tooSlow);
+        const seats = state.view?.seats.length ?? 4;
+        show(
+          {
+            kind: 'tooSlow',
+            text: slamWords.tooSlow,
+            tint: color.ui.danger,
+            seat: 0,
+            delayMs: 0,
+            scale: 1,
+          },
+          seats,
+        );
+      }
+    });
 
     const unsubscribe = runner.subscribe((batch) => {
       if (batch.generation !== generation.current) {
@@ -247,16 +338,15 @@ export function Callouts({ runner }: { runner: MatchRunner }) {
             AccessibilityInfo.announceForAccessibility(callout.text);
           }
           if (callout.kind === 'combo') announceCombo(callout);
-          const key = ++nextKey.current;
-          const item: Shown = { ...callout, key, at: calloutOrigin(callout, seats) };
-          setShown((list) => [...list, item].slice(-MAX_SHOWN));
-          later(CALLOUT_LIFE_MS, () => setShown((list) => list.filter((c) => c.key !== key)));
+          if (callout.kind === 'slammed') announcePolitely(callout.text);
+          show(slamDetails(callout), seats);
         });
       }
     });
 
     return () => {
       unsubscribe();
+      unwatch();
       for (const handle of pending) clearTimeout(handle);
       pending.clear();
     };

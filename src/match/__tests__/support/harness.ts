@@ -183,13 +183,19 @@ export function chainStep(h: Harness): void {
   humanStep(h, { arm: true });
 }
 
-/** Plays with `chainStep` until your power can fire (true) or the match ends (false). */
+/**
+ * Plays with `chainStep` until your power can fire (true) or the match ends (false). With
+ * Slam-In on it waits out an open slam window first, so the fire is not held (spec 0009).
+ */
 export function playToFullMeter(h: Harness, maxMs = 20 * 60_000): boolean {
   const end = h.sched.now + maxMs;
   while (h.sched.now < end) {
     h.sched.advance(100);
     const s = h.store.getState();
-    if (s.hints?.canFirePower) return true;
+    if (s.hints?.canFirePower) {
+      if (!s.view?.slamWindow) return true;
+      continue;
+    }
     if (s.view?.phase === 'over') return false;
     chainStep(h);
   }

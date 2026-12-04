@@ -12,7 +12,16 @@ import { useMatchStore, type ResultSummary } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
 import { Panel } from '@/ui/Panel';
-import { animateTo, color, powerWords, space, useMotion, useScale, useTheme } from '@/ui/theme';
+import {
+  animateTo,
+  color,
+  powerWords,
+  slamWords,
+  space,
+  useMotion,
+  useScale,
+  useTheme,
+} from '@/ui/theme';
 
 const RISE = 48;
 
@@ -141,6 +150,9 @@ function ResultBody({
                 value={String(result.powersFired)}
                 testID="result-powers-fired"
               />
+            )}
+            {result.slams !== null && (
+              <Stat label={slamWords.slams} value={String(result.slams)} testID="result-slams" />
             )}
             <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
             <Stat label="Turns" value={String(result.turnCount)} />
