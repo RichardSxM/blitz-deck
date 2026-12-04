@@ -115,6 +115,8 @@ export interface SlamClaim {
   seat: Seat;
   card: CardId;
   at: number;
+  /** The claim armed BLITZ! (AC-9): it counts if the winning slam leaves exactly 1 card. */
+  blitz?: true;
 }
 
 export interface SlamWindow {

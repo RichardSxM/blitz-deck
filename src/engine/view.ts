@@ -6,6 +6,7 @@ import { isChainShape } from './rules/chains';
 import { cloneJson, topOf } from './rules/context';
 import { singlePlayError } from './rules/classic';
 import { inputFromView, POWERS, powerHints } from './rules/powers';
+import { slammableOf } from './rules/slam';
 import type { CardId, LegalPlays, MatchState, PlayerView, Seat } from './types';
 
 /** What one seat may see. Never another seat's cards, the draw order, the RNG or others' claims. */
@@ -80,9 +81,12 @@ const nothing = (): LegalPlays => ({
 export function legalPlays(v: PlayerView): LegalPlays {
   if (v.phase === 'over') return nothing();
   const canCallBlitz = v.hand.length === 1 && !v.calledBlitz;
+  // Slam-In (spec 0009 AC-2): the twin while the window is open, for any seat but the player.
+  const slammable = slammableOf(v);
   const myTurn = v.current === v.seat;
-  if (!myTurn || v.turn.stage === 'awaitingSettle') {
-    return { ...nothing(), canCallBlitz };
+  // A move already held for the window (AC-23) is this turn's move: nothing more to play.
+  if (!myTurn || v.turn.stage === 'awaitingSettle' || v.heldMove !== null) {
+    return { ...nothing(), canCallBlitz, slammable };
   }
   if (v.turn.stage === 'drawnDecision') {
     return {
@@ -90,13 +94,13 @@ export function legalPlays(v: PlayerView): LegalPlays {
       playable: v.drawnCard === null ? [] : [v.drawnCard],
       canKeep: true,
       canCallBlitz,
+      slammable,
     };
   }
   const playable = v.hand.filter(
     (id) => singlePlayError(id, v.topCard, v.activeColor, v.penalty) === null,
   );
-  // Slam-In (#10) fills `slammable`.
-  const legal: LegalPlays = { ...nothing(), playable, canDraw: true, canCallBlitz };
+  const legal: LegalPlays = { ...nothing(), playable, canDraw: true, canCallBlitz, slammable };
   // Powers (spec 0008 AC-2): a full meter with a character fires on your own choosing turn,
   // when the power has something to act on; else `fireBlock` says why not.
   if (v.rules.twists.meter && v.characterId !== null && v.meter >= v.rules.meterMax) {

@@ -1,8 +1,8 @@
 // Golden Classic replay (spec 0007 AC-1). `support/golden/classic-replay.json` holds three
 // classic matches (2, 3 and 4 seats) recorded with the engine before #8 changed any rule:
 // each setup, every move, and the final state and events. Replaying the moves today must
-// give the very same result. The only expected differences are `engineVersion`, which #8 and
-// #9 bumped on purpose, and the seat fields #9 added (`frozen`, `shield`), which a Classic
+// give the very same result. The only expected differences are `engineVersion`, which #8,
+// #9 and #10 bumped on purpose, and the seat fields #9 added (`frozen`, `shield`), which a Classic
 // seat always holds at false and 0. The test puts both back as recorded before comparing.
 // Any other difference fails.
 //
@@ -48,8 +48,8 @@ function asRecorded<T>(value: T): T {
 describe('golden Classic replay (spec 0007 AC-1)', () => {
   it('was recorded with an older engine version', () => {
     expect(RECORDED).toBe(1);
-    // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1).
-    expect(ENGINE_VERSION).toBe(RECORDED + 2);
+    // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1), #10 made it 4 (spec 0009 AC-1).
+    expect(ENGINE_VERSION).toBe(RECORDED + 3);
   });
 
   it.each(matches.map((m) => [m.setup.rules.seats, m] as const))(

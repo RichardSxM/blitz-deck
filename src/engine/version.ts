@@ -5,5 +5,7 @@
  * 2: #8 built combo chains and the Blitz Meter (spec 0007 AC-1). Classic play is unchanged.
  * 3: #9 added characters and Blitz Powers (spec 0008 AC-1): seat `frozen` and `shield`, the
  *    freeze skip and the shield bounce. Classic play is unchanged.
+ * 4: #10 built Slam-In (spec 0009 AC-1): slam windows, claims, held moves and the winning
+ *    slam; a claim may carry `blitz`. Classic play is unchanged.
  */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
