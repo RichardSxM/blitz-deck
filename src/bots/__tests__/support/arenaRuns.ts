@@ -1,12 +1,12 @@
 // Arena runs for the proof suites (spec 0005, AC-11, AC-12) and the measuring sweep.
 
 import { emptyStats, playArena, type SeatStyleStats } from '../../arena';
-import { botThinkMs, lateCallDelay, makeBotPolicy } from '../../policy';
+import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '../../policy';
 import { BOT_ROSTER, drawLineup } from '../../roster';
 import { SKILLS } from '../../tuning';
 import { starterPolicy, starterThinkMs } from '../../starter';
 import { CHARACTER_IDS, powerOf, rotateCharacters } from '../../../engine';
-import type { CharacterId, PowerId, Twists } from '../../../engine';
+import type { CharacterId, PlayerView, PowerId, RngState, Twists } from '../../../engine';
 import type { BotId, Difficulty } from '../../types';
 
 /**
@@ -42,8 +42,17 @@ export interface Fingerprint {
   totals: SeatStyleStats;
 }
 
-/** Spec 0007 AC-21: the Blitz arena pins its twists, so later twists never move its numbers. */
-export const BLITZ_TWISTS = { chains: true, meter: true } as const;
+/**
+ * Spec 0007 AC-21: the Blitz arena pins its twists, so later twists never move its numbers.
+ * Spec 0009 AC-10 adds Slam-In; its tables pass `slamRoll` so the bots race.
+ */
+export const BLITZ_TWISTS = { chains: true, meter: true, slamIn: true } as const;
+
+/** Spec 0009 AC-8: each seat's slam roll, for an arena table seated with `ids`. */
+export function slamRoll(ids: readonly BotId[], difficulty: Difficulty) {
+  return (seat: number, v: PlayerView, rng: RngState): number | null =>
+    slamDelay(ids[seat] as BotId, difficulty, v, rng);
+}
 
 /**
  * 4 seat all bot tables (spec 0005 AC-12 seating): seat i (1 to 3) takes
@@ -68,7 +77,7 @@ export function tableSums(
       think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
       lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
       seatSkills: ids.map(() => SKILLS[difficulty]),
-      ...(twists && { twists }),
+      ...(twists && { twists, slam: slamRoll(ids, difficulty) }),
     });
     stats.forEach((st, seat) => {
       const sum = sums.get(ids[seat] as BotId) as SeatStyleStats;
@@ -118,6 +127,7 @@ export function characterBalance(seeds: number, difficulty: Difficulty): Charact
       think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
       lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
       twists: BLITZ_TWISTS,
+      slam: slamRoll(ids, difficulty),
       characters,
     });
     const over = events.find((e) => e.type === 'matchOver');
@@ -199,4 +209,49 @@ export function lead(
   const mine = f[id][stat];
   const others = (Object.keys(f) as BotId[]).filter((o) => o !== id).map((o) => f[o][stat]);
   return Math.min(...others.map((o) => mine / o));
+}
+
+export interface SlamReport {
+  seeds: number;
+  /** `slam` moves sent (claims), and the ones that won. */
+  claims: number;
+  wins: number;
+  /** Slam wins per personality. */
+  winsBy: Record<BotId, number>;
+  /** Held moves dropped by a winning slam. */
+  heldDropped: number;
+}
+
+/**
+ * Spec 0009 AC-10, reported not asserted: 4 seat all bot Blitz tables seated as
+ * `characterBalance`, counting claims, slam wins per personality and held moves dropped.
+ */
+export function slamReport(seeds: number, difficulty: Difficulty): SlamReport {
+  const winsBy = Object.fromEntries(BOT_ROSTER.map((b) => [b.id, 0])) as Record<BotId, number>;
+  let claims = 0;
+  let wins = 0;
+  let heldDropped = 0;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const ids = [0, 1, 2, 3].map(
+      (i) => (BOT_ROSTER[(i === 0 ? seed : i + seed) % 3] as { id: BotId }).id,
+    );
+    const { events, moves } = playArena({
+      seed,
+      seats: 4,
+      seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
+      think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
+      lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
+      twists: BLITZ_TWISTS,
+      slam: slamRoll(ids, difficulty),
+      characters: rotateCharacters(seed, 4),
+    });
+    claims += moves.filter((m) => m.type === 'slam').length;
+    for (const e of events) {
+      if (e.type === 'slamWon') {
+        wins += 1;
+        winsBy[ids[e.seat] as BotId] += 1;
+      } else if (e.type === 'heldMoveRejected') heldDropped += 1;
+    }
+  }
+  return { seeds, claims, wins, winsBy, heldDropped };
 }

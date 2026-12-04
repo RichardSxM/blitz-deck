@@ -208,6 +208,8 @@ describe('chain scoring (AC-19)', () => {
       awareness: 'next' as const,
       chainCap: 3 as const,
       powerAim: 'best' as const,
+      slamNotice: 0,
+      slamReactMs: [0, 0] as const,
     };
     const volt = policyWithSkill('volt', sure);
     expect(volt(blitzView([SKIP_A, SKIP_B, C3]), seedRng(1))).toEqual({

@@ -9,6 +9,7 @@ import {
   fingerprints,
   lead,
   meanChainCards,
+  slamReport,
   standInWinShare,
 } from './support/arenaRuns';
 
@@ -19,6 +20,8 @@ const enabled = process.env.ARENA_MEASURE === '1';
 const blitz = process.env.ARENA_MEASURE === 'blitz';
 /** `ARENA_MEASURE=powers` runs only the character balance sweep (spec 0008 AC-22). */
 const powers = process.env.ARENA_MEASURE === 'powers';
+/** `ARENA_MEASURE=slam` runs only the Slam-In report (spec 0009 AC-10, AC-11). */
+const slam = process.env.ARENA_MEASURE === 'slam';
 const seeds = Number(process.env.ARENA_SEEDS ?? 0);
 
 (enabled ? describe : describe.skip)('arena measuring sweep', () => {
@@ -74,6 +77,21 @@ const seeds = Number(process.env.ARENA_SEEDS ?? 0);
     );
     lines.push(`capped ${b.capped}, fires per match ${(b.fires / b.seeds).toFixed(2)}`);
     for (const [id, by] of Object.entries(b.firesBy)) lines.push(`${id}: ${JSON.stringify(by)}`);
+    console.log(lines.join('\n'));
+  });
+});
+
+(slam ? describe : describe.skip)('Slam-In report (spec 0009 AC-10)', () => {
+  it('prints slams per match, slam wins per personality and held moves dropped', () => {
+    const lines: string[] = [];
+    for (const d of ['easy', 'normal', 'hard'] as const) {
+      const r = slamReport(seeds || 500, d);
+      lines.push(
+        `${d}: claims per match ${(r.claims / r.seeds).toFixed(2)}, ` +
+          `slams per match ${(r.wins / r.seeds).toFixed(2)}, ` +
+          `held dropped ${r.heldDropped}, wins ${JSON.stringify(r.winsBy)}`,
+      );
+    }
     console.log(lines.join('\n'));
   });
 });

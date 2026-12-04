@@ -1,7 +1,8 @@
 // Spec 0009 AC-5 to AC-7, AC-14 to AC-18: the runner's side of Slam-In. Taps on your twin
 // become claims stamped from touch down (clamped to the floor), early taps wait for the window
 // to open, late taps send nothing, a tick that leaves the turn waiting schedules its settle, and
-// stale bot turn entries are dropped silently. Bots do not slam yet (that is build step 3).
+// stale bot turn entries are dropped silently. Bots race too (AC-8); a window where you hold the
+// twin has no bot slam in it, since only one twin exists.
 
 import { slamTwin, type CardId, type Move } from '@/engine';
 
@@ -70,7 +71,7 @@ function blitz(seed = 5): Harness {
 }
 
 /** `untilTwinWindow` over fresh seeded matches, until one has the window wanted. */
-function twinWindowOnAnySeed(want: (current: number) => boolean) {
+function twinWindowOnAnySeed(want: (current: number) => boolean = () => true) {
   for (let seed = 1; seed <= 40; seed++) {
     const h = blitz(seed);
     try {
@@ -84,8 +85,7 @@ function twinWindowOnAnySeed(want: (current: number) => boolean) {
 
 describe('slam routing (AC-6)', () => {
   it('a tap on your twin sends a slam stamped from touch down, and a win shows your time', () => {
-    const h = blitz();
-    const { twin, opensAt, closesAt } = untilTwinWindow(h, (cur) => cur === NOVA_SEAT);
+    const { h, twin, opensAt, closesAt } = twinWindowOnAnySeed((cur) => cur === NOVA_SEAT);
     const touchDown = wallOf(h, opensAt) + 212;
     advanceTo(h, touchDown + 60);
     h.runner.tapCard(twin, touchDown);
@@ -105,8 +105,7 @@ describe('slam routing (AC-6)', () => {
   });
 
   it('the turn after a winning slam starts once the SLAM! budget has played (AC-7)', () => {
-    const h = blitz();
-    const { twin, opensAt, closesAt } = untilTwinWindow(h, (cur) => cur === NOVA_SEAT);
+    const { h, twin, opensAt, closesAt } = twinWindowOnAnySeed((cur) => cur === NOVA_SEAT);
     advanceTo(h, wallOf(h, opensAt) + 200);
     h.runner.tapCard(twin, wallOf(h, opensAt) + 200);
     advanceTo(h, wallOf(h, closesAt) + 2500);
@@ -142,8 +141,7 @@ describe('slam routing (AC-6)', () => {
   });
 
   it('clamps an early open window tap to the floor', () => {
-    const h = blitz();
-    const { twin, opensAt } = untilTwinWindow(h);
+    const { h, twin, opensAt } = twinWindowOnAnySeed();
     h.runner.tapCard(twin, wallOf(h, opensAt) + 5);
     expect(slamMoves(h).at(-1)?.at).toBe(opensAt + SLAM_FLOOR_MS);
   });
@@ -164,8 +162,7 @@ describe('slam routing (AC-6)', () => {
   });
 
   it('the accessibility Slam action sends the same claim, stamped on JS (AC-16)', () => {
-    const h = blitz();
-    const { twin, opensAt } = untilTwinWindow(h);
+    const { h, twin, opensAt } = twinWindowOnAnySeed();
     advanceTo(h, wallOf(h, opensAt) + 400);
     expect(h.store.getState().hints?.slammable).toBe(twin);
     h.runner.slam();
@@ -178,8 +175,7 @@ describe('slam routing (AC-6)', () => {
 
 describe('close and late taps (AC-7, AC-14)', () => {
   it('a touch down just before the close counts', () => {
-    const h = blitz();
-    const { twin, closesAt } = untilTwinWindow(h);
+    const { h, twin, closesAt } = twinWindowOnAnySeed();
     const touchDown = wallOf(h, closesAt) - 100;
     advanceTo(h, touchDown + 50);
     h.runner.tapCard(twin, touchDown);
@@ -187,8 +183,7 @@ describe('close and late taps (AC-7, AC-14)', () => {
   });
 
   it('a touch down at the close, or a tap on the twin after it, sends nothing: Too slow', () => {
-    const h = blitz();
-    const { twin, closesAt, opensAt } = untilTwinWindow(h);
+    const { h, twin, closesAt, opensAt } = twinWindowOnAnySeed();
     // Inside the 80 ms grace: the window is still in the state, but the touch came too late.
     advanceTo(h, wallOf(h, closesAt) + 40);
     h.runner.tapCard(twin, wallOf(h, closesAt));
@@ -205,8 +200,7 @@ describe('close and late taps (AC-7, AC-14)', () => {
   });
 
   it('a touch that began before a pause and ended after resume sends nothing (AC-5)', () => {
-    const h = blitz();
-    const { twin, opensAt } = untilTwinWindow(h);
+    const { h, twin, opensAt } = twinWindowOnAnySeed();
     const touchDown = wallOf(h, opensAt) + 200;
     advanceTo(h, touchDown + 20);
     h.runner.pause('button');
@@ -248,8 +242,7 @@ describe('close and late taps (AC-7, AC-14)', () => {
 
 describe('the slam cue in the store (AC-12, AC-15)', () => {
   it('opens with your twin, and closes with no outcome when you let it pass', () => {
-    const h = blitz();
-    const { twin, opensAt, closesAt } = untilTwinWindow(h);
+    const { h, twin, opensAt, closesAt } = twinWindowOnAnySeed();
     expect(h.store.getState().slam).toMatchObject({
       twin,
       opensAt,
@@ -292,8 +285,7 @@ describe('the slam cue in the store (AC-12, AC-15)', () => {
 
 describe('result line (AC-17)', () => {
   it('Blitz reports your slams; Classic has no line', () => {
-    const h = blitz();
-    untilTwinWindow(h);
+    const { h } = twinWindowOnAnySeed();
     const { twin, opensAt } = h.store.getState().slam as { twin: CardId; opensAt: number };
     h.runner.tapCard(twin, wallOf(h, opensAt) + 200);
     for (let t = 0; t < 60 * 60_000 && h.store.getState().view?.phase !== 'over'; t += 100) {

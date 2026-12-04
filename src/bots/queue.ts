@@ -22,10 +22,13 @@ export function entryBefore(
 
 /**
  * A `turn` entry is stale when its seat is no longer current, or the stage no longer takes its
- * move (a slam took the turn, or its held move was dropped and the turn moved on).
+ * move (a slam took the turn, or its held move was dropped and the turn moved on). `turnCount`
+ * is the count when the entry was decided: a different count means the turn came round again
+ * (a slam in a 2 seat match hands it straight back), and that turn decides afresh.
  */
-export function turnEntryStale(state: MatchState, move: SeatMove): boolean {
+export function turnEntryStale(state: MatchState, move: SeatMove, turnCount: number): boolean {
   if (state.phase !== 'playing' || state.current !== move.seat) return true;
+  if (state.turnCount !== turnCount) return true;
   switch (state.turn.stage) {
     case 'choose':
       return move.type !== 'play' && move.type !== 'draw' && move.type !== 'firePower';

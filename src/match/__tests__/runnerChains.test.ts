@@ -209,6 +209,8 @@ function untilThreeWithChain(h: Harness): boolean {
       v?.current === 0 &&
       v.turn.stage === 'choose' &&
       v.hand.length === 3 &&
+      // An open slam window would hold the chain (spec 0009).
+      v.slamWindow === null &&
       (chainMap?.longestPlay ?? 0) >= 2
     );
   };
@@ -218,9 +220,14 @@ function untilThreeWithChain(h: Harness): boolean {
 
 describe('BLITZ! with chains (AC-11)', () => {
   it('lights with 3 cards and a 2 card chain; the armed chain leaves you safe at 1', () => {
-    const h = makeHarness({ mode: 'blitz', seed: 5 });
-    h.runner.start();
-    expect(untilThreeWithChain(h)).toBe(true);
+    // Bot slams (spec 0009) move the deal around, so take the first seed that gets there.
+    let h: Harness | null = null;
+    for (let seed = 5; seed < 45 && !h; seed++) {
+      const tried = makeHarness({ mode: 'blitz', seed });
+      tried.runner.start();
+      if (untilThreeWithChain(tried)) h = tried;
+    }
+    if (!h) throw new Error('no seed reached 3 cards with a chain');
     const chain = twoChain(h);
 
     h.runner.tapBlitz(h.sched.now);

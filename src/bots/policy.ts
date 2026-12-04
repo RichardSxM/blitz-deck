@@ -14,6 +14,7 @@ import {
   nextFloat,
   powerOf,
   randInt,
+  slamTwin,
 } from '../engine';
 import type {
   Card,
@@ -526,4 +527,26 @@ export function botThinkMs(
 export function lateCallDelay(difficulty: Difficulty, rng: RngState): number | null {
   if (nextFloat(rng) >= SKILLS[difficulty].lateCall) return null;
   return LATE_CALL_MIN_MS + randInt(rng, LATE_CALL_SPAN_MS);
+}
+
+/**
+ * Spec 0009 AC-8: the slam roll at the settle that opened a window. Null when the bot holds no
+ * twin (nothing drawn) or did not notice (one draw). Otherwise the delay after `opensAt`: the
+ * base reaction (an integer in `slamReactMs`), times the pace (a float in `slamPace`), rounded
+ * and capped below the window's length. Three draws on a notice.
+ */
+export function slamDelay(
+  id: BotId,
+  difficulty: Difficulty,
+  v: PlayerView,
+  rng: RngState,
+): number | null {
+  if (slamTwin(v) === null) return null;
+  const skill = SKILLS[difficulty];
+  if (nextFloat(rng) >= skill.slamNotice) return null;
+  const [min, max] = skill.slamReactMs;
+  const base = min + randInt(rng, max - min + 1);
+  const [lo, hi] = STYLES[botProfile(id).personality].slamPace;
+  const pace = lo + (hi - lo) * nextFloat(rng);
+  return Math.min(v.rules.slamWindowMs - 1, Math.round(base * pace));
 }

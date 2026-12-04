@@ -3,7 +3,7 @@
 // match store and pushes filtered event batches to the timeline, sending `settle` when each
 // batch's presentation budget elapses. Truth lives only here (Key invariants).
 
-import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
+import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '@/bots/policy';
 import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from '@/bots/queue';
 import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
 import type { BotId, Difficulty } from '@/bots/types';
@@ -207,6 +207,8 @@ interface Session {
 interface BotEntry {
   kind: BotEntryKind;
   move: SeatMove;
+  /** A `turn` entry's `state.turnCount` when it was decided (staleness, spec 0009 AC-8). */
+  turn?: number;
 }
 
 /** One slam window as seat 0 saw it (spec 0009, Runner session). */
@@ -771,7 +773,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     pumpTicks(s, move.at);
     if (s.state.phase !== 'playing') return;
     if (entry.kind === 'late' && !lateCallValid(s, move.seat, move.at)) return;
-    if (entry.kind === 'turn' && turnEntryStale(s.state, move)) return;
+    if (entry.kind === 'turn' && turnEntryStale(s.state, move, entry.turn ?? -1)) return;
     if (entry.kind === 'slam' && slamEntryStale(s.state, move)) return;
     const result = pump(s, move, 'seat', true);
     if (result === null) return;
@@ -811,15 +813,40 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     }
   }
 
+  /**
+   * The slam roll (spec 0009 AC-8): at the settle that opened a window, the one bot seat holding
+   * the twin draws `slamDelay` from its own stream and queues its slam. Returns that seat when it
+   * noticed, so a current bot that will slam makes no turn decision.
+   */
+  function rollSlam(s: Session, opensAt: number): number | null {
+    for (let seat = 1; seat < s.state.seats.length; seat++) {
+      const v = view(s.state, seat);
+      const card = slamTwin(v);
+      if (card === null) continue;
+      const id = lineup?.[seat - 1];
+      if (!id) throw new Error(`no bot for seat ${seat}`);
+      const delay = slamDelay(id, difficulty, v, botStream(s, seat));
+      if (delay === null) return null;
+      enqueueBot(s, { kind: 'slam', move: { type: 'slam', seat, card, at: opensAt + delay } });
+      return seat;
+    }
+    return null;
+  }
+
   function afterSettle(s: Session, at: number): void {
     if (s.state.phase !== 'playing') return;
     // A settle opened a window when its `opensAt` is this settle's `at` (spec 0009 AC-8).
-    if (s.state.slamWindow?.opensAt === at) sendHeldSlam(s);
-    if (s.state.phase !== 'playing') return;
+    let slammer: number | null = null;
+    if (s.state.slamWindow?.opensAt === at) {
+      sendHeldSlam(s);
+      if (s.state.phase !== 'playing') return;
+      slammer = rollSlam(s, at);
+    }
     rollLateCalls(s, at);
     const seat = s.state.current;
     const stage = s.state.turn.stage;
     if (stage !== 'choose' && stage !== 'drawnDecision') return;
+    if (seat === slammer) return;
     if (seat === HUMAN_SEAT) {
       applyHeldTap(s, at);
       return;
@@ -833,7 +860,11 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
     // The think time comes from the same stream, right after the decision (AC-10).
     const moveAt = at + botThinkMs(id, difficulty, v, rng);
-    enqueueBot(s, { kind: 'turn', move: { ...intent, at: moveAt } as SeatMove });
+    enqueueBot(s, {
+      kind: 'turn',
+      move: { ...intent, at: moveAt } as SeatMove,
+      turn: s.state.turnCount,
+    });
   }
 
   function applyHeldTap(s: Session, settleAt: number): void {
@@ -983,6 +1014,9 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       markLate(s, wallMs - s.clock.originMs - s.clock.pausedTotalMs, 0);
       return true;
     }
+    // Your twin is already claimed: another tap on it waits with the claim, never a held play
+    // that your own slam would then cancel.
+    if (view(s.state, HUMAN_SEAT).slamWindow?.myClaim?.card === cardId) return true;
     if (humanTwin(s) !== cardId) return false;
     const conv = slamStampToActive(s, wallMs);
     if (conv === null) {

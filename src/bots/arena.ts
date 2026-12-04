@@ -8,6 +8,11 @@
 // - at each settle: late call rolls for each seat whose window that settle opened, in seat
 //   order, then the turn decision, then its think time, all from the seat's own stream;
 // - a late call is checked right before it applies and dropped when stale.
+// Spec 0009 adds Slam-In (AC-8, AC-10): the slam roll at a settle that opened a window (before
+// the late calls), the `slam` queue kind (`late`, `slam`, `turn` at equal `at`), the staleness
+// drops for `slam` and `turn` entries, and ticks as runner moves in their own right (a tick that
+// closes a window can leave the turn waiting for a settle). The next runner move is the earliest
+// of the next tick, the pending settle and the queue head, in that order at equal times.
 // A parity test drives one match through both this and the runner and compares the moves.
 // Spec 0007 adds `twists` (Blitz tables) and the chain style counters (AC-21). Spec 0008 adds
 // `characters`, the settle after a `firePower`, and the fire counter (AC-22).
@@ -21,6 +26,7 @@ import {
   nextDeadline,
   resolveRules,
   seedRng,
+  slamTwin,
   view,
 } from '../engine';
 import type {
@@ -36,6 +42,7 @@ import type {
   Twists,
 } from '../engine';
 import { candidates, isActionSet, isAnyWild, isAttack, isNumberChain } from './policy';
+import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from './queue';
 import type { SkillDials } from './types';
 
 /** Style counters for one seat (AC-12), counted from its view before each move and the move. */
@@ -88,6 +95,11 @@ export interface ArenaOptions {
   seatSkills?: readonly Pick<SkillDials, 'chainCap'>[];
   /** Spec 0008: one per seat, needs the meter twist. Default every seat null. */
   characters?: readonly (CharacterId | null)[];
+  /**
+   * Spec 0009 AC-8: a seat's slam delay after `opensAt`, or null for none. Asked only of the seat
+   * holding the twin, at the settle that opened a window. Default: no seat slams.
+   */
+  slam?: (seat: Seat, view: PlayerView, rng: RngState) => number | null;
 }
 
 export interface ArenaResult {
@@ -100,14 +112,10 @@ export interface ArenaResult {
 }
 
 interface Entry {
-  kind: 'turn' | 'late';
+  kind: BotEntryKind;
   move: SeatMove;
-}
-
-function before(a: Entry, b: Entry): boolean {
-  if (a.move.at !== b.move.at) return a.move.at < b.move.at;
-  if (a.kind !== b.kind) return a.kind === 'late';
-  return a.move.seat < b.move.seat;
+  /** A `turn` entry's `state.turnCount` when it was decided. */
+  turn?: number;
 }
 
 export function emptyStats(): SeatStyleStats {
@@ -215,23 +223,47 @@ export function playArena(o: ArenaOptions): ArenaResult {
     return true;
   };
 
+  /** A tick; one that leaves the turn waiting (a slam won, a held move ran) gets a settle. */
+  const runTick = (deadline: number): void => {
+    if (!send({ type: 'tick', at: deadline })) fail(`tick at ${deadline} rejected`);
+    if (settleAt === null && state.phase === 'playing' && state.turn.stage === 'awaitingSettle') {
+      settleAt = Math.max(state.now, deadline + budgetOf(lastEvents));
+    }
+  };
+
   const pumpTicks = (until: number): void => {
     for (;;) {
       if (state.phase !== 'playing') return;
       const deadline = nextDeadline(state);
       if (deadline === null || deadline > until) return;
-      if (!send({ type: 'tick', at: deadline })) fail(`tick at ${deadline} rejected`);
+      runTick(deadline);
     }
   };
 
   const enqueue = (entry: Entry): void => {
-    const i = queue.findIndex((e) => before(entry, e));
+    const i = queue.findIndex((e) => entryBefore(entry, e));
     if (i < 0) queue.push(entry);
     else queue.splice(i, 0, entry);
   };
 
+  /** The slam roll at the settle that opened a window: returns the seat that will slam. */
+  const rollSlam = (opensAt: number): Seat | null => {
+    if (!o.slam) return null;
+    for (let seat = 0; seat < state.seats.length; seat++) {
+      const v = view(state, seat);
+      const card = slamTwin(v);
+      if (card === null) continue;
+      const delay = o.slam(seat, v, rngs[seat] as RngState);
+      if (delay === null) return null;
+      enqueue({ kind: 'slam', move: { type: 'slam', seat, card, at: opensAt + delay } });
+      return seat;
+    }
+    return null;
+  };
+
   const afterSettle = (at: number): void => {
     if (state.phase !== 'playing') return;
+    const slammer = state.slamWindow?.opensAt === at ? rollSlam(at) : null;
     const opened = at + state.rules.blitzCallMs;
     for (let seat = 0; seat < state.seats.length; seat++) {
       if (!state.blitzWindows.some((w) => w.seat === seat && w.deadline === opened)) continue;
@@ -244,6 +276,8 @@ export function playArena(o: ArenaOptions): ArenaResult {
     const seat = state.current;
     const stage = state.turn.stage;
     if (stage !== 'choose' && stage !== 'drawnDecision') return;
+    // A current seat that will slam makes no turn decision: its slam takes the turn.
+    if (seat === slammer) return;
     const rng = rngs[seat] as RngState;
     const v = view(state, seat);
     const intent = (o.seatPolicies[seat] as Policy)(v, rng);
@@ -251,7 +285,7 @@ export function playArena(o: ArenaOptions): ArenaResult {
     const move = { ...intent, at: at + o.think(seat, v, rng) } as SeatMove;
     count(stats[seat] as SeatStyleStats, v, move);
     countChains(stats[seat] as SeatStyleStats, v, move, o.seatSkills?.[seat]);
-    enqueue({ kind: 'turn', move });
+    enqueue({ kind: 'turn', move, turn: state.turnCount });
   };
 
   const runSettle = (target: number): void => {
@@ -272,6 +306,9 @@ export function playArena(o: ArenaOptions): ArenaResult {
       );
       if (!open || !legalPlays(view(state, move.seat)).canCallBlitz) return;
     }
+    // Spec 0009 AC-8: a stale entry is dropped silently, never rolled again.
+    if (entry.kind === 'turn' && turnEntryStale(state, move, entry.turn ?? -1)) return;
+    if (entry.kind === 'slam' && slamEntryStale(state, move)) return;
     if (!send(move)) fail(`${entry.kind} move ${JSON.stringify(move)} rejected`);
     const settles = ['play', 'draw', 'keep', 'firePower'];
     if (settles.includes(move.type)) {
@@ -285,8 +322,13 @@ export function playArena(o: ArenaOptions): ArenaResult {
     const settle = settleAt ?? Infinity;
     const head = queue[0];
     const bot = head ? head.move.at : Infinity;
-    if (settle === Infinity && bot === Infinity) fail('nothing scheduled');
-    if (settle <= bot) {
+    const tick = nextDeadline(state) ?? Infinity;
+    if (settle === Infinity && bot === Infinity) {
+      if (tick === Infinity) fail('nothing scheduled');
+      runTick(tick);
+    } else if (tick <= settle && tick <= bot) {
+      runTick(tick);
+    } else if (settle <= bot) {
       settleAt = null;
       runSettle(settle);
     } else {
