@@ -85,6 +85,11 @@ export const SEAT_CHIP = { width: 116, gap: 10, halfHeight: 18 } as const;
 /** Your chip's and your meter's centers in the action row (spec 0008 power effects aim here). */
 export const YOUR_CHIP = { x: ACTION_ROW.side + 58, y: ACTION_ROW.top + 34 } as const;
 export const YOUR_METER = { x: 228, y: ACTION_ROW.top + 20 } as const;
+/**
+ * Your Shot Clock bar (spec 0010 AC-10): along the top of the hand zone, under the BLITZ! row
+ * (and its countdown ring) and above your ice, so it clears BLITZ!, Keep and the hand.
+ */
+export const CLOCK_BAR = { x: 12, y: 603, width: TABLE.width - 24 } as const;
 /** Your hand's top edge, where your ice forms (spec 0008, AC-15). */
 export const HAND_EDGE = { y: 612, side: 12, height: 12 } as const;
 

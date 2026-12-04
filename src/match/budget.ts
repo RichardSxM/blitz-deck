@@ -43,7 +43,15 @@ export const BUDGET: Partial<Record<EngineEventType, number>> = {
   slamWindowOpened: 0,
   slamWindowClosed: 0,
   moveHeld: 0,
+  // Spec 0010 AC-6: the "Time's up!" beat; the draw or the taken stack then uses its own budget.
+  timeout: 400,
 };
+
+/** Spec 0010 AC-11: the clock turns urgent (warn color, pulse, 3 2 1) at or under this. */
+export const CLOCK_URGENT_MS = 3000;
+/** Spec 0010 AC-7: the relaxed clock a screen reader user gets in Blitz, fixed for the match. */
+export const RELAXED_TURN_MS = 15_000;
+export const RELAXED_DRAW_MS = 8000;
 
 /**
  * Spec 0009 AC-6: no human slam claim is faster than this after the window opens, so a tap on a

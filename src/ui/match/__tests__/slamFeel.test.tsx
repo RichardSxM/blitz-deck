@@ -4,7 +4,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 
 import type { FilteredEvent } from '@/match/events';
-import { ringLeft } from '@/render/effects/SlamFx';
+import { activeLeft, fractionLeft } from '@/render/activeClock';
 import { PILES } from '@/render/table/layout';
 import { createTimeline } from '@/render/table/timeline';
 import { matchStore, type MatchClock, type ResultSummary } from '@/stores/matchStore';
@@ -52,19 +52,24 @@ describe('slam callouts (AC-13, AC-15)', () => {
   });
 });
 
-describe('the window ring drain (AC-12)', () => {
+describe('the window ring drain (AC-12; shared helper, spec 0010 AC-9)', () => {
   const clock: MatchClock = { originMs: 1000, pausedTotalMs: 500, pausedAtMs: null, offsetMs: 40 };
+  // The slam ring reads the window from opensAt 1000 to closesAt 2200.
+  const ringLeft = (uiNowMs: number, c: MatchClock) => fractionLeft(c, uiNowMs, 2200, 1200);
 
   it('runs from 1 at opensAt to 0 at closesAt, on UI thread time plus the offset', () => {
     // UI 2460 + offset 40 = wall 2500 → active 2500 − 1000 − 500 = 1000 = opensAt.
-    expect(ringLeft(2460, clock, 1000, 2200)).toBe(1);
-    expect(ringLeft(2460 + 600, clock, 1000, 2200)).toBeCloseTo(0.5);
-    expect(ringLeft(2460 + 5000, clock, 1000, 2200)).toBe(0);
+    expect(ringLeft(2460, clock)).toBe(1);
+    expect(ringLeft(2460 + 600, clock)).toBeCloseTo(0.5);
+    expect(ringLeft(2460 + 5000, clock)).toBe(0);
+    expect(activeLeft(clock, 2460 + 600, 2200)).toBe(600);
+    expect(activeLeft(clock, 2460 + 5000, 2200)).toBe(0);
   });
 
   it('freezes at the pause', () => {
     const paused = { ...clock, pausedAtMs: 2500 + 300 };
-    expect(ringLeft(9_999_999, paused, 1000, 2200)).toBeCloseTo(0.75);
+    expect(ringLeft(9_999_999, paused)).toBeCloseTo(0.75);
+    expect(activeLeft(paused, 9_999_999, 2200)).toBe(900);
   });
 });
 
@@ -108,6 +113,7 @@ describe('result line (AC-17)', () => {
     longestChain: 2,
     powersFired: 1,
     slams: 3,
+    timeouts: 0,
     matchTimeMs: 60_000,
     turnCount: 20,
     reason: 'out',

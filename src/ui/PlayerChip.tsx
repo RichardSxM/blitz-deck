@@ -15,6 +15,10 @@
  * shielded markers, and adds the character, power and statuses to its label ("Volt, Aggro,
  * Frostbyte, Freeze, 5 cards, meter 3 of 5, shielded, their turn"). In aim mode a valid target
  * glows and becomes a button (tap or the "Target with {power}" action); the rest dim.
+ *
+ * Shot Clock (spec 0010 AC-9): with `clock` set, a ring just outside the chip drains while this
+ * seat's turn deadline runs (hidden while it is null). The stack alert ring sits one step past it,
+ * so both can show at once.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -32,6 +36,7 @@ import type { CharacterId } from '@/engine';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
+import { CLOCK_RING_REACH, ClockRing } from '@/ui/match/ShotClock';
 import { HexRing, IceCrust } from '@/ui/PowerStatus';
 import {
   chain,
@@ -97,7 +102,8 @@ function AlertRing() {
   }, [motion, level]);
 
   const style = useAnimatedStyle(() => ({ opacity: level.get() }));
-  const pad = 4 * scale;
+  // Past the clock ring (spec 0010 AC-9), so both show at once.
+  const pad = (CLOCK_RING_REACH + 4) * scale;
   return (
     <Animated.View
       pointerEvents="none"
@@ -208,6 +214,7 @@ export function PlayerChip({
   frozen = false,
   shielded = false,
   statusOnChip = true,
+  clock = false,
   infoTestID,
   aim,
   onTarget,
@@ -233,6 +240,8 @@ export function PlayerChip({
   shielded?: boolean;
   /** Draw the ice and the ring on the chip. Your own chip leaves them to your hand and meter. */
   statusOnChip?: boolean;
+  /** Spec 0010 AC-9: this seat is current, so the turn clock ring shows while its deadline runs. */
+  clock?: boolean;
   /** Spec 0008 AC-16: a rival with a character opens this info card on a long press. */
   infoTestID?: string;
   /** Aim mode is on: whether this chip is a valid target, and the power's color and name. */
@@ -281,6 +290,7 @@ export function PlayerChip({
 
   const content = (
     <>
+      {clock && <ClockRing testID={`clock-ring-${/(\d+)$/.exec(testID)?.[1] ?? testID}`} />}
       {alert && <AlertRing />}
       {/* Spec 0008 AC-15: drawn on the chip unless the seat shows them elsewhere (you). */}
       {statusOnChip && <IceCrust active={frozen} testID={`${testID}-frozen`} />}

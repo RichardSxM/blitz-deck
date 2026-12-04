@@ -10,6 +10,11 @@
  * is you, with your reaction time under it), each seat a slam jumps over flashes "Skipped", your
  * dropped held move says "Slammed!", and a slam you were too slow for says "Too slow". Screen
  * readers hear the slam window you hold the twin for, and every slam outcome, politely.
+ *
+ * Shot Clock (spec 0010 AC-12): a timeout pops "Time's up!" (warn) at the seat, or "Kept" (calm)
+ * for a drawn card kept at zero, above your hand when it is you. Screen readers hear one polite
+ * line for it ("Time's up, you drew 1", "Kept", "Volt ran out of time"); nothing else announces
+ * that batch's draw or stack, so nothing is said twice. A rival's "Kept" is shown, not spoken.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -42,7 +47,9 @@ export type CalloutKind =
   | 'slam'
   | 'skipped'
   | 'slammed'
-  | 'tooSlow';
+  | 'tooSlow'
+  | 'timeUp'
+  | 'kept';
 
 export interface Callout {
   kind: CalloutKind;
@@ -101,6 +108,10 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
       return event.seat === 0
         ? { kind: 'slammed', text: slamWords.slammed, tint: color.ui.danger, seat: 0 }
         : null;
+    case 'timeout':
+      return event.stage === 'choose'
+        ? { kind: 'timeUp', text: names.clock.timeUp, tint: color.ui.warn, seat: event.seat }
+        : { kind: 'kept', text: names.clock.kept, tint: color.ui.ink, seat: event.seat };
     default:
       return null;
   }
@@ -147,6 +158,34 @@ export function calloutsFor(batch: Pick<EventBatch, 'events' | 'durations'>): Ca
     offset += duration;
   });
   return out;
+}
+
+/**
+ * The one line a screen reader hears for a timeout batch (spec 0010 AC-12), or null. The amount
+ * comes from the batch's `cardDrawn` and `penaltyTaken` events; `seatNames` is indexed by seat.
+ */
+export function timeoutLine(
+  events: readonly FilteredEvent[],
+  seatNames: readonly string[],
+): string | null {
+  const timeout = events.find((e) => e.type === 'timeout');
+  if (!timeout) return null;
+  const seat = timeout.seat;
+  if (seat !== 0) {
+    if (timeout.stage !== 'choose') return null;
+    return names.clock.rivalOut.replace('{name}', seatNames[seat] ?? `Seat ${seat}`);
+  }
+  if (timeout.stage !== 'choose') return names.clock.kept;
+  const taken = events.find((e) => e.type === 'penaltyTaken' && e.seat === 0);
+  if (taken?.type === 'penaltyTaken') {
+    return names.clock.youTook.replace('{n}', String(taken.drawn));
+  }
+  const drawn = events.filter(
+    (e) => e.type === 'cardDrawn' && e.seat === 0 && e.reason === 'timeout',
+  ).length;
+  // A shield bounced the stack: nothing drawn, nothing taken.
+  if (drawn === 0) return names.clock.timeUp;
+  return names.clock.youDrew.replace('{n}', String(drawn));
 }
 
 /** Where a callout rises from, in design units, kept inside the table's width. */
@@ -332,8 +371,15 @@ export function Callouts({ runner }: { runner: MatchRunner }) {
         setShown([]);
       }
       const seats = batch.view.seats.length;
+      const clockLine = timeoutLine(
+        batch.events,
+        matchStore.getState().seatMeta.map((m) => m.name),
+      );
       for (const callout of calloutsFor(batch)) {
         later(callout.delayMs, () => {
+          if ((callout.kind === 'timeUp' || callout.kind === 'kept') && clockLine) {
+            announcePolitely(clockLine);
+          }
           if (callout.kind === 'missedBlitz' && callout.seat === 0) {
             AccessibilityInfo.announceForAccessibility(callout.text);
           }

@@ -171,13 +171,13 @@ spec [0009](../specs/0009-slam-in/index.md) · code in `src/engine/rules/slam.ts
 ### 11. Shot Clock · in-progress
 Every turn has a visible countdown (about 6 seconds). If it runs out, you draw a card and lose your turn.
 **Done when:** the clock is always visible, gets more urgent near zero, pauses correctly when the app goes to the background, and applies the draw penalty on timeout.
-spec [0010](../specs/0010-shot-clock/index.md)
+spec [0010](../specs/0010-shot-clock/index.md) · code in `src/engine/rules/clock.ts`, `src/ui/match/ShotClock.tsx`, `src/match/runner.ts`
 - [x] Design it (spec): `/architect shot clock`
 - [ ] Build it: `/develop shot clock`
   - [x] Engine: clock slot, timeouts, rule tests, simulation idle (AC-1 to AC-3)
   - [x] Bots hold: longest think test, arenas with the clock pinned, zero timeouts (AC-4)
-  - [ ] Play it, plain: timeout path, closing open choices, late timer yield, plain ring and bar, callouts, relaxed clock, pause, result line, breadcrumb (AC-5 to AC-10, AC-12, AC-14, AC-15)
-  - [ ] Feel: urgency color, stroke and pulse, 3 2 1 digits, spoken warning, Reduce Motion, tokens (AC-11, AC-13)
+  - [x] Play it, plain: timeout path, closing open choices, late timer yield, plain ring and bar, callouts, relaxed clock, pause, result line, breadcrumb (AC-5 to AC-10, AC-12, AC-14, AC-15)
+  - [x] Feel: urgency color, stroke and pulse, 3 2 1 digits, spoken warning, Reduce Motion, tokens (AC-11, AC-13)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest with VoiceOver (AC-16 to AC-18)
 - [ ] Verify it: `/check verify shot clock`
 - [ ] Test it: `/test shot clock`

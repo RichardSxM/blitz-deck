@@ -7,11 +7,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { bakeGlowSprites } from '@/render/effects/glowSprites';
 import { glowSpriteStore } from '@/render/effects/glowStore';
+import { watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
 import { ThemeProvider, themes, useStore } from '@/ui/theme';
 import { useAppFonts } from '@/ui/theme/fonts';
 
 initSentry();
+// Spec 0010 AC-7: the runner reads it at each match start for the relaxed clock.
+watchScreenReader();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** The splash never waits longer than this, even if fonts hang (AC-11). */

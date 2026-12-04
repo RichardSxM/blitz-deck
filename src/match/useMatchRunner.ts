@@ -6,6 +6,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
 import { randomSeed } from '@/services/random';
+import { screenReaderOn } from '@/services/screenReader';
 import { addBreadcrumb, reportMatchError } from '@/services/sentry';
 import { calibrateUiClock } from '@/services/uiClock';
 import { isProduction } from '@/services/variant';
@@ -47,6 +48,7 @@ export function useMatchRunner(
       breadcrumb: (message, data) => addBreadcrumb('match', message, data),
       allowPeek: !isProduction,
       calibrateClock: calibrateUiClock,
+      screenReaderOn,
     });
     holder.setState({ runner: created });
     return () => {

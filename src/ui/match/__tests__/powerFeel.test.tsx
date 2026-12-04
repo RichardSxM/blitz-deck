@@ -285,6 +285,7 @@ describe('result line (AC-18)', () => {
     longestChain: powersFired === null ? null : 3,
     powersFired,
     slams: powersFired === null ? null : 0,
+    timeouts: powersFired === null ? null : 0,
     matchTimeMs: 60_000,
     turnCount: 20,
     reason: 'out',

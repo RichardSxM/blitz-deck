@@ -239,6 +239,8 @@ With characters (spec 0008) a chip shows the seat's emblem (20) before the name,
 - **Ice crust** (frozen): a Cyan edge with an inner frost glow and a small snowflake at the top right corner, until the skip. Your own ice runs along your hand's top edge instead.
 - **Hex ring** (shielded): a Lime hexagon outline with a wide soft stroke behind it, around the chip, until the shield goes. Your own ring sits around your meter.
 
+In Blitz the active seat's chip also wears the **clock ring** (spec 0010, see Shot Clock below), just outside its edge. The stack alert ring sits one step further out, so both can show at once.
+
 A long press (400 ms) on a rival's chip opens its **info card** below it: emblem, name, character and power, and the one liner, edged and glowing in the character's color. It closes on release or after 3 s. Screen readers get the same facts from the chip's label. Classic chips are unchanged.
 
 ### Badge
@@ -330,6 +332,24 @@ When a played card's twin (same color and number) sits in a hand, a slam window 
 - Sparks follow the effect tier's particle budget.
 - **Reduce Motion**: the ring still drains and the twin still lifts, with no pulse. The SLAM! pop, the snap and the shockwave become short fades in place (the snapped card fades in on the pile). Same budgets.
 
+### Shot Clock (spec 0010)
+
+Every Blitz turn runs a 6 s clock, and a playable drawn card gets 3 s. Values live in `clockFx` and the words in `names.clock`. Time left is read every frame on the UI thread from the runner's clock, so every clock visual freezes on pause and they never disagree. Nothing is drawn at the discard.
+
+| Moment | Value (`clockFx`) | What you see |
+|---|---|---|
+| Chip ring | `ringGap` 3, `ringStroke` [2, 3.5], `calmOpacity` 0.8 | A stroke just outside the active seat's chip (yours too) drains from full at the turn's settle to empty at its deadline. Ink, stroke 2. Hidden while the turn settles, so it appears full. |
+| Hand bar | `barHeight` [4, 7] | On your turn a bar along the top of your hand, under the BLITZ! row and above your ice, drains in step with your chip's ring. |
+| Urgent (last 3 s) | `urgentPulse` [0.45, 1], `pulseMs` 1000 | The ring and the bar turn Warn Yellow, thicken (stroke 3.5, bar 7) and pulse once a second, the beat taken from the time left. A 3 s drawn decision is urgent from its start. |
+| 3, 2, 1 | `digitSize` 44, `digitPopMs` 160, `digitPopScale` 1.35 | On your turn big Warn Yellow digits show centered just above the bar, each popping in. 0 never shows. |
+| Time's up! | callout | Pops at the seat (above your hand when it's you), then the drawn card or the stack flies there. Warn tint. |
+| Kept | callout | A drawn card kept at zero settles into the hand under "Kept". Calm Ink tint. |
+
+- Words: "Time's up!", "Kept", and "Timeouts" on the result panel (Blitz only, only when above 0).
+- Screen readers: one polite line per timeout ("Time's up, you drew 1", "Time's up, you took 4", "Kept", "Volt ran out of time"), and "3 seconds" once per deadline on your turn. A screen reader on at match start relaxes the Blitz clock to 15 s and 8 s for that match.
+- Urgency is never color alone: the stroke thickens and the digits show.
+- **Reduce Motion**: no pulse and no digit pop. The color, the thicker stroke and the digits stay.
+
 ## Names
 
 Every color and action name a player sees or hears comes from the `names` tokens. The engine's internal face names never reach the screen.
@@ -359,6 +379,9 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | fire reasons | No rival to hit, No cards of this color, Shield already up | shown on tap |
 | aim words | Fire Freeze, Target with Freeze, Burn, Unburn, Shield up, Back | same; Power cancelled is announced on Back |
 | result line | Powers fired | same |
+| clock callouts | Time's up!, Kept | one polite line per timeout, like "Time's up, you drew 1" or "Volt ran out of time" |
+| clock warning | the 3, 2, 1 digits | "3 seconds", once per deadline on your turn |
+| result line | Timeouts | same |
 
 The last card call is always "BLITZ!". A test renders the whole Design Gallery and fails if any text or label says Skip, Reverse, Wild or Draw Two.
 

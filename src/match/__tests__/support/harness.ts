@@ -80,7 +80,7 @@ export interface Harness {
 
 export function makeHarness(
   setup: Partial<MatchSetup> = {},
-  opts: { allowPeek?: boolean; seeds?: number[] } = {},
+  opts: { allowPeek?: boolean; seeds?: number[]; screenReaderOn?: () => boolean } = {},
 ): Harness {
   const sched = new FakeScheduler();
   const store = createMatchStore();
@@ -98,6 +98,7 @@ export function makeHarness(
       report: (error, context) => reports.push({ error, context }),
       breadcrumb: (message, data) => crumbs.push({ message, data }),
       allowPeek: opts.allowPeek ?? false,
+      ...(opts.screenReaderOn && { screenReaderOn: opts.screenReaderOn }),
     },
   );
   const batches: EventBatch[] = [];
