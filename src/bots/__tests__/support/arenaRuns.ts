@@ -1,9 +1,11 @@
 // Arena runs for the proof suites (spec 0005, AC-11, AC-12) and the measuring sweep.
 
-import { playArena, type SeatStyleStats } from '../../arena';
+import { emptyStats, playArena, type SeatStyleStats } from '../../arena';
 import { botThinkMs, lateCallDelay, makeBotPolicy } from '../../policy';
 import { BOT_ROSTER, drawLineup } from '../../roster';
+import { SKILLS } from '../../tuning';
 import { starterPolicy, starterThinkMs } from '../../starter';
+import type { Twists } from '../../../engine';
 import type { BotId, Difficulty } from '../../types';
 
 /**
@@ -20,7 +22,9 @@ export function standInWinShare(difficulty: Difficulty, seeds: number): number {
       seats: 4,
       seatPolicies: [starterPolicy, ...lineup.map((id) => makeBotPolicy(id, difficulty))],
       think: (seat, v, rng) =>
-        seat === 0 ? starterThinkMs(rng) : botThinkMs(lineup[seat - 1] as BotId, v, rng),
+        seat === 0
+          ? starterThinkMs(rng)
+          : botThinkMs(lineup[seat - 1] as BotId, difficulty, v, rng),
       lateCall: (seat, rng) => (seat === 0 ? null : lateCallDelay(difficulty, rng)),
     });
     const firsts = (state.result ?? []).filter((p) => p.place === 1);
@@ -37,22 +41,21 @@ export interface Fingerprint {
   totals: SeatStyleStats;
 }
 
+/** Spec 0007 AC-21: the Blitz arena pins its twists, so later twists never move its numbers. */
+export const BLITZ_TWISTS = { chains: true, meter: true } as const;
+
 /**
- * AC-12: 4 seat all bot tables at Normal. Seat i (1 to 3) takes `BOT_ROSTER[(i + seed) % 3]`
- * and seat 0 `BOT_ROSTER[seed % 3]`. Counters are summed per personality before dividing.
+ * 4 seat all bot tables (spec 0005 AC-12 seating): seat i (1 to 3) takes
+ * `BOT_ROSTER[(i + seed) % 3]` and seat 0 `BOT_ROSTER[seed % 3]`. Returns the style counters
+ * summed per personality over seeds 1..`seeds`.
  */
-export function fingerprints(seeds: number): Record<BotId, Fingerprint> {
+export function tableSums(
+  seeds: number,
+  difficulty: Difficulty,
+  twists?: Partial<Twists>,
+): Map<BotId, SeatStyleStats> {
   const sums = new Map<BotId, SeatStyleStats>();
-  for (const b of BOT_ROSTER) {
-    sums.set(b.id, {
-      attackChances: 0,
-      attackPlays: 0,
-      wildPlays: 0,
-      lateWilds: 0,
-      plays: 0,
-      colorSwaps: 0,
-    });
-  }
+  for (const b of BOT_ROSTER) sums.set(b.id, emptyStats());
   for (let seed = 1; seed <= seeds; seed++) {
     const ids = [0, 1, 2, 3].map(
       (i) => (BOT_ROSTER[(i === 0 ? seed : i + seed) % 3] as { id: BotId }).id,
@@ -60,18 +63,26 @@ export function fingerprints(seeds: number): Record<BotId, Fingerprint> {
     const { stats } = playArena({
       seed,
       seats: 4,
-      seatPolicies: ids.map((id) => makeBotPolicy(id, 'normal')),
-      think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, v, rng),
-      lateCall: (_seat, rng) => lateCallDelay('normal', rng),
+      seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
+      think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
+      lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
+      seatSkills: ids.map(() => SKILLS[difficulty]),
+      ...(twists && { twists }),
     });
-    stats.forEach((s, seat) => {
+    stats.forEach((st, seat) => {
       const sum = sums.get(ids[seat] as BotId) as SeatStyleStats;
-      for (const key of Object.keys(sum) as (keyof SeatStyleStats)[]) sum[key] += s[key];
+      for (const key of Object.keys(sum) as (keyof SeatStyleStats)[]) sum[key] += st[key];
     });
   }
-  const ratio = (num: number, den: number) => (den === 0 ? Number.NaN : num / den);
+  return sums;
+}
+
+const ratio = (num: number, den: number) => (den === 0 ? Number.NaN : num / den);
+
+/** AC-12: Classic 4 seat all bot tables at Normal. Counters are summed before dividing. */
+export function fingerprints(seeds: number): Record<BotId, Fingerprint> {
   const out = {} as Record<BotId, Fingerprint>;
-  for (const [id, t] of sums) {
+  for (const [id, t] of tableSums(seeds, 'normal')) {
     out[id] = {
       attackPromptness: ratio(t.attackPlays, t.attackChances),
       lateWildShare: ratio(t.lateWilds, t.wildPlays),
@@ -80,6 +91,49 @@ export function fingerprints(seeds: number): Record<BotId, Fingerprint> {
     };
   }
   return out;
+}
+
+export interface ChainFingerprint {
+  actionSetRate: number;
+  numberChainShare: number;
+  totals: SeatStyleStats;
+}
+
+/** Spec 0007 AC-21: Blitz 4 seat all bot tables, counters summed per personality. */
+export function chainFingerprints(
+  seeds: number,
+  difficulty: Difficulty,
+): Record<BotId, ChainFingerprint> {
+  const out = {} as Record<BotId, ChainFingerprint>;
+  for (const [id, t] of tableSums(seeds, difficulty, BLITZ_TWISTS)) {
+    out[id] = {
+      actionSetRate: ratio(t.actionSetPlays, t.actionSetCandidates),
+      numberChainShare: ratio(t.numberChainPlays, t.chainPlays),
+      totals: t,
+    };
+  }
+  return out;
+}
+
+/** Mean cards per chain play, all personalities pooled. */
+export function meanChainCards(f: Record<BotId, ChainFingerprint>): number {
+  const all = Object.values(f).map((x) => x.totals);
+  const plays = all.reduce((n, t) => n + t.chainPlays, 0);
+  return ratio(
+    all.reduce((n, t) => n + t.chainCards, 0),
+    plays,
+  );
+}
+
+/** A chain stat lead over both others: the smaller of the two ratios. */
+export function chainLead(
+  f: Record<BotId, ChainFingerprint>,
+  id: BotId,
+  stat: 'actionSetRate' | 'numberChainShare',
+): number {
+  const mine = f[id][stat];
+  const others = (Object.keys(f) as BotId[]).filter((o) => o !== id).map((o) => f[o][stat]);
+  return Math.min(...others.map((o) => mine / o));
 }
 
 /** Signature stat lead over both others: the smaller of the two ratios. */

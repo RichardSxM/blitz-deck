@@ -18,7 +18,7 @@ import type {
   RngState,
   Setup,
 } from './types';
-import { legalPlays, view } from './view';
+import { chainNext, legalPlays, view } from './view';
 
 export interface SimulateOptions {
   /** Time between moves the policy makes. Default 500 ms. */
@@ -100,16 +100,32 @@ export function simulate(setup: Setup, policy: Policy, opts: SimulateOptions = {
   return { state, moves, events };
 }
 
-function playIntent(v: PlayerView, card: CardId, rng: RngState): MoveIntent {
-  const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: v.seat, cards: [card] };
-  if (needsColor(cardOf(card))) intent.color = COLORS[randInt(rng, COLORS.length)];
-  if (v.hand.length === 2 && nextFloat(rng) < 0.5) intent.blitz = true;
+function playIntent(v: PlayerView, cards: CardId[], rng: RngState): MoveIntent {
+  const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: v.seat, cards };
+  const last = cards[cards.length - 1] as CardId;
+  if (needsColor(cardOf(last))) intent.color = COLORS[randInt(rng, COLORS.length)];
+  if (v.hand.length - cards.length === 1 && nextFloat(rng) < 0.5) intent.blitz = true;
   return intent;
 }
 
 /**
+ * Grows a chain from `first`: at each step, while `chainNext` offers an extension, it
+ * extends with a random one half the time (spec 0007 AC-2). With chains off `chainNext`
+ * offers nothing, so no RNG is drawn and classic matches stay as they were.
+ */
+function randomChain(v: PlayerView, first: CardId, rng: RngState): CardId[] {
+  const chain = [first];
+  for (;;) {
+    const next = chainNext(v, chain);
+    if (next.length === 0 || nextFloat(rng) >= 0.5) return chain;
+    chain.push(next[randInt(rng, next.length)] as CardId);
+  }
+}
+
+/**
  * A uniformly random legal policy. It arms BLITZ! on half the plays that leave 1 card and
- * calls it late only some of the time, so missed calls get tested too.
+ * calls it late only some of the time, so missed calls get tested too. With chains on it
+ * grows chains at random, and it fires a full meter's power half the time.
  */
 export const randomPolicy: Policy = (v, rng) => {
   const legal = legalPlays(v);
@@ -118,10 +134,11 @@ export const randomPolicy: Policy = (v, rng) => {
   if (!myTurn) return null;
   if (v.turn.stage === 'drawnDecision') {
     const [drawn] = legal.playable;
-    if (drawn !== undefined && nextFloat(rng) < 0.7) return playIntent(v, drawn, rng);
+    if (drawn !== undefined && nextFloat(rng) < 0.7) return playIntent(v, [drawn], rng);
     return { type: 'keep', seat: v.seat };
   }
+  if (legal.canFirePower && nextFloat(rng) < 0.5) return { type: 'firePower', seat: v.seat };
   if (legal.playable.length === 0 || nextFloat(rng) < 0.1) return { type: 'draw', seat: v.seat };
   const card = legal.playable[randInt(rng, legal.playable.length)] as CardId;
-  return playIntent(v, card, rng);
+  return playIntent(v, randomChain(v, card, rng), rng);
 };

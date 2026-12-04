@@ -272,6 +272,7 @@ describe('MatchEnd', () => {
         { seat: 1, name: 'Volt', place: youWon ? 2 : 1, cardsLeft: youWon ? 4 : 0 },
       ],
       you: { cardsPlayed: 9, stacksPassed: 1, blitzMisses: 0 },
+      longestChain: null,
       matchTimeMs: 61_000,
       turnCount: 30,
       reason: 'out',

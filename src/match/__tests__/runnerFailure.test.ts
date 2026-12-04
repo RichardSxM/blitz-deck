@@ -42,7 +42,7 @@ describe('a rejected bot move (AC-14)', () => {
     expect(context.seed).toBe(31);
     expect(context.setup).toEqual({
       seats: 4,
-      preset: 'classic',
+      mode: 'classic',
       seed: 31,
       difficulty: 'normal',
       lineup: drawLineup(31, 3),

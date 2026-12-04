@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { GameText } from '@/ui/GameText';
+import { flareLevel, usePressFlare } from '@/ui/pressFlare';
 import { color, press, radius, size, space, useMotion, useScale } from '@/ui/theme';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'icon' | 'blitz';
@@ -63,18 +64,13 @@ export function Button(props: ButtonProps) {
   const scale = useScale();
   const motion = useMotion();
   const tube = TUBES[variant];
-  const pressed = useSharedValue(0);
-  const held = useSharedValue(selected ? 1 : 0);
+  const flare = usePressFlare(selected);
   const pulse = useSharedValue(0);
   const pulsing = props.pulse ?? (variant === 'blitz' && !disabled);
 
   const height = HEIGHT[variant] * scale;
   const minHit = Math.max(size.hit.min, size.hit.min * scale);
   const hitSlop = Math.max(0, (minHit - height) / 2);
-
-  useEffect(() => {
-    held.set(withTiming(selected ? 1 : 0, motion.timing('quick')));
-  }, [selected, motion, held]);
 
   useEffect(() => {
     if (!pulsing || motion.reduced) {
@@ -88,7 +84,7 @@ export function Button(props: ButtonProps) {
   }, [pulsing, motion, pulse]);
 
   const tubeStyle = useAnimatedStyle(() => {
-    const p = Math.max(pressed.get(), held.get());
+    const p = flareLevel(flare);
     return {
       transform: [{ scale: interpolate(p, [0, 1], [1, press.scale]) }],
       borderWidth: interpolate(p, [0, 1], [press.flareOutline.from, press.flareOutline.to]) * scale,
@@ -97,7 +93,7 @@ export function Button(props: ButtonProps) {
   });
 
   const glowStyle = useAnimatedStyle(() => {
-    const level = Math.max(pressed.get(), held.get(), pulse.get() * 0.6);
+    const level = Math.max(flareLevel(flare), pulse.get() * 0.6);
     return { opacity: interpolate(level, [0, 1], [press.flareGlow.from, press.flareGlow.to]) };
   });
 
@@ -113,8 +109,8 @@ export function Button(props: ButtonProps) {
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPress}
-      onPressIn={() => pressed.set(withTiming(1, motion.timing(press.in)))}
-      onPressOut={() => pressed.set(withTiming(0, motion.timing(press.out)))}
+      onPressIn={flare.onPressIn}
+      onPressOut={flare.onPressOut}
       style={[
         { minHeight: minHit, minWidth: minHit, justifyContent: 'center' },
         disabled && styles.disabled,

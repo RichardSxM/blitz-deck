@@ -3,7 +3,7 @@
  * bar's glow rises with fill, and it pulses when full (not under Reduce Motion).
  * `max` comes from the match ruleset (`meterMax`), `value` from `SeatState.meter` (#5, #8).
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -46,24 +46,41 @@ function Segment({ lit, index }: { lit: boolean; index: number }) {
   );
 }
 
-export function BlitzMeter({ value, max, testID }: { value: number; max: number; testID: string }) {
+export function BlitzMeter({
+  value,
+  max,
+  glowKey = 0,
+  testID,
+}: {
+  value: number;
+  max: number;
+  /** Each change plays one beat of the full pulse (a chain landed, spec 0007 AC-14). */
+  glowKey?: number;
+  testID: string;
+}) {
   const scale = useScale();
   const motion = useMotion();
   const steps = Math.max(1, Math.floor(max));
   const now = Math.min(steps, Math.max(0, Math.round(value)));
   const full = now === steps;
   const glow = useSharedValue(0);
+  // The key on mount is history (an earlier match), not a new chain.
+  const seenKey = useRef(glowKey);
 
   useEffect(() => {
     const target = 0.15 + 0.85 * (now / steps);
+    const slow = motion.timing('slow');
+    const beat = glowKey !== seenKey.current;
+    seenKey.current = glowKey;
     if (full && !motion.reduced) {
-      const slow = motion.timing('slow');
       glow.set(withRepeat(withSequence(withTiming(1, slow), withTiming(0.6, slow)), -1));
+    } else if (beat) {
+      glow.set(withSequence(withTiming(1, slow), withTiming(target, slow)));
     } else {
       glow.set(withTiming(target, motion.timing('base')));
     }
     return () => cancelAnimation(glow);
-  }, [now, steps, full, motion, glow]);
+  }, [now, steps, full, glowKey, motion, glow]);
 
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get() }));
 

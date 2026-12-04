@@ -8,6 +8,7 @@
  * spawned at move speed; the motion itself runs on the UI thread (`Flights.tsx`, `Hand.tsx`).
  */
 import { cardOf, type CardId, type Color, type PlayerView } from '@/engine';
+import { CHAIN_STAGGER_MS, cardsPlayedMs } from '@/match/budget';
 import type { EventBatch, FilteredEvent } from '@/match/events';
 import { createStore, opponent, type Store } from '@/ui/theme';
 
@@ -27,6 +28,11 @@ export interface Flight {
   /** Wall clock (`performance.now()`) the flight starts and lands. */
   startMs: number;
   endMs: number;
+  /**
+   * Shown at `from` while it waits to start. Your chain's cards have already left the hand, so
+   * they wait in view at their slot (spec 0007, AC-10); other delayed flights stay hidden.
+   */
+  visibleBeforeStart?: boolean;
 }
 
 /** A card flying into your hand: the hand card itself makes the trip when it mounts. */
@@ -218,9 +224,15 @@ export function createTimeline(deps: TimelineDeps): Timeline {
           (e): e is Extract<FilteredEvent, { type: 'colorChosen' }> =>
             e.type === 'colorChosen' && e.seat === event.seat,
         )?.color;
-        const flightMs = Math.min(FLIGHT_MAX_MS, ms * (2 / 3));
+        // A chain staggers its flights in play order (spec 0007, AC-10). `ms` is the batch's
+        // possibly compressed budget, so the stagger and the flight shrink with it.
+        const n = event.cards.length;
+        const squeeze = ms / cardsPlayedMs(n);
+        const stagger = CHAIN_STAGGER_MS * squeeze;
+        const flightMs = Math.min(FLIGHT_MAX_MS, (ms - stagger * (n - 1)) * (2 / 3));
         event.cards.forEach((card, k) => {
           const mine = event.seat === 0;
+          const startMs = at + stagger * k;
           const origin = mine ? handSlotOf(card) : null;
           const flight: Flight = {
             key: `${key}-${k}`,
@@ -230,11 +242,12 @@ export function createTimeline(deps: TimelineDeps): Timeline {
             fromScale: mine ? 1 : SM_SCALE,
             toScale: 1,
             fromRotate: origin?.rotate ?? 0,
-            startMs: at,
-            endMs: at + flightMs,
+            startMs,
+            endMs: startMs + flightMs,
           };
           if (chosen) flight.chosenColor = chosen;
-          if (!mine) later(at - deps.now(), () => bumpCount(event.seat, -1));
+          if (mine) flight.visibleBeforeStart = true;
+          if (!mine) later(startMs - deps.now(), () => bumpCount(event.seat, -1));
           fly(flight, () => land(card, chosen ?? null));
         });
         return;

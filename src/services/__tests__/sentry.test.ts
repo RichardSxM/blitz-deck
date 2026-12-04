@@ -14,7 +14,7 @@ const moves = [
 const match = {
   where: 'apply',
   seed: 4242,
-  setup: { seats: 4, preset: 'classic' },
+  setup: { seats: 4, mode: 'classic' },
   engineVersion: 3,
   moves,
 };

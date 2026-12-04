@@ -14,6 +14,11 @@ export const DRAW_FIRST_MS = 240;
 export const DRAW_MORE_MS = 120;
 /** Per card drawn by `penaltyTaken`; its own `cardDrawn` events fly in that time and cost 0. */
 export const PENALTY_PER_CARD_MS = 120;
+/**
+ * A chain's cards leave one after another this far apart (spec 0007, AC-10), so `cardsPlayed`
+ * of `n` cards budgets `360 + 90 × (n − 1)`. The timeline staggers its flights by the same value.
+ */
+export const CHAIN_STAGGER_MS = 90;
 
 export const BUDGET: Partial<Record<EngineEventType, number>> = {
   dealt: 1200,
@@ -30,6 +35,11 @@ export const BUDGET: Partial<Record<EngineEventType, number>> = {
   matchOver: 1500,
 };
 
+/** The uncompressed budget of a `cardsPlayed` of `count` cards. */
+export function cardsPlayedMs(count: number): number {
+  return (BUDGET.cardsPlayed ?? 0) + CHAIN_STAGGER_MS * Math.max(0, count - 1);
+}
+
 /** Delay from `matchOver` to the result panel: its own budget. */
 export const RESULT_DELAY_MS = BUDGET.matchOver ?? 1500;
 
@@ -43,6 +53,7 @@ export function batchDurations(events: readonly FilteredEvent[]): number[] {
       return drawsSeen === 1 ? DRAW_FIRST_MS : DRAW_MORE_MS;
     }
     if (e.type === 'penaltyTaken') return PENALTY_PER_CARD_MS * e.drawn;
+    if (e.type === 'cardsPlayed') return cardsPlayedMs(e.cards.length);
     return BUDGET[e.type] ?? 0;
   });
   const total = raw.reduce((sum, ms) => sum + ms, 0);

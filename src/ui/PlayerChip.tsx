@@ -7,8 +7,11 @@
  * On the match table (spec 0004) it also shows two moments: `alert` pulses a warn ring while a
  * penalty stack is aimed at this seat (AC-8), and `winner` glows it with a trophy when the match
  * ends (AC-13). Both carry a second cue beyond color (the pulse, the trophy).
+ *
+ * In Blitz (spec 0007, AC-13) a rival's chip adds a strip of meter pips under the name, and its
+ * label adds the meter ("Volt, Aggro, 5 cards, meter 3 of 5, their turn").
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -22,20 +25,23 @@ import Svg, { Path } from 'react-native-svg';
 
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
-import { color, radius, space, useMotion, useScale } from '@/ui/theme';
+import { chain, color, radius, space, useMotion, useScale } from '@/ui/theme';
 
 const ACTIVE = color.card.b.base;
 const ALERT = color.ui.warn;
 const WINNER = color.ui.success;
+/** Lit pips match your Blitz Meter's lit cells. */
+const PIP = color.card.a.base;
 
 export function chipLabel(
   name: string,
   cardCount: number,
   active: boolean,
-  extra: { winner?: boolean; tag?: string } = {},
+  extra: { winner?: boolean; tag?: string; meter?: { value: number; max: number } } = {},
 ): string {
   const cards = `${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`;
   const parts = extra.tag ? [name, extra.tag, cards] : [name, cards];
+  if (extra.meter) parts.push(`meter ${extra.meter.value} of ${extra.meter.max}`);
   if (active) parts.push('their turn');
   if (extra.winner) parts.push('winner');
   return parts.join(', ');
@@ -82,6 +88,80 @@ function AlertRing() {
   );
 }
 
+/**
+ * A rival's Blitz Meter in small (spec 0007, AC-13): `max` pips, lit ones filled Magenta and the
+ * rest hollow, so the fill reads by shape as well as color. The strip glows while full (pulsing,
+ * not under Reduce Motion), and each `glowKey` change plays one beat of that pulse.
+ */
+function MeterPips({
+  value,
+  max,
+  glowKey,
+  testID,
+}: {
+  value: number;
+  max: number;
+  glowKey: number;
+  testID: string;
+}) {
+  const scale = useScale();
+  const motion = useMotion();
+  const steps = Math.max(1, Math.floor(max));
+  const now = Math.min(steps, Math.max(0, Math.round(value)));
+  const full = now === steps;
+  const glow = useSharedValue(full ? 1 : 0);
+  const seenKey = useRef(glowKey);
+
+  useEffect(() => {
+    const slow = motion.timing('slow');
+    const beat = glowKey !== seenKey.current;
+    seenKey.current = glowKey;
+    if (full && !motion.reduced) {
+      glow.set(withRepeat(withSequence(withTiming(1, slow), withTiming(0.5, slow)), -1));
+    } else if (beat) {
+      glow.set(withSequence(withTiming(1, slow), withTiming(full ? 1 : 0, slow)));
+    } else {
+      glow.set(withTiming(full ? 1 : 0, motion.timing('base')));
+    }
+    return () => cancelAnimation(glow);
+  }, [full, glowKey, motion, glow]);
+
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get() }));
+  const pip = chain.pip * scale;
+  return (
+    <View testID={testID} style={[styles.pips, { gap: chain.pipGap * scale }]}>
+      {Array.from({ length: steps }, (_, i) => {
+        const on = i < now;
+        return (
+          <View
+            key={i}
+            testID={on ? `${testID}-lit` : `${testID}-off`}
+            style={{
+              width: pip,
+              height: pip,
+              borderRadius: pip / 2,
+              borderWidth: 1,
+              borderColor: on ? PIP : color.ui.surfaceEdge,
+              backgroundColor: on ? PIP : 'transparent',
+            }}
+          >
+            {on && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  { borderRadius: pip / 2, boxShadow: `0px 0px ${6 * scale}px ${PIP}` },
+                  glowStyle,
+                ]}
+              />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function PlayerChip({
   name,
   cardCount,
@@ -89,6 +169,9 @@ export function PlayerChip({
   alert = false,
   winner = false,
   tag,
+  meter,
+  meterMax,
+  meterGlowKey = 0,
   testID,
 }: {
   name: string;
@@ -100,17 +183,24 @@ export function PlayerChip({
   alert?: boolean;
   /** This seat won (or shares first place). */
   winner?: boolean;
+  /** Blitz only (spec 0007, AC-13): the seat's meter and the match's `meterMax`. */
+  meter?: number;
+  meterMax?: number;
+  /** Changes when this seat's chain lands, for one beat of the pips' glow. */
+  meterGlowKey?: number;
   testID: string;
 }) {
   const scale = useScale();
   const edge = winner ? WINNER : active ? ACTIVE : color.ui.surfaceEdge;
   const lit = winner || active;
+  const showMeter = meter !== undefined && meterMax !== undefined && meterMax > 0;
+  const meterInfo = showMeter ? { value: meter, max: meterMax } : undefined;
   return (
     <View
       testID={testID}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={chipLabel(name, cardCount, active, { winner, tag })}
+      accessibilityLabel={chipLabel(name, cardCount, active, { winner, tag, meter: meterInfo })}
       accessibilityState={{ selected: active }}
       style={{
         flexDirection: 'row',
@@ -120,7 +210,7 @@ export function PlayerChip({
         gap: space[2] * scale,
         minHeight: 36 * scale,
         paddingHorizontal: space[3] * scale,
-        paddingVertical: tag ? space[0] * scale : 0,
+        paddingVertical: tag || showMeter ? space[0] * scale : 0,
         borderRadius: radius.chip,
         backgroundColor: color.ui.surface,
         borderWidth: (lit ? 2 : 1) * scale,
@@ -150,6 +240,14 @@ export function PlayerChip({
             {tag}
           </GameText>
         ) : null}
+        {meterInfo ? (
+          <MeterPips
+            value={meterInfo.value}
+            max={meterInfo.max}
+            glowKey={meterGlowKey}
+            testID={`${testID}-pips`}
+          />
+        ) : null}
       </View>
       <View
         style={{
@@ -170,4 +268,5 @@ export function PlayerChip({
 
 const styles = StyleSheet.create({
   ring: { position: 'absolute' },
+  pips: { flexDirection: 'row', alignItems: 'center', paddingVertical: space[0] },
 });

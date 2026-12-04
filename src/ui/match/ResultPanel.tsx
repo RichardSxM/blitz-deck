@@ -1,6 +1,7 @@
 /**
  * The result panel (spec 0004, AC-13, `result-panel`): every seat's place, name and cards left,
- * your stats, the match time and turn count, with Rematch and Home. It rises over the table
+ * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17), the match time and turn count,
+ * with Rematch and Home. It rises over the table
  * about 1.5 s after the match ends (the runner opens the `result` overlay).
  */
 import { useEffect } from 'react';
@@ -127,6 +128,13 @@ function ResultBody({
             <Stat label="Cards played" value={String(result.you.cardsPlayed)} />
             <Stat label="Penalties passed" value={String(result.you.stacksPassed)} />
             <Stat label="BLITZ! misses" value={String(result.you.blitzMisses)} />
+            {result.longestChain !== null && (
+              <Stat
+                label="Longest chain"
+                value={String(result.longestChain)}
+                testID="result-longest-chain"
+              />
+            )}
             <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
             <Stat label="Turns" value={String(result.turnCount)} />
           </View>
@@ -141,12 +149,13 @@ function ResultBody({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, testID }: { label: string; value: string; testID?: string }) {
   const scale = useScale();
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
+      testID={testID}
       style={[styles.stat, { paddingHorizontal: space[2] * scale }]}
     >
       <GameText variant="heading" family="ui" tabular align="center">

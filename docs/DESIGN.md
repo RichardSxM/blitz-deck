@@ -145,6 +145,8 @@ Cards come in three sizes, all 5:7: `sm` 44 × 62 (opponents, piles at a glance)
 
 On the match table (spec 0004), your hand holds up to `hand.rowMax` (12) cards in one fanned row before it splits into rows `hand.rowGap` (40) apart, every card keeps a tappable strip of at least `hand.minStrip` (20), and the hand dims to `hand.idleOpacity` (0.85) off turn. Opponent fans show at most `opponent.maxBacks` (7) backs.
 
+In Blitz (spec 0007) a sideways move of `hand.slideStart` (12) on a playable card starts a chain slide, and lifting more than `hand.cancelDrop` (36) below the lowest hand row's center cancels it. Your Blitz Meter sits beside BLITZ! above your hand; each rival's meter is a pip strip on its chip.
+
 ## Elevation & Depth
 
 There are no drop shadows. Depth comes from light: things that matter glow, and things that do not sit dark.
@@ -192,7 +194,8 @@ A neon sign on a near black body (`ui.cardBody`) with an outline in the card's c
 | `selected` | 2.5 | 1.0 | 1 | 14 | 1.06 |
 | `disabled` | 1 | 0.2 | 0.45 | 0 | 1 |
 
-- **Accessibility**: role `button` when playable or selected, otherwise `image`. It speaks its name ("Cyan 7", "Magenta Block", "Prism plus 4", "Prism, Cyan chosen", "Face down card"). Face up cards use `testID` `card-<id>`.
+- **Chain hint** (Blitz, spec 0007): on your turn, a playable card that can start a chain of 2 or more adds a dashed "linked" tube in its own color, `chain.hintGap` (4) outside its outline, `chain.hintStroke` (1.5) thick, with its glow. It rides the card's lift. The dashes are the second cue: they read as links, not just more light. Never shown in Classic, off turn, or while a chain is being collected.
+- **Accessibility**: role `button` when playable or selected, otherwise `image`. It speaks its name ("Cyan 7", "Magenta Block", "Prism plus 4", "Prism, Cyan chosen", "Face down card"). Face up cards use `testID` `card-<id>`. In Blitz, hand cards offer chain actions: "Start chain" on a starter, "Add to chain" on a card that extends the chain, "Play chain" and "Cancel chain" on collected cards. The chain is announced as it grows ("Chain, 3 cards").
 
 ### Buttons
 A neon tube outline with a glowing label. On press it flares (glow 0.55 to 1.0, outline 1.5 to 2.5), floods with its dim tint and shrinks to 0.96, all on the UI thread.
@@ -207,10 +210,12 @@ A neon tube outline with a glowing label. On press it flares (glow 0.55 to 1.0, 
 Indigo Surface with a 1 unit Violet Edge and an 18 radius. No blur, no shadow. An optional Chakra Petch heading.
 
 ### Blitz Meter
-A row of segments, one per step up to the match's `meterMax`. Cells light Magenta one by one (staggered 40 ms), the bar's glow rises with the fill, and it pulses when full. Screen readers hear "Blitz meter, 3 of 5" with a progress value.
+A row of segments, one per step up to the match's `meterMax`. Cells light Magenta one by one (staggered 40 ms), the bar's glow rises with the fill, and it pulses when full. When one of your chains lands, the bar plays one beat of that full pulse. Screen readers hear "Blitz meter, 3 of 5" with a progress value. Shown in Blitz only; Classic has no meter.
 
 ### Player Chip
 A round pill with the player's name and card count. The active player gets a thicker Cyan outline, a glow and a turn marker, so whose turn it is never reads by color alone. The name scales and truncates; the count stays fixed in Inter tabular figures.
+
+In Blitz a rival's chip adds a **pip strip** under the name: `meterMax` pips of `chain.pip` (6), `chain.pipGap` (3) apart. Lit pips are filled Magenta with a small glow, the rest are hollow Violet Edge rings, so the fill reads by shape too. The strip pulses while full and plays one beat when that rival's chain lands. The label adds the meter: "Volt, Aggro, 5 cards, meter 3 of 5, their turn".
 
 ### Badge
 A small filled pill in one of four tones (`brand` is the theme frame, then success, warn, danger), with Card Body text on top. One line, at most 160 wide.
@@ -249,6 +254,22 @@ Every session starts on `high`. `JankMonitor` counts frames over 20.67 ms in win
 
 Particles are neon dust drifting up the table, drawn as one Skia Atlas call.
 
+### Chain feedback (spec 0007)
+
+Every play of 2 or more cards escalates by tier. It starts as the chain's last card leaves your hand (inside the flight budget, so it never adds settle time) and plays in event order.
+
+| Chain | Callout | Scale (`chain.calloutScale`) | Tint | Meter beat | Particles (`chain.particleShare` of the win burst) | Edge flash |
+|---|---|---|---|---|---|---|
+| 2 cards | COMBO x2 | 1.0 | Cyan | yes | none | no |
+| 3 cards | COMBO x3 | 1.25 | Amber | yes | 0.35, a spark from the discard | no |
+| 4 or more | BLITZ CHAIN xN | 1.5 | Magenta | yes | 1.0, the largest burst | yes |
+
+- Your callouts rise from the discard and pop in with the `bouncy` spring; a rival's rise from its chip at `chain.opponentScale` (0.6) of the scale and particle count. Size and words escalate with the tint, so the tier never reads by color alone.
+- The **edge flash** ramps the table vignette to Hot Magenta (`chain.edgeFlashPeak` 0.7) and back over `chain.edgeFlashMs` (200). It is one retained Skia layer whose opacity runs on the UI thread.
+- The burst never exceeds the win burst's count for the current tier. Callouts are announced politely (queued), with the rival's name when it is not yours.
+- **Reduce Motion**: every tier is a short fade in place. No pop, no rise, no particles, no flash. The meter beat stays (it is a fade).
+- A chain's cards leave `chain.stagger` (90) ms apart, the same value the runner budgets with.
+
 ## Names
 
 Every color and action name a player sees or hears comes from the `names` tokens. The engine's internal face names never reach the screen.
@@ -269,6 +290,8 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | callout color call | the color name and `!`, like Magenta! | not spoken (the ring reads it) |
 | callout `blitz`, `missedBlitz` | BLITZ!, Missed BLITZ! | Missed BLITZ! is announced when it is yours |
 | callout `reshuffle` | Reshuffle! | not spoken |
+| `combo` (2 or 3 cards) | COMBO x2, COMBO x3 | announced politely, with the rival's name |
+| `blitzChain` (4 or more) | BLITZ CHAIN x4 | announced politely, with the rival's name |
 
 The last card call is always "BLITZ!". A test renders the whole Design Gallery and fails if any text or label says Skip, Reverse, Wild or Draw Two.
 

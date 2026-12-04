@@ -7,8 +7,9 @@ import { StyleSheet, View } from 'react-native';
 import type { CardId } from '@/engine';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
+import { meterGlow } from '@/ui/match/chainFx';
 import { PlayerChip } from '@/ui/PlayerChip';
-import { opponent, size, useScale, useStore } from '@/ui/theme';
+import { chain, opponent, size, space, useScale, useStore } from '@/ui/theme';
 
 import { END_Z, opponentAnchors, TABLE, type Point } from './layout';
 import type { Timeline } from './timeline';
@@ -56,13 +57,24 @@ function Fan({ seat, count, at }: { seat: number; count: number; at: Point }) {
 /** Dev peek (AC-15): the bot's hand face up in a small strip under its chip. */
 const PEEK = { scale: 0.6, step: 11, gap: 6 } as const;
 
-function PeekStrip({ seat, at, cards }: { seat: number; at: Point; cards: readonly CardId[] }) {
+function PeekStrip({
+  seat,
+  at,
+  cards,
+  below,
+}: {
+  seat: number;
+  at: Point;
+  cards: readonly CardId[];
+  /** Extra chip height to clear (the Blitz pip row). */
+  below: number;
+}) {
   const scale = useScale();
   const w = SM.width * PEEK.scale;
   const h = SM.height * PEEK.scale;
   const span = w + PEEK.step * Math.max(0, cards.length - 1);
   const left = Math.min(TABLE.width - span - 4, Math.max(4, at.x - span / 2));
-  const top = at.y + SM.height / 2 + CHIP_GAP + 36 + PEEK.gap;
+  const top = at.y + SM.height / 2 + CHIP_GAP + 36 + below + PEEK.gap;
   return (
     <View
       pointerEvents="none"
@@ -110,6 +122,11 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
   // Above the loss dim only while the match end shows, never above the result panel.
   const lifted = useMatchStore((s) => winner && s.overlay !== 'result');
   const peek = useMatchStore((s) => s.peek?.[seat] ?? null);
+  // Blitz only (spec 0007, AC-13): the public meter, read from your view.
+  const blitz = useMatchStore((s) => s.mode === 'blitz');
+  const meter = useMatchStore((s) => s.view?.seats[seat]?.meter ?? 0);
+  const meterMax = useMatchStore((s) => s.view?.rules.meterMax ?? 0);
+  const glowKey = useStore(meterGlow)[seat] ?? 0;
   return (
     <>
       <Fan seat={seat} count={shownCount} at={at} />
@@ -134,11 +151,16 @@ function Seat({ seat, at, shownCount }: { seat: number; at: Point; shownCount: n
             active={active}
             alert={alert}
             winner={winner}
+            meter={blitz ? meter : undefined}
+            meterMax={blitz ? meterMax : undefined}
+            meterGlowKey={glowKey}
             testID={`opponent-chip-${seat}`}
           />
         </View>
       </View>
-      {peek && <PeekStrip seat={seat} at={at} cards={peek} />}
+      {peek && (
+        <PeekStrip seat={seat} at={at} cards={peek} below={blitz ? chain.pip + space[0] * 2 : 0} />
+      )}
     </>
   );
 }

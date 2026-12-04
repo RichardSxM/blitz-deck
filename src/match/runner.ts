@@ -8,6 +8,7 @@ import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
 import type { BotId, Difficulty } from '@/bots/types';
 import {
   apply,
+  builtTwists,
   cardOf,
   createMatch,
   deriveSeed,
@@ -42,7 +43,10 @@ import {
 } from '@/stores/matchStore';
 
 import { batchDurations, INPUT_GRACE_MS, RESULT_DELAY_MS, sumDurations } from './budget';
+import { blitzLit } from './blitzRule';
+import { buildChainMap } from './chainMap';
 import { filterEvents, type EventBatch } from './events';
+import { isMatchMode, type MatchMode } from './params';
 
 /** The human seat (Key invariants). Only this seat's view leaves `src/match/`. */
 export const HUMAN_SEAT = 0;
@@ -50,7 +54,8 @@ export const HUMAN_NAME = 'You';
 
 export interface MatchSetup {
   seats: 2 | 3 | 4;
-  preset: 'classic';
+  /** Classic, or Blitz with every built twist on (spec 0007, AC-3). */
+  mode: MatchMode;
   /** A u32; with none the runner draws one. Restart and rematch always draw a new one. */
   seed?: number;
   /** One per table (spec 0005, AC-2). */
@@ -93,6 +98,11 @@ export type ShakeTarget = CardId | 'draw';
 export interface MatchRunner {
   start(): void;
   tapCard(cardId: CardId, stampMs: number): void;
+  /**
+   * Plays the cards collected by a slide (spec 0007, AC-7), in order: the first goes first, the
+   * last lands on top. One card goes the `tapCard` path. Ignored off your `choose` turn.
+   */
+  playChain(cardIds: readonly CardId[], stampMs: number): void;
   chooseColor(color: Color, stampMs: number): void;
   cancelColor(): void;
   tapDraw(stampMs: number): void;
@@ -175,9 +185,12 @@ function resultSummary(
   event: Extract<EngineEvent, { type: 'matchOver' }>,
   state: MatchState,
   names: readonly string[],
+  mode: MatchMode,
 ): ResultSummary {
   const stats = event.stats[HUMAN_SEAT];
   const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
+  // Spec 0007 AC-17: Blitz shows the engine's value as is; Classic has no line.
+  const longestChain = mode === 'blitz' ? (stats?.longestChain ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -190,6 +203,7 @@ function resultSummary(
       stacksPassed: stats?.stacksPassed ?? 0,
       blitzMisses: stats?.blitzMisses ?? 0,
     },
+    longestChain,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,
@@ -200,7 +214,7 @@ function resultSummary(
 export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRunner {
   if (
     ![2, 3, 4].includes(setup.seats) ||
-    setup.preset !== 'classic' ||
+    !isMatchMode(setup.mode) ||
     !isDifficulty(setup.difficulty)
   ) {
     throw new Error(`createMatchRunner: bad setup ${JSON.stringify(setup)}`);
@@ -350,6 +364,11 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
     if (!yours) s.heldTap = null;
 
+    const chainMap =
+      !over && yours && v.turn.stage === 'choose' && v.rules.twists.chains
+        ? buildChainMap(v)
+        : null;
+
     const keepArmed = prev.blitzArmed && !over && yours && prev.view?.hand.length === v.hand.length;
     const pickerValid =
       prev.pendingPrism !== null && !over && yours && hints.playable.includes(prev.pendingPrism);
@@ -372,13 +391,14 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     );
     if (overEvent) {
       const names = prev.seatMeta.map((m) => m.name);
-      result = resultSummary(overEvent, s.state, names);
+      result = resultSummary(overEvent, s.state, names, s.setup.mode);
     }
 
     store.setState({
       status,
       view: v,
       hints,
+      chainMap,
       overlay,
       pendingPrism: pickerValid ? prev.pendingPrism : null,
       blitzArmed: keepArmed,
@@ -631,7 +651,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const intent = policy(v, rng);
     if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
     // The think time comes from the same stream, right after the decision (AC-10).
-    const moveAt = at + botThinkMs(id, v, rng);
+    const moveAt = at + botThinkMs(id, difficulty, v, rng);
     enqueueBot(s, { kind: 'turn', move: { ...intent, at: moveAt } as SeatMove });
   }
 
@@ -651,7 +671,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       return;
     }
     if (needsColorId(card)) openPicker(card);
-    else humanPlay(s, card, undefined, at);
+    else humanPlay(s, [card], undefined, at);
   }
 
   // ---------------------------------------------------------------------------
@@ -678,13 +698,38 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     afterSeatMove(s, move, result.published);
   }
 
-  function humanPlay(s: Session, card: CardId, color: Color | undefined, at: number): void {
-    const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: HUMAN_SEAT, cards: [card] };
+  /** One play move. An armed BLITZ! rides along when the play leaves exactly 1 card. */
+  function humanPlay(
+    s: Session,
+    cards: readonly CardId[],
+    color: Color | undefined,
+    at: number,
+  ): void {
+    const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: HUMAN_SEAT, cards: [...cards] };
     if (color !== undefined) intent.color = color;
-    if (store.getState().blitzArmed && s.state.seats[HUMAN_SEAT]?.hand.length === 2) {
-      intent.blitz = true;
+    const left = (s.state.seats[HUMAN_SEAT]?.hand.length ?? 0) - cards.length;
+    if (store.getState().blitzArmed && left === 1) intent.blitz = true;
+    humanMove(s, intent, at, cards[0]);
+  }
+
+  /** A tap on a hand card (spec 0004, AC-5), and a slide that collected one card. */
+  function tapIn(s: Session, cardId: CardId, stampMs: number): void {
+    if (yourTurnSettling(s)) {
+      s.heldTap = { kind: 'card', cardId };
+      return;
     }
-    humanMove(s, intent, at, card);
+    if (!humanHints(s).playable.includes(cardId)) {
+      shake(cardId);
+      return;
+    }
+    if (needsColorId(cardId)) {
+      openPicker(cardId);
+      return;
+    }
+    if (store.getState().overlay === 'colorPicker') {
+      store.setState({ overlay: 'none', pendingPrism: null });
+    }
+    humanPlay(s, [cardId], undefined, stampToActive(s, stampMs).at);
   }
 
   function openPicker(card: CardId): void {
@@ -717,7 +762,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (policies.length === 0) {
       policies = [null, ...seated.map((id) => makeBotPolicy(id, difficulty))];
     }
-    const rules = resolveRules(setup.preset, { seats: setup.seats });
+    const rules =
+      setup.mode === 'blitz'
+        ? resolveRules('classic', { seats: setup.seats, twists: builtTwists() })
+        : resolveRules('classic', { seats: setup.seats });
     const created = createMatch({ seed, rules });
     const s: Session = {
       generation,
@@ -734,7 +782,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       batchId: 0,
     };
     session = s;
-    store.setState({ ...initialMatchState, seatMeta: seatMetaFor(seated), difficulty }, true);
+    store.setState(
+      { ...initialMatchState, seatMeta: seatMetaFor(seated), difficulty, mode: setup.mode },
+      true,
+    );
     guarded(s.generation, 'start', () => {
       const { total } = publish(s, 0, created.events, 'create');
       setTimer(s, 'settle', 0 + total);
@@ -755,23 +806,23 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     },
 
     tapCard(cardId, stampMs) {
-      input('tapCard', (s) => {
-        if (yourTurnSettling(s)) {
-          s.heldTap = { kind: 'card', cardId };
+      input('tapCard', (s) => tapIn(s, cardId, stampMs));
+    },
+
+    playChain(cardIds, stampMs) {
+      input('playChain', (s) => {
+        const [first] = cardIds;
+        if (first === undefined) return;
+        if (cardIds.length === 1) {
+          tapIn(s, first, stampMs);
           return;
         }
-        if (!humanHints(s).playable.includes(cardId)) {
-          shake(cardId);
-          return;
-        }
-        if (needsColorId(cardId)) {
-          openPicker(cardId);
-          return;
-        }
+        // Chains never wait for a settle (AC-8): off your `choose` turn the slide is ignored.
+        if (s.state.current !== HUMAN_SEAT || s.state.turn.stage !== 'choose') return;
         if (store.getState().overlay === 'colorPicker') {
           store.setState({ overlay: 'none', pendingPrism: null });
         }
-        humanPlay(s, cardId, undefined, stampToActive(s, stampMs).at);
+        humanPlay(s, cardIds, undefined, stampToActive(s, stampMs).at);
       });
     },
 
@@ -784,7 +835,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
           shake(card);
           return;
         }
-        humanPlay(s, card, color, stampToActive(s, stampMs).at);
+        humanPlay(s, [card], color, stampToActive(s, stampMs).at);
       });
     },
 
@@ -828,12 +879,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
           humanMove(s, { type: 'callBlitz', seat: HUMAN_SEAT }, at);
           return;
         }
-        const stage = v.turn.stage;
-        const lit =
-          v.current === HUMAN_SEAT &&
-          (stage === 'choose' || stage === 'drawnDecision') &&
-          v.hand.length === 2 &&
-          legalPlays(v).playable.length > 0;
+        const lit = blitzLit(v, legalPlays(v).playable.length, store.getState().chainMap);
         if (lit) {
           store.setState({ blitzArmed: true });
           return;

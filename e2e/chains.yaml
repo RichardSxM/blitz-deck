@@ -1,0 +1,69 @@
+# Blitz chains: the Mode chip, a chain played in one swipe, and the meter (spec 0007: AC-4, AC-6,
+# AC-12, AC-13, AC-15). Written in build task 5, run once #20 has a dev build.
+#
+# Seed 3 at 4 seats deals you a5 a6 b6 c2 c8 d3 d4 and you go first, so a5 (card-9) starts a
+# chain and a6 (card-11) sits right of it. A swipe to the right collects what extends the chain
+# and plays it on release, so the meter leaves 0.
+#
+# Maestro cannot fire custom accessibility actions, so the "Start chain, Add to chain, Play chain"
+# path (AC-16) is covered by `src/render/table/__tests__/handChainFeel.test.tsx` instead.
+#
+# Dev build (default):
+#   maestro test e2e/chains.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=4&seed=3&mode=blitz' e2e/chains.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+  - chains
+---
+- launchApp
+
+# Mode chip on Home (AC-4): pick Blitz, then Play deals a Blitz match.
+- tapOn:
+    id: mode-blitz
+- assertVisible:
+    id: mode-blitz
+    checked: true
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+- assertVisible:
+    id: blitz-meter
+# Rival pips (AC-13).
+- assertVisible:
+    id: opponent-chip-1-pips
+
+# A seeded Blitz match through the deep link, so the hand is known.
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=3&mode=blitz'}
+- extendedWaitUntil:
+    visible:
+      id: card-9
+    timeout: 5000
+- assertVisible:
+    id: blitz-meter
+    text: 'Blitz meter, 0 of .*'
+
+# The chain hint edges a5 on your turn (AC-15).
+- extendedWaitUntil:
+    visible:
+      id: card-9-chain-hint
+    timeout: 5000
+
+# One swipe plays the chain (AC-6); the meter fills by its length (AC-12).
+- swipe:
+    from:
+      id: card-9
+    direction: RIGHT
+    duration: 900
+- extendedWaitUntil:
+    visible:
+      id: blitz-meter
+      text: 'Blitz meter, [1-9].*'
+    timeout: 5000
+- assertNotVisible:
+    id: card-9

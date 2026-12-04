@@ -2,9 +2,10 @@
 // candidates from its own view, scores them with its personality's style weights plus the
 // awareness terms its difficulty allows, and plays the best one, unless a seeded slip makes
 // it pick a random legal one. Pure: only the engine, only `view(state, seat)`, only the
-// seeded stream it is handed, consumed in the documented order.
+// seeded stream it is handed, consumed in the documented order. With chains on (spec 0007),
+// chain candidates come from the engine's `chainNext`, so no run or set rule is copied here.
 
-import { cardOf, COLORS, legalPlays, nextFloat, randInt } from '../engine';
+import { cardOf, chainNext, COLORS, legalPlays, nextFloat, randInt } from '../engine';
 import type {
   Card,
   CardId,
@@ -21,7 +22,12 @@ import { botProfile } from './roster';
 import { AWARENESS, LATE_CALL_MIN_MS, LATE_CALL_SPAN_MS, SKILLS, STYLES, THINK } from './tuning';
 import type { BotId, Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
-export type Candidate = { kind: 'play'; card: CardId } | { kind: 'draw' } | { kind: 'keep' };
+export type Candidate =
+  | { kind: 'play'; card: CardId }
+  /** Spec 0007 AC-18: 2 or more cards in play order, the last one lands on top. */
+  | { kind: 'chain'; cards: CardId[] }
+  | { kind: 'draw' }
+  | { kind: 'keep' };
 
 // ---------------------------------------------------------------------------
 // Card classes (spec 0005, Card classes)
@@ -45,6 +51,22 @@ function isNumber(card: Card): boolean {
   return typeof card.face === 'number';
 }
 
+/**
+ * Spec 0007 AC-21: an action set is 2 or more colored actions of one type (Skip, Flip or +2).
+ * Only a legal chain is ever passed here, so every card already shares the first one's face.
+ */
+export function isActionSet(ids: readonly CardId[]): boolean {
+  const first = ids[0];
+  if (ids.length < 2 || first === undefined) return false;
+  const card = cardOf(first);
+  return card.color !== null && !isNumber(card) && ids.every((id) => cardOf(id).face === card.face);
+}
+
+/** Spec 0007 AC-21: a chain made only of number cards. */
+export function isNumberChain(ids: readonly CardId[]): boolean {
+  return ids.length >= 2 && ids.every((id) => isNumber(cardOf(id)));
+}
+
 // ---------------------------------------------------------------------------
 // Candidates
 
@@ -58,11 +80,96 @@ function ownDecision(v: PlayerView): boolean {
   );
 }
 
+/** The card in `next` that continues a run from `last` by `step` (same color, number ± 1). */
+function runStep(next: readonly CardId[], last: CardId, step: 1 | -1): CardId | undefined {
+  const from = cardOf(last);
+  if (typeof from.face !== 'number') return undefined;
+  const want = from.face + step;
+  return next.find((id) => {
+    const c = cardOf(id);
+    return c.face === want && c.color === from.color;
+  });
+}
+
+/** True when every card after the first is in `chainNext` of the cards before it. */
+function walksLegally(v: PlayerView, chain: readonly CardId[]): boolean {
+  for (let i = 1; i < chain.length; i++) {
+    if (!chainNext(v, chain.slice(0, i)).includes(chain[i] as CardId)) return false;
+  }
+  return true;
+}
+
+function sameFacesAndColors(a: readonly CardId[], b: readonly CardId[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((id, i) => {
+    const x = cardOf(id);
+    const y = cardOf(b[i] as CardId);
+    return x.face === y.face && x.color === y.color;
+  });
+}
+
 /**
- * Each playable card in hand order, then `draw` if allowed, then `keep` if allowed. In a drawn
- * decision: `[play drawn, keep]`, or `[keep]` alone. Empty when the seat owes no decision.
+ * Spec 0007 AC-18: chain candidates in the fixed order. Runs per starter (up, then down, each
+ * shortest first), then set groups (by first card in hand order, each length shortest first,
+ * then each distinct last card), then repeats by face and color dropped. Empty unless chains
+ * are on and the stage is `choose` (`chainNext` allows nothing else).
  */
-export function candidates(v: PlayerView): Candidate[] {
+function chainCandidates(v: PlayerView, cap: number | null): CardId[][] {
+  const starters = legalPlays(v).playable.filter((id) => chainNext(v, [id]).length > 0);
+  if (starters.length === 0) return [];
+  const playable = legalPlays(v).playable;
+  const max = cap ?? v.hand.length;
+  const found: CardId[][] = [];
+
+  // 1. Runs, going up then going down from each starter.
+  for (const start of starters) {
+    for (const step of [1, -1] as const) {
+      const chain: CardId[] = [start];
+      while (chain.length < max) {
+        const next = runStep(chainNext(v, chain), chain[chain.length - 1] as CardId, step);
+        if (next === undefined) break;
+        chain.push(next);
+        found.push([...chain]);
+      }
+    }
+  }
+
+  // 2. Set groups: each starter's same face partners (from `chainNext`), pooled in hand order.
+  const groups: CardId[][] = [];
+  for (const start of starters) {
+    if (groups.some((g) => g.includes(start))) continue;
+    const face = cardOf(start).face;
+    const partners = chainNext(v, [start]).filter((id) => cardOf(id).face === face);
+    if (partners.length === 0) continue;
+    groups.push(v.hand.filter((id) => id === start || partners.includes(id)));
+  }
+  groups.sort((a, b) => v.hand.indexOf(a[0] as CardId) - v.hand.indexOf(b[0] as CardId));
+  for (const pool of groups) {
+    for (let length = 2; length <= Math.min(max, pool.length); length++) {
+      const lasts: CardId[] = [];
+      for (const last of pool) {
+        if (lasts.some((l) => sameFacesAndColors([l], [last]))) continue;
+        const first = pool.find((id) => id !== last && playable.includes(id));
+        if (first === undefined) continue;
+        const middle = pool.filter((id) => id !== first && id !== last).slice(0, length - 2);
+        const chain = [first, ...middle, last];
+        if (chain.length !== length || !walksLegally(v, chain)) continue;
+        lasts.push(last);
+        found.push(chain);
+      }
+    }
+  }
+
+  // 3. Drop repeats by face and color sequence.
+  return found.filter((c, i) => !found.slice(0, i).some((e) => sameFacesAndColors(e, c)));
+}
+
+/**
+ * Each playable card in hand order, then chains (spec 0007 AC-18, up to `skill.chainCap`
+ * cards), then `draw` if allowed, then `keep` if allowed. In a drawn decision:
+ * `[play drawn, keep]`, or `[keep]` alone. Empty when the seat owes no decision.
+ */
+export function candidates(v: PlayerView, skill: Pick<SkillDials, 'chainCap'>): Candidate[] {
   if (!ownDecision(v)) return [];
   if (v.turn.stage === 'drawnDecision') {
     return v.drawnCard === null
@@ -71,6 +178,9 @@ export function candidates(v: PlayerView): Candidate[] {
   }
   const legal = legalPlays(v);
   const list: Candidate[] = legal.playable.map((card) => ({ kind: 'play', card }));
+  if (v.rules.twists.chains) {
+    for (const cards of chainCandidates(v, skill.chainCap)) list.push({ kind: 'chain', cards });
+  }
   if (legal.canDraw) list.push({ kind: 'draw' });
   if (legal.canKeep) list.push({ kind: 'keep' });
   return list;
@@ -95,14 +205,22 @@ interface Scorer {
   skill: SkillDials;
 }
 
-function scorePlay(v: PlayerView, id: CardId, sc: Scorer, count: number): number {
+/**
+ * The score of playing `ids` (1 card, or a chain in play order). A single card scores exactly
+ * as in spec 0005, term by term in the same order, so Classic is unchanged (spec 0007 AC-20).
+ * A chain (AC-19) scores its last card's single card terms once, `attack` per attack card, the
+ * awareness terms once on the seat it hits, then the chain terms.
+ */
+function scorePlay(v: PlayerView, ids: readonly CardId[], sc: Scorer, count: number): number {
   const { style, skill } = sc;
-  const card = cardOf(id);
-  const rest = v.hand.filter((c) => c !== id);
+  const cards = ids.map(cardOf);
+  const card = cards[cards.length - 1] as Card;
+  const rest = v.hand.filter((c) => !ids.includes(c));
   let score = 0;
 
-  if (isAttack(card)) score += style.attack;
-  else if (isNumber(card)) score += style.number;
+  if (isAttack(card)) {
+    for (const c of cards) if (isAttack(c)) score += style.attack;
+  } else if (isNumber(card)) score += style.number;
   else if (card.face === 'wild') {
     score += style.wildUntil !== null && v.hand.length <= style.wildUntil ? 1 : style.wild;
   }
@@ -118,11 +236,39 @@ function scorePlay(v: PlayerView, id: CardId, sc: Scorer, count: number): number
     score += style.shed * rest.filter((c) => cardOf(c).color === result).length;
   }
 
-  if (skill.awareness === 'none') return score;
+  if (skill.awareness !== 'none') score = withAwareness(score, v, cards, sc, count);
+
+  if (ids.length > 1) {
+    score += style.chainCard * (ids.length - 1);
+    if (isNumberChain(ids)) score += style.numberChain;
+    if (isActionSet(ids)) score += style.actionSet * ids.length;
+    if (rest.length === 0) score += style.goOut;
+  }
+  return score;
+}
+
+/**
+ * `score` plus the awareness terms (spec 0005), once per play, judged on the seat after the
+ * current one. In a chain an even number of Flips counts as no Flip, an odd number as one
+ * (spec 0007 AC-19). Each term is added to the running score in the original order, so a
+ * single card's float sum is bit for bit what it was (AC-20).
+ */
+function withAwareness(
+  start: number,
+  v: PlayerView,
+  cards: readonly Card[],
+  sc: Scorer,
+  count: number,
+): number {
+  const { skill } = sc;
+  const card = cards[cards.length - 1] as Card;
   const n = v.seats.length;
   const hitCount = handCountOf(v, seatFrom(v, 1));
+  const flips = cards.filter((c) => c.face === 'reverse').length;
+  const flip = card.face === 'reverse' && flips % 2 === 1;
   const face = card.face;
-  const actsAsSkip = face === 'skip' || (face === 'reverse' && n === 2);
+  let score = start;
+  const actsAsSkip = face === 'skip' || (flip && n === 2);
   if (sc.personality === 'cautious') {
     // Nova hold lift, replacing the attack bonus for it.
     if (face === 'draw2' || face === 'wild4') {
@@ -135,7 +281,7 @@ function scorePlay(v: PlayerView, id: CardId, sc: Scorer, count: number): number
   }
 
   if (skill.awareness !== 'all') return score;
-  if (face === 'reverse' && n > 2) {
+  if (flip && n > 2) {
     // A Flip hands the turn to the previous seat and turns it away from the next one.
     if (handCountOf(v, seatFrom(v, -1)) <= AWARENESS.lowHand) score += AWARENESS.redirectToLow;
     if (hitCount <= AWARENESS.lowHand) score += AWARENESS.redirectAwayFromLow;
@@ -144,12 +290,16 @@ function scorePlay(v: PlayerView, id: CardId, sc: Scorer, count: number): number
     score += AWARENESS.endgameWild;
   }
   const rivalLow = v.seats.some((s, seat) => seat !== v.seat && s.handCount <= AWARENESS.lowHand);
-  if (rivalLow) score += card.points / AWARENESS.shedPointsDivisor;
+  if (rivalLow) {
+    const points = cards.reduce((sum, c) => sum + c.points, 0);
+    score += points / AWARENESS.shedPointsDivisor;
+  }
   return score;
 }
 
 function scoreOne(v: PlayerView, c: Candidate, sc: Scorer, count: number): number {
-  if (c.kind === 'play') return scorePlay(v, c.card, sc, count);
+  if (c.kind === 'play') return scorePlay(v, [c.card], sc, count);
+  if (c.kind === 'chain') return scorePlay(v, c.cards, sc, count);
   if (c.kind === 'draw') return v.penalty ? -v.penalty.amount : sc.style.draw;
   return 0;
 }
@@ -162,7 +312,7 @@ function scorerFor(id: BotId, difficulty: Difficulty): Scorer {
 /** The style score of each candidate, in candidate order, without noise (for tests and tuning). */
 export function scoreCandidates(id: BotId, difficulty: Difficulty, v: PlayerView): number[] {
   const sc = scorerFor(id, difficulty);
-  const list = candidates(v);
+  const list = candidates(v, sc.skill);
   return list.map((c) => scoreOne(v, c, sc, list.length));
 }
 
@@ -203,15 +353,17 @@ function decide(v: PlayerView, list: Candidate[], sc: Scorer, rng: RngState): Ca
 function toIntent(v: PlayerView, c: Candidate, sc: Scorer, rng: RngState): MoveIntent {
   if (c.kind === 'draw') return { type: 'draw', seat: v.seat };
   if (c.kind === 'keep') return { type: 'keep', seat: v.seat };
-  const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: v.seat, cards: [c.card] };
-  // Step 4: the Wild color.
-  if (isAnyWild(cardOf(c.card))) {
+  const cards = c.kind === 'chain' ? [...c.cards] : [c.card];
+  const intent: Omit<PlayMove, 'at'> = { type: 'play', seat: v.seat, cards };
+  // Step 4: the Wild color (a Wild never chains, so only a single card can be one).
+  if (c.kind === 'play' && isAnyWild(cardOf(c.card))) {
     const rest = v.hand.filter((id) => id !== c.card);
     const held = sc.style.wildColor === 'mostHeld' ? mostHeldColor(rest) : null;
     intent.color = held ?? (COLORS[randInt(rng, COLORS.length)] as Color);
   }
-  // Step 5: BLITZ! on a play from a 2 card hand.
-  if (v.hand.length === 2) intent.blitz = nextFloat(rng) >= sc.skill.blitzMiss;
+  // Step 5: BLITZ! on a play that leaves exactly 1 card. In Classic every play is one card,
+  // so this is the 2 card hand rule exactly (spec 0007 AC-19).
+  if (v.hand.length - cards.length === 1) intent.blitz = nextFloat(rng) >= sc.skill.blitzMiss;
   return intent;
 }
 
@@ -229,7 +381,7 @@ export function policyWithSkill(id: BotId, skill: SkillDials): Policy {
   const personality = botProfile(id).personality;
   const sc: Scorer = { personality, style: STYLES[personality], skill };
   return (v, rng) => {
-    const list = candidates(v);
+    const list = candidates(v, skill);
     if (list.length === 0) return null;
     return toIntent(v, decide(v, list, sc, rng), sc, rng);
   };
@@ -237,12 +389,17 @@ export function policyWithSkill(id: BotId, skill: SkillDials): Policy {
 
 /**
  * Step 6: how long the bot thinks, drawn right after its decision from the same stream and
- * counted from the same candidate list (AC-10).
+ * counted from the same candidate list (AC-10), chains included (spec 0007 AC-18).
  */
-export function botThinkMs(id: BotId, v: PlayerView, rng: RngState): number {
+export function botThinkMs(
+  id: BotId,
+  difficulty: Difficulty,
+  v: PlayerView,
+  rng: RngState,
+): number {
   const [min, max] = STYLES[botProfile(id).personality].thinkMs;
   const base = min + randInt(rng, max - min + 1);
-  const count = candidates(v).length;
+  const count = candidates(v, SKILLS[difficulty]).length;
   if (count <= 1) return Math.round(base * THINK.singleCandidateFactor);
   return base + THINK.perExtraCandidateMs * Math.min(THINK.maxExtraCandidates, count - 1);
 }

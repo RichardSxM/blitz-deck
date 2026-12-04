@@ -9,6 +9,7 @@
 //   order, then the turn decision, then its think time, all from the seat's own stream;
 // - a late call is checked right before it applies and dropped when stale.
 // A parity test drives one match through both this and the runner and compares the moves.
+// Spec 0007 adds `twists` (Blitz tables) and the chain style counters (AC-21).
 
 import {
   apply,
@@ -30,8 +31,10 @@ import type {
   RngState,
   Seat,
   SeatMove,
+  Twists,
 } from '../engine';
-import { isAnyWild, isAttack } from './policy';
+import { candidates, isActionSet, isAnyWild, isAttack, isNumberChain } from './policy';
+import type { SkillDials } from './types';
 
 /** Style counters for one seat (AC-12), counted from its view before each move and the move. */
 export interface SeatStyleStats {
@@ -47,6 +50,16 @@ export interface SeatStyleStats {
   plays: number;
   /** Of those, the ones whose resulting color differs from the active color before the move. */
   colorSwaps: number;
+  /** Spec 0007 AC-21: `choose` decisions where an action set was among the seat's candidates. */
+  actionSetCandidates: number;
+  /** Of those, the ones that played an action set. */
+  actionSetPlays: number;
+  /** Plays of 2 or more cards. */
+  chainPlays: number;
+  /** Of those, the ones made only of number cards. */
+  numberChainPlays: number;
+  /** Cards played across all chain plays. */
+  chainCards: number;
 }
 
 export interface ArenaOptions {
@@ -62,6 +75,13 @@ export interface ArenaOptions {
   budgetMs?: number | ((events: readonly EngineEvent[]) => number);
   /** Safety stop. Default 100000 moves. */
   maxMoves?: number;
+  /** Twists switched on (spec 0007 AC-21 pins `{ chains: true, meter: true }`). Default none. */
+  twists?: Partial<Twists>;
+  /**
+   * One per seat: the chain cap its candidates use, for the `actionSetCandidates` counter.
+   * Without it, that counter (and `actionSetPlays`) stays 0.
+   */
+  seatSkills?: readonly Pick<SkillDials, 'chainCap'>[];
 }
 
 export interface ArenaResult {
@@ -84,8 +104,40 @@ function before(a: Entry, b: Entry): boolean {
   return a.move.seat < b.move.seat;
 }
 
-function emptyStats(): SeatStyleStats {
-  return { attackChances: 0, attackPlays: 0, wildPlays: 0, lateWilds: 0, plays: 0, colorSwaps: 0 };
+export function emptyStats(): SeatStyleStats {
+  return {
+    attackChances: 0,
+    attackPlays: 0,
+    wildPlays: 0,
+    lateWilds: 0,
+    plays: 0,
+    colorSwaps: 0,
+    actionSetCandidates: 0,
+    actionSetPlays: 0,
+    chainPlays: 0,
+    numberChainPlays: 0,
+    chainCards: 0,
+  };
+}
+
+function countChains(
+  stats: SeatStyleStats,
+  v: PlayerView,
+  move: SeatMove,
+  skill: Pick<SkillDials, 'chainCap'> | undefined,
+): void {
+  const cards = move.type === 'play' ? move.cards : [];
+  if (skill && v.turn.stage === 'choose') {
+    const list = candidates(v, skill);
+    if (list.some((c) => c.kind === 'chain' && isActionSet(c.cards))) {
+      stats.actionSetCandidates += 1;
+      if (isActionSet(cards)) stats.actionSetPlays += 1;
+    }
+  }
+  if (cards.length < 2) return;
+  stats.chainPlays += 1;
+  stats.chainCards += cards.length;
+  if (isNumberChain(cards)) stats.numberChainPlays += 1;
 }
 
 function count(stats: SeatStyleStats, v: PlayerView, move: SeatMove): void {
@@ -103,7 +155,8 @@ function count(stats: SeatStyleStats, v: PlayerView, move: SeatMove): void {
     stats.wildPlays += 1;
     if (v.hand.length <= 2) stats.lateWilds += 1;
   }
-  const result = move.color ?? played.color;
+  // The last card sets the color (the first, for a single card).
+  const result = move.color ?? cardOf(move.cards[move.cards.length - 1] as number).color;
   if (result !== v.activeColor) stats.colorSwaps += 1;
 }
 
@@ -117,7 +170,8 @@ export function playArena(o: ArenaOptions): ArenaResult {
     typeof budget === 'number' ? budget : budget(events);
   const maxMoves = o.maxMoves ?? 100_000;
 
-  const created = createMatch({ seed: o.seed, rules: resolveRules('classic', { seats: o.seats }) });
+  const rules = resolveRules('classic', { seats: o.seats, ...(o.twists && { twists: o.twists }) });
+  const created = createMatch({ seed: o.seed, rules });
   let state = created.state;
   const moves: Move[] = [];
   const events: EngineEvent[] = [...created.events];
@@ -179,6 +233,7 @@ export function playArena(o: ArenaOptions): ArenaResult {
     if (!intent) fail(`seat ${seat} passed on its own turn`);
     const move = { ...intent, at: at + o.think(seat, v, rng) } as SeatMove;
     count(stats[seat] as SeatStyleStats, v, move);
+    countChains(stats[seat] as SeatStyleStats, v, move, o.seatSkills?.[seat]);
     enqueue({ kind: 'turn', move });
   };
 

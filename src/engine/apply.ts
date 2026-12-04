@@ -7,6 +7,7 @@ import { callBlitz, expireBlitzWindows, timeBlitzWindows } from './rules/blitzCa
 import { draw, keep, play } from './rules/classic';
 import { cloneState, type Ctx } from './rules/context';
 import { endMatch } from './rules/end';
+import { firePower } from './rules/meter';
 import type { ApplyResult, ErrorCode, MatchState, Move } from './types';
 
 /** Moves allowed while the turn waits for `settle` (besides `settle` itself). */
@@ -54,9 +55,10 @@ function dispatch(ctx: Ctx, move: Move): ErrorCode | null {
       return keep(ctx, move);
     case 'callBlitz':
       return callBlitz(ctx, move);
-    case 'slam':
     case 'firePower':
-      // Unreachable until #10 and #8 build them: their twists cannot be on (createMatch).
+      return firePower(ctx, move);
+    case 'slam':
+      // Unreachable until #10 builds it: its twist cannot be on (createMatch).
       return 'TWIST_DISABLED';
   }
 }

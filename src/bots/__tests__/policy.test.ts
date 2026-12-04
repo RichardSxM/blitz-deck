@@ -118,7 +118,7 @@ describe('roster and lineup (AC-1)', () => {
 describe('candidates', () => {
   it('lists playable cards in hand order, then draw', () => {
     const v = seatView([B3, A5, C2, A7]);
-    expect(candidates(v)).toEqual([
+    expect(candidates(v, SKILLS.normal)).toEqual([
       { kind: 'play', card: A5 },
       { kind: 'play', card: A7 },
       { kind: 'draw' },
@@ -127,8 +127,8 @@ describe('candidates', () => {
 
   it('is [play drawn, keep] in a drawn decision, and empty off turn', () => {
     const v = seatView([B3, A5], { stage: 'drawnDecision', drawnCard: A5 });
-    expect(candidates(v)).toEqual([{ kind: 'play', card: A5 }, { kind: 'keep' }]);
-    expect(candidates(seatView([A5], { current: 2 }))).toEqual([]);
+    expect(candidates(v, SKILLS.normal)).toEqual([{ kind: 'play', card: A5 }, { kind: 'keep' }]);
+    expect(candidates(seatView([A5], { current: 2 }), SKILLS.normal)).toEqual([]);
     expect(makeBotPolicy('volt', 'normal')(seatView([A5], { current: 2 }), seedRng(1))).toBeNull();
     const settling = seatView([A5], { stage: 'awaitingSettle' });
     expect(makeBotPolicy('volt', 'normal')(settling, seedRng(1))).toBeNull();
@@ -406,7 +406,7 @@ describe('pacing (AC-10)', () => {
     for (const id of BOT_IDS) {
       const rng = seedRng(3);
       for (let i = 0; i < 400; i++) {
-        const ms = botThinkMs(id, views[i % 3]!, rng);
+        const ms = botThinkMs(id, 'normal', views[i % 3]!, rng);
         expect(Number.isInteger(ms)).toBe(true);
         expect(ms).toBeGreaterThanOrEqual(bounds[id][0]);
         expect(ms).toBeLessThanOrEqual(bounds[id][1]);
@@ -422,9 +422,9 @@ describe('pacing (AC-10)', () => {
       const rng = seedRng(11);
       const copy = [...rng] as RngState;
       const base = min + randInt(copy, max - min + 1);
-      expect(botThinkMs(id, one, rng)).toBe(Math.round(base * 0.6));
+      expect(botThinkMs(id, 'normal', one, rng)).toBe(Math.round(base * 0.6));
       const base2 = min + randInt(copy, max - min + 1);
-      expect(botThinkMs(id, three, rng)).toBe(base2 + 160);
+      expect(botThinkMs(id, 'normal', three, rng)).toBe(base2 + 160);
     }
   });
 });

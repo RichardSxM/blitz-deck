@@ -55,7 +55,8 @@ function arenaMoves(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, line
     seed,
     seats,
     seatPolicies: [scriptedHuman, ...lineup.map((id) => makeBotPolicy(id, difficulty))],
-    think: (seat, v, rng) => (seat === 0 ? humanThink(v) : botThinkMs(lineup[seat - 1]!, v, rng)),
+    think: (seat, v, rng) =>
+      seat === 0 ? humanThink(v) : botThinkMs(lineup[seat - 1]!, difficulty, v, rng),
     lateCall: (seat, rng) => (seat === 0 ? null : lateCallDelay(difficulty, rng)),
     budgetMs: runnerBudget,
   }).moves;

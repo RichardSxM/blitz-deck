@@ -22,7 +22,21 @@ function hash01(n: number): number {
   return s - Math.floor(s);
 }
 
-function Burst({ count, x, y, scale }: { count: number; x: number; y: number; scale: number }) {
+/**
+ * `count` sparks from (`x`, `y`) in points, over `BURST_LIFE_S`. Chains reuse it (spec 0007,
+ * AC-14); the caller unmounts it once the sparks are gone.
+ */
+export function ParticleBurst({
+  count,
+  x,
+  y,
+  scale,
+}: {
+  count: number;
+  x: number;
+  y: number;
+  scale: number;
+}) {
   const texture = useMemo(() => particleSprite(), []);
   const time = useSharedValue(0);
 
@@ -75,5 +89,5 @@ export function WinBurst({
 }) {
   const count = Math.min(BURST_MAX, budget);
   if (count <= 0) return null;
-  return <Burst count={count} x={x} y={y} scale={scale} />;
+  return <ParticleBurst count={count} x={x} y={y} scale={scale} />;
 }

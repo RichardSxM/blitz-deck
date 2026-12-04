@@ -1,5 +1,10 @@
 // Every bot number lives here (spec 0005, Tuning). The arena suites (AC-11, AC-12) are the
-// judge: change these numbers to pass them, never the tests to fit the numbers.
+// judge: change these numbers to pass them, never the tests to fit the numbers. Spec 0007 adds
+// the chain weights and `chainCap` (AC-18, AC-19); only those may be tuned for the Blitz arena
+// (AC-21), and the Classic weights stay fixed (AC-20). Spec 0007 build task 3: the starting
+// weights measured Volt 1.47x and Nova 1.22x at Normal; Volt `actionSet` went 1.5 to 3 and
+// `numberChain` 0 to -2, Nova `numberChain` 1.5 to 2.5, Pixel `actionSet` 0 to -1 and
+// `numberChain` 0 to -3, measuring Volt 2.24x and Nova 1.35x (`ARENA_MEASURE=blitz`).
 
 import type { Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
@@ -18,6 +23,10 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     keepDrawnKinds: 'none',
     wildColor: 'mostHeld',
     thinkMs: [450, 900],
+    chainCard: 2,
+    numberChain: -2,
+    actionSet: 3,
+    goOut: 10,
   },
   cautious: {
     attack: -2,
@@ -33,6 +42,10 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     keepDrawnKinds: 'actions',
     wildColor: 'mostHeld',
     thinkMs: [800, 1500],
+    chainCard: 1,
+    numberChain: 2.5,
+    actionSet: 0,
+    goOut: 10,
   },
   chaotic: {
     attack: 0,
@@ -49,13 +62,17 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     keepDrawnKinds: 'any',
     wildColor: 'random',
     thinkMs: [300, 1700],
+    chainCard: 0.5,
+    numberChain: -3,
+    actionSet: -1,
+    goOut: 10,
   },
 };
 
 export const SKILLS: Readonly<Record<Difficulty, SkillDials>> = {
-  easy: { slip: 0.35, blitzMiss: 0.35, lateCall: 0.3, awareness: 'none' },
-  normal: { slip: 0.12, blitzMiss: 0.12, lateCall: 0.6, awareness: 'next' },
-  hard: { slip: 0.02, blitzMiss: 0.03, lateCall: 0.95, awareness: 'all' },
+  easy: { slip: 0.35, blitzMiss: 0.35, lateCall: 0.3, awareness: 'none', chainCap: 2 },
+  normal: { slip: 0.12, blitzMiss: 0.12, lateCall: 0.6, awareness: 'next', chainCap: 3 },
+  hard: { slip: 0.02, blitzMiss: 0.03, lateCall: 0.95, awareness: 'all', chainCap: null },
 };
 
 /** Awareness terms (spec 0005, Awareness terms). */

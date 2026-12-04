@@ -1,6 +1,7 @@
 // The read side: `view` (AC-14), `legalPlays` and `chainNext` (AC-18). All read only.
 // Every array in a view is a fresh copy, so a caller can never mutate the match state.
 
+import { isChainShape } from './rules/chains';
 import { cloneJson, topOf } from './rules/context';
 import { singlePlayError } from './rules/classic';
 import type { CardId, LegalPlays, MatchState, PlayerView, Seat } from './types';
@@ -84,15 +85,25 @@ export function legalPlays(v: PlayerView): LegalPlays {
   const playable = v.hand.filter(
     (id) => singlePlayError(id, v.topCard, v.activeColor, v.penalty) === null,
   );
-  // Slam-In (#10) fills `slammable`; the meter (#8) fills `canFirePower`.
-  return { ...NOTHING, playable, canDraw: true, canCallBlitz };
+  // The meter (#8, AC-20): a full meter with a character fires on your own choosing turn.
+  const canFirePower =
+    v.rules.twists.meter && v.characterId !== null && v.meter >= v.rules.meterMax;
+  // Slam-In (#10) fills `slammable`.
+  return { ...NOTHING, playable, canDraw: true, canCallBlitz, canFirePower };
 }
 
 /**
- * Cards that legally extend `chain`. With chains off only single cards exist, so an empty
- * chain gives the playable cards and anything longer gives none. #8 extends this (AC-19).
+ * Cards that legally extend `chain`, in hand order. An empty chain gives the playable cards
+ * (singles). With chains on (AC-19), a chain that starts with a playable card in stage
+ * `choose` extends by any other hand card that keeps it a run or a set; anything else gives
+ * none (so a drawn card always plays alone). `apply` accepts exactly these chains (AC-18).
  */
 export function chainNext(v: PlayerView, chain: readonly CardId[]): CardId[] {
-  if (chain.length === 0) return legalPlays(v).playable;
-  return [];
+  const playable = legalPlays(v).playable;
+  if (chain.length === 0) return playable;
+  if (!v.rules.twists.chains || v.turn.stage !== 'choose') return [];
+  if (!playable.includes(chain[0] as CardId)) return [];
+  if (new Set(chain).size !== chain.length || chain.some((id) => !v.hand.includes(id))) return [];
+  if (chain.length > 1 && !isChainShape(chain)) return [];
+  return v.hand.filter((id) => !chain.includes(id) && isChainShape([...chain, id]));
 }

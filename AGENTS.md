@@ -43,7 +43,7 @@ Run lint and typecheck before declaring any task done.
 
 Project scripts: `pnpm check` runs lint (zero warnings allowed), the Prettier check and the typecheck. `pnpm format` and `pnpm lint:fix` fix what they can. A husky `pre-commit` hook runs lint-staged and the typecheck on every commit.
 
-Tests: `pnpm test` runs Jest (jest-expo, RNTL, fast-check; tests in `__tests__/` beside the source, helpers in `__tests__/support/`). The bot arena suites (`arena.test`, `arenaMeasure`) take about a minute; skip them while iterating with `npx jest src --testPathIgnorePatterns /__tests__/support/ /bots/__tests__/arena`. Maestro flows live in `e2e/` and need a dev build.
+Tests: `pnpm test` runs Jest (jest-expo, RNTL, fast-check; tests in `__tests__/` beside the source, helpers in `__tests__/support/`). The bot arena suites (`arena.test`, `arenaMeasure`) take about a minute; skip them while iterating with `npx jest src --testPathIgnorePatterns /__tests__/support/ /bots/__tests__/arena`. Maestro flows live in `e2e/` and need a dev build. `jest.setup.js` swaps in the worklets mock, and a worklet captures `scheduleOnRN` when the component renders, so spy on it (`jest.spyOn(Worklets, 'scheduleOnRN')`) before the first render, never after.
 
 ## Git
 

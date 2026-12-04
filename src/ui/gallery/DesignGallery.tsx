@@ -15,9 +15,12 @@ import { ColorShape } from '@/render/cards/CardFace';
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { effectsTier, JankMonitor, type JankStats } from '@/render/effects/tier';
+import type { Difficulty } from '@/stores/setupStore';
 import { Badge } from '@/ui/Badge';
 import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
+import { ChoiceChips } from '@/ui/ChoiceChips';
+import { DIFFICULTIES, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
 import { Icon, ICON_NAMES } from '@/ui/Icon';
 import { Panel } from '@/ui/Panel';
@@ -282,6 +285,36 @@ function Controls() {
   );
 }
 
+function Choices() {
+  const [rivals, setRivals] = useState(3);
+  const [level, setLevel] = useState<Difficulty>('normal');
+  return (
+    <>
+      <ChoiceChips
+        label="Rivals"
+        value={rivals}
+        onChange={setRivals}
+        options={[1, 2, 3].map((n) => ({
+          value: n,
+          label: String(n),
+          accessibilityLabel: n === 1 ? '1 rival' : `${n} rivals`,
+          testID: `gallery-rivals-${n}`,
+        }))}
+      />
+      <ChoiceChips
+        label="Difficulty"
+        value={level}
+        onChange={setLevel}
+        options={DIFFICULTIES.map((d) => ({
+          value: d,
+          label: difficultyLabel(d),
+          testID: `gallery-difficulty-${d}`,
+        }))}
+      />
+    </>
+  );
+}
+
 function GalleryBody({
   stats,
   onStress,
@@ -389,6 +422,10 @@ function GalleryBody({
 
           <Panel title="Controls" testID="gallery-panel-controls">
             <Controls />
+          </Panel>
+
+          <Panel title="Choices" testID="gallery-panel-choices">
+            <Choices />
           </Panel>
 
           <Panel title="Players" testID="gallery-panel-players">

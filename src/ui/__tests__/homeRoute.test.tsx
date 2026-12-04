@@ -1,50 +1,103 @@
-// The scaffold Home route (spec 0004, AC-1, and spec 0005, AC-2 and AC-13): Play opens a
-// 4 seat table, and the dev only Easy, Normal and Hard buttons open it at that difficulty.
+// The Home route (spec 0006, AC-4, AC-6): Play pushes `/match` with the lit setup and no seed,
+// a tap burst pushes once, the guard reopens on focus, and a throwing push never locks Play.
 // Lives here, not in src/app/, so Expo Router never treats it as a route.
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import Home from '@/app/index';
+import { initialSetupState, setupStore } from '@/stores/setupStore';
 
 const mockPush = jest.fn();
+const mockFocus: { current: (() => void) | null } = { current: null };
 
-// Home reads the variant when its module loads (before any test code runs), so the value
-// sits inside the hoisted factory and each variant gets its own test file.
+// The variant is read when `variant.ts` loads, so it sits in the hoisted factory and each
+// variant gets its own test file.
 jest.mock('expo-constants', () => ({
   __esModule: true,
   default: { expoConfig: { extra: { appVariant: 'development' } } },
 }));
-jest.mock('expo-router', () => ({ router: { push: (to: unknown) => mockPush(to) } }));
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    router: { push: (to: unknown) => mockPush(to) },
+    // Runs on mount like a first focus, and lets a test focus home again.
+    useFocusEffect: (effect: () => void) => {
+      mockFocus.current = effect;
+      useEffect(effect, [effect]);
+    },
+  };
+});
+jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
 jest.mock('@/services/sentry', () => ({
   sentryEnabled: false,
   sendTestError: jest.fn(),
   throwTestCrash: jest.fn(),
+  reportError: jest.fn(),
 }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  setupStore.setState(initialSetupState);
+});
 
 describe('Home route', () => {
-  it('opens a 4 seat table with no difficulty from Play', async () => {
+  it('opens a 4 seat Normal table from Play on a cold launch', async () => {
     await render(<Home />);
 
     await userEvent.setup().press(screen.getByTestId('play-button'));
 
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/match', params: { seats: '4' } });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/match',
+      params: { seats: '4', difficulty: 'normal', mode: 'blitz' },
+    });
   });
 
-  it.each([
-    ['play-easy', 'Play Easy', 'easy'],
-    ['play-normal', 'Play Normal', 'normal'],
-    ['play-hard', 'Play Hard', 'hard'],
-  ])('%s reads "%s" and opens the table at %s', async (testID, label, difficulty) => {
+  it('opens the table the chips set up', async () => {
+    const user = userEvent.setup();
     await render(<Home />);
 
-    const button = screen.getByRole('button', { name: label });
-    expect(button).toBe(screen.getByTestId(testID));
-    await userEvent.setup().press(button);
+    await user.press(screen.getByTestId('mode-classic'));
+    await user.press(screen.getByTestId('rivals-1'));
+    await user.press(screen.getByTestId('difficulty-hard'));
+    await user.press(screen.getByTestId('play-button'));
 
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/match',
-      params: { seats: '4', difficulty },
+      params: { seats: '2', difficulty: 'hard', mode: 'classic' },
     });
+  });
+
+  it('pushes once for a burst of taps, and again after home regains focus', async () => {
+    await render(<Home />);
+    const play = screen.getByTestId('play-button');
+
+    const user = userEvent.setup();
+    for (let i = 0; i < 3; i++) await user.press(play);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    await act(async () => mockFocus.current?.());
+    await user.press(play);
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopens Play at once when the push throws', async () => {
+    mockPush.mockImplementationOnce(() => {
+      throw new Error('navigation failed');
+    });
+    const user = userEvent.setup();
+    await render(<Home />);
+
+    await user.press(screen.getByTestId('play-button'));
+    await user.press(screen.getByTestId('play-button'));
+
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the dev tools below Play and drops the old difficulty buttons', async () => {
+    await render(<Home />);
+
+    expect(screen.getByTestId('home-dev-tools')).toBeTruthy();
+    for (const id of ['play-easy', 'play-normal', 'play-hard']) {
+      expect(screen.queryByTestId(id)).toBeNull();
+    }
   });
 });

@@ -1,6 +1,7 @@
 /**
- * The BLITZ! button (spec 0004, AC-7, `blitz-button`). It lights on your turn with 2 cards and
- * one playable (a tap arms the call, and it holds its flare with `selected` true). It pulses
+ * The BLITZ! button (spec 0004, AC-7, `blitz-button`). It lights on your turn when some legal
+ * play leaves exactly 1 card (`blitzLit`: 2 cards in Classic, or a long enough chain in Blitz,
+ * spec 0007 AC-11). A tap arms the call, and it holds its flare with `selected` true. It pulses
  * while your BLITZ! window is open with 1 card left (a tap calls it at once), and a ring drains
  * around it once the window's deadline is set. The runner decides what a tap does.
  */
@@ -15,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 
+import { blitzLit } from '@/match/blitzRule';
 import type { MatchRunner } from '@/match/runner';
 import { matchStore, useMatchStore } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
@@ -30,9 +32,7 @@ export function useBlitzState(): BlitzState {
   return useMatchStore((s) => {
     const v = s.view;
     if (!v || s.status !== 'playing') return NONE;
-    const deciding = v.turn.stage === 'choose' || v.turn.stage === 'drawnDecision';
-    const lit =
-      v.current === 0 && deciding && v.hand.length === 2 && (s.hints?.playable.length ?? 0) > 0;
+    const lit = blitzLit(v, s.hints?.playable.length ?? 0, s.chainMap);
     const late =
       v.hand.length === 1 && !v.calledBlitz && v.blitzDeadlines.some((w) => w.seat === 0);
     if (!lit && !late && !s.blitzArmed) return NONE;
