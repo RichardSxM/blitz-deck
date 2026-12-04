@@ -25,7 +25,8 @@ const SLOW = 900_000;
 
 /**
  * An all bot table: seat 0 is `BOT_IDS[seed % 3]`, seats 1 on are `drawLineup`. Classic unless
- * `blitz` (spec 0007 AC-21 pins the twists to chains and meter; spec 0009 AC-10 adds Slam-In).
+ * `blitz` (spec 0007 AC-21 pins the twists to chains and meter; spec 0009 AC-10 adds Slam-In;
+ * spec 0010 AC-4 adds the Shot Clock).
  */
 function allBots(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, blitz = false) {
   const ids: BotId[] = [BOT_IDS[seed % 3] as BotId, ...drawLineup(seed, (seats - 1) as 1 | 2 | 3)];
