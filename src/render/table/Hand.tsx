@@ -40,15 +40,17 @@ import {
   useTapGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import type { CardId } from '@/engine';
+import { cardOf, type CardId } from '@/engine';
 import { nextFromMap, type ChainMap } from '@/match/chainMap';
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
@@ -56,7 +58,9 @@ import { aimStore, burnLimit, useAimStore } from '@/stores/aimStore';
 import { useMatchStore } from '@/stores/matchStore';
 import {
   animateTo,
+  color,
   hand as handTokens,
+  radius,
   size,
   slamFx,
   slamWords,
@@ -247,6 +251,7 @@ function HandCard({
     <Animated.View style={[styles.card, { width: w, height: h, zIndex: order }, style]}>
       <GestureDetector gesture={gesture}>
         <View style={StyleSheet.absoluteFill}>
+          {slam === 'twin' && <TwinGlow cardId={cardId} />}
           <Card
             cardId={cardId}
             faceUp
@@ -265,6 +270,54 @@ function HandCard({
         </View>
       </GestureDetector>
     </Animated.View>
+  );
+}
+
+/**
+ * Your twin's glow while its window is open (spec 0009 AC-12): a ring in the card's own color
+ * that pulses on the UI thread, steady under Reduce Motion.
+ */
+function TwinGlow({ cardId }: { cardId: CardId }) {
+  const scale = useScale();
+  const motion = useMotion();
+  const glow = useSharedValue<number>(slamFx.loudPulse[1]);
+  useEffect(() => {
+    if (motion.reduced) return;
+    const half = { ...motion.timing('base'), duration: slamFx.pulseMs };
+    glow.set(
+      withRepeat(
+        withSequence(withTiming(slamFx.loudPulse[0], half), withTiming(slamFx.loudPulse[1], half)),
+        -1,
+      ),
+    );
+    return () => cancelAnimation(glow);
+  }, [motion, glow]);
+  const style = useAnimatedStyle(() => ({ opacity: glow.get() }));
+  const tone = cardOf(cardId).color;
+  const tint = tone ? color.card[tone].base : color.ui.ink;
+  const pad = slamFx.ringStroke[1] * scale;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID={`twin-glow-${cardId}`}
+      style={[
+        {
+          position: 'absolute',
+          left: -pad,
+          top: -pad,
+          right: -pad,
+          bottom: -pad,
+          borderRadius: radius.card.md * scale + pad,
+          borderWidth: pad,
+          borderColor: tint,
+          shadowColor: tint,
+          shadowOpacity: 1,
+          shadowRadius: pad * 2,
+          shadowOffset: { width: 0, height: 0 },
+        },
+        style,
+      ]}
+    />
   );
 }
 

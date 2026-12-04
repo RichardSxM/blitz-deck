@@ -1,6 +1,6 @@
 // Spec 0009 AC-5, AC-12, AC-15, AC-16: the hand's side of Slam-In. A tap sends its touch down
 // stamp, a flick goes the slide path (never a slam), your open window's twin is labelled "twin"
-// and offers "Slam", and your held card waits dimmed above the hand.
+// glows, and offers "Slam", and your held card waits dimmed above the hand.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -95,6 +95,8 @@ describe('Hand and Slam-In', () => {
     await render(inRoot(<Hand runner={runner} timeline={timeline()} />));
     const card = screen.getByTestId(`card-${twin}`);
     expect(card.props.accessibilityLabel).toMatch(new RegExp(`, ${slamWords.twin}$`));
+    // AC-12: the twin glows in its own color while the window is open.
+    expect(screen.getByTestId(`twin-glow-${twin}`)).toBeTruthy();
     expect(card.props.accessibilityActions).toContainEqual({
       name: 'slam',
       label: slamWords.action,
@@ -111,6 +113,7 @@ describe('Hand and Slam-In', () => {
     await render(inRoot(<Hand runner={fakeRunner()} timeline={timeline()} />));
     const card = screen.getByTestId(`card-${twin}`);
     expect(card.props.accessibilityLabel).not.toMatch(/twin$/);
+    expect(screen.queryByTestId(`twin-glow-${twin}`)).toBeNull();
     expect(card.props.accessibilityActions ?? []).not.toContainEqual(
       expect.objectContaining({ name: 'slam' }),
     );

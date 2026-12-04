@@ -312,6 +312,24 @@ Every fire, yours or a rival's, plays in the `powerFired` budget (1000 ms): the 
 - **Reduce Motion**: the banner fades in place, overlays fade without rising or growing, and flights jump to their landing point and fade. Same budgets.
 - Each fire is announced politely: "Volt fired Freeze at you", "You fired Wildfire".
 
+### Slam-In (spec 0009)
+
+When a played card's twin (same color and number) sits in a hand, a slam window opens for 1.2 s once the card lands. Values live in `slamFx` and the words in `slamWords`.
+
+| Moment | Value (`slamFx`) | What you see |
+|---|---|---|
+| Window ring | `ringGap` 16, `ringStroke` [2, 4] | A thin rounded ring outside the active color ring drains around the discard from open to close, on the UI thread. Quiet on every window (`quietOpacity` 0.35, stroke 2). It freezes on pause. |
+| You hold the twin | `loudPulse` [0.7, 1], `pulseMs` 300, `twinLift` 22 | The ring turns loud (stroke 4) in your twin's color and pulses. Your twin lifts 22, labelled "twin", with a pulsing ring in its own color. Also on your own turn. Nothing lights while the card is still landing. |
+| SLAM! | `snapMs` 240, `shockReach` 70, `shockShare` 0.25 | "SLAM!" pops at the slammer (above your hand when it's you, with your time under it, "312 ms"). The card snaps from the slammer to the pile in 240 ms, and a shockwave ring bursts out of the pile with a few sparks (a quarter of the win burst). Every seat jumped over flashes "Skipped". All inside the `slamWon` budget (600 ms). |
+| Too slow | `labelMs` 900 | Your twin springs back into the hand and "Too slow" shows for 900 ms: a late tap, or a held move that came first. |
+| Held move | `heldLift` 30, `heldOpacity` 0.6 | A move made during a window waits lifted 30 above the hand, dimmed to 0.6, until the close. A held draw pulses the draw pile. If it applies, it flies as usual. |
+| Slammed! | `labelMs` 900 | When a slam cancels your held move, the card drops back and "Slammed!" shows at your seat for 900 ms. |
+
+- Words: "SLAM!", "Too slow", "Slammed!", "Skipped", and "Slams" on the result panel (Blitz only).
+- Screen readers: the twin's label ends in "twin" and offers a "Slam" action. "Slam window, you hold the twin" is announced once per window. Outcomes are announced politely: "Volt slammed", "You slammed, 312 milliseconds".
+- Sparks follow the effect tier's particle budget.
+- **Reduce Motion**: the ring still drains and the twin still lifts, with no pulse. The SLAM! pop, the snap and the shockwave become short fades in place (the snapped card fades in on the pile). Same budgets.
+
 ## Names
 
 Every color and action name a player sees or hears comes from the `names` tokens. The engine's internal face names never reach the screen.
