@@ -69,6 +69,7 @@ function summary(over: Partial<ResultSummary> = {}): ResultSummary {
     you: { cardsPlayed: 14, stacksPassed: 2, blitzMisses: 1 },
     longestChain: null,
     powersFired: null,
+    slams: null,
     matchTimeMs: 65_400,
     turnCount: 37,
     reason: 'out',

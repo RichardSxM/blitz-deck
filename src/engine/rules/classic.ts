@@ -10,6 +10,7 @@ import { handChanged, removeFromHand } from './hands';
 import { fillMeter } from './meter';
 import { drawCards, takePenalty } from './piles';
 import { bounceStack, tickShield } from './powers/shield';
+import { openPendingWindow } from './slam';
 import { beginTurn, passTurn } from './turns';
 
 /** AC-4: matches `activeColor` or the top card's face, or is a Wild, Wild +4 or Bomb. */
@@ -164,6 +165,8 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
     return null;
   }
 
+  // Slam-In (#10, AC-22): a slammable top card leaves a window pending until `settle`.
+  openPendingWindow(ctx, seatIndex);
   beginTurn(ctx, next);
   return null;
 }

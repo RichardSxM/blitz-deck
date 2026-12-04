@@ -2,7 +2,13 @@
  * Your hand (spec 0004, AC-3 to AC-6): auto sorted, one fanned row or staggered rows, every card
  * playable by a tap or an upward flick. Each card slides to its slot on the UI thread; a card
  * drawn from the pile makes the flight itself when it mounts, and while it waits on Keep it sits
- * raised. Taps and flicks are stamped on the JS thread the moment they arrive (AC-16).
+ * raised. A tap is stamped with `performance.now()` on the UI thread at touch down and sent only
+ * when the touch ends as a tap (spec 0009 AC-5); a flick goes the slide path, JS stamped, so it
+ * never slams.
+ *
+ * Slam-In (spec 0009 AC-12, AC-15, AC-16): while a window you hold the twin for is open, the
+ * twin lifts and pulses in its own color, its label adds "twin" and it offers "Slam". Your move
+ * held for a window waits lifted and dimmed above its slot until the window closes.
  *
  * In Blitz, one pan over the whole hand builds chains (spec 0007, AC-6 to AC-8): press a playable
  * card and move sideways `hand.slideStart`, then pass over cards to collect them, back up to drop
@@ -22,23 +28,29 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo,
-  Pressable,
   StyleSheet,
   View,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
 } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  useCompetingGestures,
+  usePanGesture,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import type { CardId } from '@/engine';
+import { cardOf, type CardId } from '@/engine';
 import { nextFromMap, type ChainMap } from '@/match/chainMap';
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
@@ -46,8 +58,12 @@ import { aimStore, burnLimit, useAimStore } from '@/stores/aimStore';
 import { useMatchStore } from '@/stores/matchStore';
 import {
   animateTo,
+  color,
   hand as handTokens,
+  radius,
   size,
+  slamFx,
+  slamWords,
   useMotion,
   useScale,
   useStore,
@@ -75,6 +91,8 @@ const SHAKE = 6;
  * never steal a tap on a neighbor.
  */
 const FLICK = { start: 12, distance: 48, velocity: 650, sideways: 28 } as const;
+/** A tap fails past this travel (under `hand.slideStart`), so a tap is never also a slide. */
+const TAP_SLOP = 10;
 
 interface HandCardProps {
   cardId: CardId;
@@ -83,11 +101,16 @@ interface HandCardProps {
   state: CardStateName;
   shakeToken: number;
   timeline: Timeline;
-  onTap: (cardId: CardId) => void;
+  /** A finished tap, with its UI thread touch down stamp (spec 0009 AC-5). */
+  onTap: (cardId: CardId, stampMs: number) => void;
   /** An upward flick's release; ignored while aiming. */
   onFlick: (cardId: CardId) => void;
   /** True once the current touch became a chain slide, so its release is never also a tap. */
   slidRef: RefObject<boolean>;
+  /** Spec 0009: your open window's twin, or your move held for a window. */
+  slam: 'twin' | 'held' | null;
+  /** The twin can still be slammed (not yet claimed): it offers the "Slam" action. */
+  slammable: boolean;
   /** Chain starter hint edge (AC-15). */
   hint: boolean;
   /** Chain actions for screen readers (AC-16); undefined when the card has none. */
@@ -105,6 +128,8 @@ function HandCard({
   onTap,
   onFlick,
   slidRef,
+  slam,
+  slammable,
   hint,
   chainActions,
   onChainAction,
@@ -150,13 +175,30 @@ function HandCard({
     },
   });
 
-  const onPressIn = () => {
+  // Spec 0009 AC-5: stamped at touch down on the UI thread, sent only when the touch ends as a
+  // tap. A flick (the pan) or a slide (the hand's pan, past `TAP_SLOP`) fails the tap.
+  const downAt = useSharedValue(0);
+  const clearSlid = () => {
     slidRef.current = false;
   };
-  const onPress = () => {
+  const tapped = (stampMs: number) => {
     if (dragged.get() === 1 || slidRef.current) return;
-    onTap(cardId);
+    onTap(cardId, stampMs);
   };
+  const tap = useTapGesture({
+    testID: `card-tap-${cardId}`,
+    maxDistance: TAP_SLOP,
+    onBegin: () => {
+      'worklet';
+      downAt.set(performance.now());
+      scheduleOnRN(clearSlid);
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(tapped, downAt.get());
+    },
+  });
+  const gesture = useCompetingGestures(pan, tap);
 
   useEffect(() => {
     if (!arrived.current && arrival) {
@@ -192,8 +234,10 @@ function HandCard({
 
   const w = MD.width * scale;
   const h = MD.height * scale;
+  // A move held for a slam window waits dimmed (spec 0009 AC-15).
+  const dim = slam === 'held' ? slamFx.heldOpacity : 1;
   const style = useAnimatedStyle(() => ({
-    opacity: opacity.get(),
+    opacity: opacity.get() * dim,
     transform: [
       { translateX: (x.get() + shake.get()) * scale - w / 2 },
       { translateY: y.get() * scale - h / 2 + lift.get() },
@@ -201,32 +245,79 @@ function HandCard({
     ],
   }));
 
+  const actions =
+    slam === 'twin' && slammable ? [...(chainActions ?? []), ...SLAM_ACTIONS] : chainActions;
   return (
     <Animated.View style={[styles.card, { width: w, height: h, zIndex: order }, style]}>
-      <GestureDetector gesture={pan}>
-        <Pressable
-          accessible={false}
-          onPressIn={onPressIn}
-          onPress={onPress}
-          style={StyleSheet.absoluteFill}
-        >
+      <GestureDetector gesture={gesture}>
+        <View style={StyleSheet.absoluteFill}>
+          {slam === 'twin' && <TwinGlow cardId={cardId} />}
           <Card
             cardId={cardId}
             faceUp
             size="md"
             state={state}
             hint={hint}
-            accessibilityActions={chainActions}
+            labelSuffix={slam === 'twin' ? slamWords.twin : undefined}
+            accessibilityActions={actions}
             onAccessibilityAction={
-              chainActions
+              actions
                 ? (e: AccessibilityActionEvent) => onChainAction(cardId, e.nativeEvent.actionName)
                 : undefined
             }
             testID={`card-${cardId}`}
           />
-        </Pressable>
+        </View>
       </GestureDetector>
     </Animated.View>
+  );
+}
+
+/**
+ * Your twin's glow while its window is open (spec 0009 AC-12): a ring in the card's own color
+ * that pulses on the UI thread, steady under Reduce Motion.
+ */
+function TwinGlow({ cardId }: { cardId: CardId }) {
+  const scale = useScale();
+  const motion = useMotion();
+  const glow = useSharedValue<number>(slamFx.loudPulse[1]);
+  useEffect(() => {
+    if (motion.reduced) return;
+    const half = { ...motion.timing('base'), duration: slamFx.pulseMs };
+    glow.set(
+      withRepeat(
+        withSequence(withTiming(slamFx.loudPulse[0], half), withTiming(slamFx.loudPulse[1], half)),
+        -1,
+      ),
+    );
+    return () => cancelAnimation(glow);
+  }, [motion, glow]);
+  const style = useAnimatedStyle(() => ({ opacity: glow.get() }));
+  const tone = cardOf(cardId).color;
+  const tint = tone ? color.card[tone].base : color.ui.ink;
+  const pad = slamFx.ringStroke[1] * scale;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID={`twin-glow-${cardId}`}
+      style={[
+        {
+          position: 'absolute',
+          left: -pad,
+          top: -pad,
+          right: -pad,
+          bottom: -pad,
+          borderRadius: radius.card.md * scale + pad,
+          borderWidth: pad,
+          borderColor: tint,
+          shadowColor: tint,
+          shadowOpacity: 1,
+          shadowRadius: pad * 2,
+          shadowOffset: { width: 0, height: 0 },
+        },
+        style,
+      ]}
+    />
   );
 }
 
@@ -240,6 +331,10 @@ const CHAIN_ACTIONS = {
   ],
 } as const satisfies Record<string, readonly AccessibilityActionInfo[]>;
 const CHAIN_CANCELLED = 'Chain cancelled';
+/** Your twin's slam action (spec 0009 AC-16). */
+const SLAM_ACTIONS: readonly AccessibilityActionInfo[] = [
+  { name: 'slam', label: slamWords.action },
+];
 /** Wildfire's aim actions (spec 0008 AC-17). */
 const BURN_ACTIONS = {
   burn: [{ name: 'burn', label: 'Burn' }],
@@ -272,6 +367,16 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const burnPicked = useAimStore((s) => s.cards);
   const powerCards = useMatchStore((s) => s.hints?.powerCards);
   const aiming = aimPower !== null;
+  // Spec 0009: your twin while its window is open (still slammable, or claimed and waiting for
+  // the close), and your held move.
+  const twin = useMatchStore((s) => {
+    const cue = s.slam;
+    if (!cue?.open || cue.twin === null) return null;
+    if (cue.mine === 'claimed') return cue.twin;
+    return cue.mine === 'none' && s.hints?.slammable === cue.twin ? cue.twin : null;
+  });
+  const canSlam = useMatchStore((s) => s.hints?.slammable ?? null);
+  const heldCard = useMatchStore((s) => (s.held?.kind === 'card' ? s.held.cardId : null));
   const scale = useScale();
   // Rematch can deal the same card ids again: the generation in the key replays the deal.
   const generation = useStore(timeline.store).generation;
@@ -453,6 +558,10 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   };
 
   const onChainAction = (cardId: CardId, action: string) => {
+    if (action === 'slam') {
+      if (cardId === twin) runner.slam();
+      return;
+    }
     if (action === 'burn' || action === 'unburn') {
       if (aimPower === 'wildfire' && burnable.has(cardId))
         aimStore.getState().toggleCard(cardId, limit);
@@ -478,18 +587,19 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   };
   // AC-6: the drawn card waiting on Keep sits raised above its slot, drawn on top.
   const raised = yours && view.turn.stage === 'drawnDecision' ? view.drawnCard : null;
-  const onTap = (cardId: CardId) => {
+  const onTap = (cardId: CardId, stampMs: number) => {
     const aim = aimStore.getState();
     if (aim.power === 'wildfire') {
       if (burnable.has(cardId)) aim.toggleCard(cardId, limit);
       return;
     }
     if (aim.power !== null) return;
-    runner.tapCard(cardId, stamp());
+    runner.tapCard(cardId, stampMs);
   };
+  // A flick plays the card the slide's way: JS stamped, and never a slam (spec 0009 AC-5).
   const onFlick = (cardId: CardId) => {
     if (aimStore.getState().power !== null) return;
-    runner.tapCard(cardId, stamp());
+    runner.playChain([cardId], stamp());
   };
 
   return (
@@ -503,27 +613,34 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
           const base = slots[i];
           if (!base) return null;
           const up = cardId === raised;
-          const slot = up ? { ...base, y: base.y - DRAWN_RAISE, rotate: 0 } : base;
+          const slam = cardId === twin ? 'twin' : cardId === heldCard ? 'held' : null;
+          const rise =
+            slam === 'twin' ? slamFx.twinLift : slam === 'held' ? slamFx.heldLift : DRAWN_RAISE;
+          const slot = up || slam ? { ...base, y: base.y - rise, rotate: 0 } : base;
           const state: CardStateName =
             aimPower === 'wildfire'
               ? burnState(cardId, burnable, burnPicked, limit)
-              : slideStates
-                ? (slideStates.get(cardId) ?? 'rest')
-                : playable.has(cardId) && !aiming
-                  ? 'playable'
-                  : 'rest';
+              : slam === 'twin'
+                ? 'playable'
+                : slideStates
+                  ? (slideStates.get(cardId) ?? 'rest')
+                  : playable.has(cardId) && !aiming && slam !== 'held'
+                    ? 'playable'
+                    : 'rest';
           return (
             <HandCard
               key={`${generation}-${cardId}`}
               cardId={cardId}
               slot={slot}
-              order={up ? order.length : i}
+              order={up || slam ? order.length : i}
               state={state}
               shakeToken={shake?.id === cardId ? shake.n : 0}
               timeline={timeline}
               onTap={onTap}
               onFlick={onFlick}
               slidRef={slidRef}
+              slam={slam}
+              slammable={cardId === canSlam}
               hint={!aiming && starters !== null && starters.has(cardId) && state === 'playable'}
               chainActions={chainActionsFor(cardId)}
               onChainAction={onChainAction}

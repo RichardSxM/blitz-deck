@@ -15,6 +15,7 @@ import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { JankMonitor } from '@/render/effects/tier';
 import { PowerFx } from '@/render/effects/PowerFx';
+import { SlamFx } from '@/render/effects/SlamFx';
 import { ACTION_ROW, HAND_EDGE, KEEP, TABLE } from '@/render/table/layout';
 import { Table } from '@/render/table/Table';
 import { isProduction } from '@/services/variant';
@@ -166,6 +167,7 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           testID="match-table"
         >
           <HudUnderlay />
+          <SlamFx runner={runner} />
           <Table runner={runner} />
           <YourIce />
           <HudOverlay />

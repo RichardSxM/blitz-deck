@@ -25,6 +25,7 @@ import { initialMatchState, matchStore } from '@/stores/matchStore';
 import { powerWords } from '@/ui/theme';
 
 import { AimBar, FireControl, useAimGuard } from '../FireControl';
+import { tapGesture } from '@/render/table/__tests__/support/tap';
 
 type FakeRunner = MatchRunner & { firePower: jest.Mock; tapCard: jest.Mock };
 
@@ -280,11 +281,11 @@ describe('Wildfire aim (AC-13, AC-17)', () => {
     await fireEvent(screen.getByTestId(`card-${a}`), 'accessibilityAction', {
       nativeEvent: { actionName: 'burn' },
     });
-    await fireEvent.press(screen.getByTestId(`card-${b}`));
+    await tapGesture(`card-tap-${b}`);
     expect(aimStore.getState().cards).toEqual([a, b]);
     // The limit is reached: the third burnable card dims and offers nothing.
     expect(screen.getByTestId(`card-${c}`).props.accessibilityState.disabled).toBe(true);
-    await fireEvent.press(screen.getByTestId(`card-${c}`));
+    await tapGesture(`card-tap-${c}`);
     expect(aimStore.getState().cards).toEqual([a, b]);
     expect(runner.tapCard).not.toHaveBeenCalled();
 

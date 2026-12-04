@@ -69,6 +69,8 @@ export interface CardProps {
   hint?: boolean;
   accessibilityActions?: readonly AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
+  /** Words added to the spoken label, after a comma (your slam twin's "twin", spec 0009 AC-16). */
+  labelSuffix?: string;
 }
 
 export function Card({
@@ -82,6 +84,7 @@ export function Card({
   hint = false,
   accessibilityActions,
   onAccessibilityAction,
+  labelSuffix,
 }: CardProps) {
   const card = cardOf(cardId);
   const scale = useScale();
@@ -131,7 +134,9 @@ export function Card({
       testID={testID}
       accessible
       accessibilityRole={interactive ? 'button' : 'image'}
-      accessibilityLabel={spokenLabel(faceUp ? card : null, chosenColor)}
+      accessibilityLabel={
+        spokenLabel(faceUp ? card : null, chosenColor) + (labelSuffix ? `, ${labelSuffix}` : '')
+      }
       accessibilityState={{ selected: state === 'selected', disabled: state === 'disabled' }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}

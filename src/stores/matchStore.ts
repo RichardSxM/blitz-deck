@@ -28,10 +28,49 @@ export interface ResultSummary {
   longestChain: number | null;
   /** Your fires, from `matchOver` stats (spec 0008, AC-18). Null in Classic. */
   powersFired: number | null;
+  /** Your winning slams, from `matchOver` stats (spec 0009, AC-17). Null in Classic. */
+  slams: number | null;
   matchTimeMs: number;
   turnCount: number;
   reason: MatchEndReason;
   youWon: boolean;
+}
+
+/** Your part in a slam window (spec 0009, State transitions). */
+export type SlamMine = 'none' | 'claimed' | 'won' | 'late';
+
+/**
+ * The last slam window you saw (spec 0009, AC-12 to AC-14), set when it opens and kept after it
+ * closes so its outcome can show; replaced when the next one opens. `open` is true from
+ * `slamWindowOpened` to `slamWindowClosed`. `late` also covers a held move that beat your claim.
+ */
+export interface SlamCue {
+  target: CardId;
+  opensAt: number;
+  closesAt: number;
+  /** Your twin of `target` when the window opened, else null. Only ever your own hand. */
+  twin: CardId | null;
+  open: boolean;
+  mine: SlamMine;
+  /** Your winning claim's `at` minus `opensAt` (AC-17). */
+  reactMs: number | null;
+}
+
+/** Your move waiting for a window to close (spec 0009, AC-15). */
+export type HeldCue = { kind: 'card'; cardId: CardId } | { kind: 'draw' } | null;
+
+/**
+ * The runner's active match clock (spec 0009, AC-12), so the ring can turn active match times
+ * into frame times on the UI thread. Changes only at start, calibration, pause and resume.
+ * UI thread time = active time + `originMs` + `pausedTotalMs` − `offsetMs`.
+ */
+export interface MatchClock {
+  originMs: number;
+  pausedTotalMs: number;
+  /** Set while paused: the ring freezes at this JS wall time. */
+  pausedAtMs: number | null;
+  /** JS wall time minus UI thread time, from the calibration at match start (AC-5). */
+  offsetMs: number;
 }
 
 /** Who sits in a seat (spec 0005): seat 0 is "You" with no tag, bots carry their style tag. */
@@ -62,6 +101,11 @@ export interface MatchStoreState {
   result: ResultSummary | null;
   /** Dev only: the bots' hands face up (AC-15). Always null in production. */
   peek: CardId[][] | null;
+  /** Spec 0009: the slam window cue and your outcome. Null before the first window. */
+  slam: SlamCue | null;
+  /** Spec 0009 AC-15: your queued move during a window. */
+  held: HeldCue;
+  clock: MatchClock | null;
 }
 
 export const initialMatchState: MatchStoreState = {
@@ -78,6 +122,9 @@ export const initialMatchState: MatchStoreState = {
   banner: null,
   result: null,
   peek: null,
+  slam: null,
+  held: null,
+  clock: null,
 };
 
 export type MatchStoreApi = StoreApi<MatchStoreState>;

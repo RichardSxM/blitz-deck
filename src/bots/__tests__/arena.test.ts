@@ -16,6 +16,7 @@ import {
   fingerprints,
   lead,
   meanChainCards,
+  slamRoll,
   standInWinShare,
 } from './support/arenaRuns';
 
@@ -24,7 +25,7 @@ const SLOW = 900_000;
 
 /**
  * An all bot table: seat 0 is `BOT_IDS[seed % 3]`, seats 1 on are `drawLineup`. Classic unless
- * `blitz` (spec 0007 AC-21 pins the twists to chains and meter).
+ * `blitz` (spec 0007 AC-21 pins the twists to chains and meter; spec 0009 AC-10 adds Slam-In).
  */
 function allBots(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, blitz = false) {
   const ids: BotId[] = [BOT_IDS[seed % 3] as BotId, ...drawLineup(seed, (seats - 1) as 1 | 2 | 3)];
@@ -34,7 +35,7 @@ function allBots(seed: number, seats: 2 | 3 | 4, difficulty: Difficulty, blitz =
     seatPolicies: ids.map((id) => makeBotPolicy(id, difficulty)),
     think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
     lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
-    ...(blitz && { twists: BLITZ_TWISTS }),
+    ...(blitz && { twists: BLITZ_TWISTS, slam: slamRoll(ids, difficulty) }),
   });
 }
 
@@ -84,6 +85,8 @@ describe('legal and exact (AC-4)', () => {
         awareness: 'next' as const,
         chainCap: 3 as const,
         powerAim: 'best' as const,
+        slamNotice: 0,
+        slamReactMs: [0, 0] as const,
       };
       let stale = 0;
       for (let seed = 1; seed <= 400 && stale === 0; seed++) {
@@ -174,6 +177,7 @@ describe('Blitz arena (spec 0007 AC-21)', () => {
     () => {
       let matches = 0;
       let chains = 0;
+      let slams = 0;
       for (const difficulty of DIFFICULTIES) {
         const cap = SKILLS[difficulty].chainCap ?? Infinity;
         let longest = 0;
@@ -183,6 +187,7 @@ describe('Blitz arena (spec 0007 AC-21)', () => {
             const { state, moves } = allBots(seed, seats, difficulty, true);
             expect(state.phase).toBe('over');
             for (const m of moves) {
+              if (m.type === 'slam') slams += 1;
               if (m.type !== 'play' || m.cards.length < 2) continue;
               chains += 1;
               longest = Math.max(longest, m.cards.length);
@@ -194,6 +199,8 @@ describe('Blitz arena (spec 0007 AC-21)', () => {
       }
       expect(matches).toBe(9000);
       expect(chains).toBeGreaterThan(0);
+      // Spec 0009 AC-10: the bots race for slams on these tables.
+      expect(slams).toBeGreaterThan(0);
     },
     SLOW,
   );
@@ -245,6 +252,7 @@ describe('Blitz Powers (spec 0008 AC-19, AC-22)', () => {
               think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, difficulty, v, rng),
               lateCall: (_seat, rng) => lateCallDelay(difficulty, rng),
               twists: BLITZ_TWISTS,
+              slam: slamRoll(ids, difficulty),
               characters: rotateCharacters(seed, seats),
             });
             expect(state.phase).toBe('over');

@@ -10,8 +10,10 @@ import { createMatchRunner, type MatchRunner } from '@/match/runner';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
 
 import { MatchScreen } from '../MatchScreen';
+import { tapGesture } from '@/render/table/__tests__/support/tap';
 
 jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
+jest.mock('@/render/effects/SlamFx', () => ({ SlamFx: () => null }));
 jest.mock('@/render/effects/WinBurst', () => ({ WinBurst: () => null }));
 
 function makeRunner(seed: number, mode: MatchMode = 'classic'): MatchRunner {
@@ -68,11 +70,11 @@ async function humanPress(): Promise<boolean> {
   const card = hints.playable[0];
   if (card !== undefined) {
     if (view.hand.length === 2 && !matchStore.getState().blitzArmed) await press('blitz-button');
-    await press(`card-${card}`);
+    await tapGesture(`card-tap-${card}`);
     return true;
   }
   if (hints.canDraw) {
-    await press('draw-pile');
+    await tapGesture('draw-pile-tap');
     return true;
   }
   if (hints.canKeep) {

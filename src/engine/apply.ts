@@ -8,18 +8,29 @@ import { draw, keep, play } from './rules/classic';
 import { cloneState, type Ctx } from './rules/context';
 import { endMatch } from './rules/end';
 import { firePower } from './rules/powers';
+import {
+  claim,
+  closeSlamWindow,
+  holdMove,
+  timeSlamWindow,
+  windowOpen,
+  type HoldableMove,
+} from './rules/slam';
 import type { ApplyResult, ErrorCode, MatchState, Move } from './types';
 
-/** Moves allowed while the turn waits for `settle` (besides `settle` itself). */
-const ALLOWED_UNSETTLED = new Set<Move['type']>(['callBlitz', 'tick', 'settle']);
+/**
+ * Moves allowed while the turn waits for `settle` (besides `settle` itself). A `slam` is
+ * checked against its window instead, so a claim on a pending window says `NO_SLAM_WINDOW`.
+ */
+const ALLOWED_UNSETTLED = new Set<Move['type']>(['callBlitz', 'tick', 'settle', 'slam']);
 
 function settle(ctx: Ctx): ErrorCode | null {
   const s = ctx.state;
   if (s.turn.stage !== 'awaitingSettle') return 'NOTHING_TO_SETTLE';
   if (ctx.at - s.now > s.rules.maxSettleMs) return 'SETTLE_TOO_LATE';
   s.turn.stage = s.turn.after;
-  // Shot Clock (#11) sets `turn.deadline` here; Slam-In (#10) opens its window here;
-  // the bomb (#12) sets `explodesAt` here.
+  // Shot Clock (#11) sets `turn.deadline` here; the bomb (#12) sets `explodesAt` here.
+  timeSlamWindow(ctx);
   timeBlitzWindows(ctx);
   return null;
 }
@@ -32,6 +43,7 @@ function settle(ctx: Ctx): ErrorCode | null {
 function tick(ctx: Ctx): void {
   const s = ctx.state;
   // 1. Slam window close (#10).
+  closeSlamWindow(ctx, runSeatMove);
   // 2. BLITZ! windows.
   expireBlitzWindows(ctx);
   // 3. Bomb blast (#12).
@@ -39,6 +51,23 @@ function tick(ctx: Ctx): void {
   // 5. Match cap.
   if (s.phase === 'playing' && ctx.at >= s.rules.matchCapMs) endMatch(ctx, 'matchCap');
 }
+
+/** The plain rule for a turn move, with no window check. */
+function runSeatMove(ctx: Ctx, move: HoldableMove): ErrorCode | null {
+  switch (move.type) {
+    case 'play':
+      return play(ctx, move);
+    case 'draw':
+      return draw(ctx, move);
+    case 'keep':
+      return keep(ctx, move);
+    case 'firePower':
+      return firePower(ctx, move);
+  }
+}
+
+/** A throwaway copy for checking a move before it is held. */
+const scratch = (ctx: Ctx): Ctx => ({ state: cloneState(ctx.state), events: [], at: ctx.at });
 
 function dispatch(ctx: Ctx, move: Move): ErrorCode | null {
   switch (move.type) {
@@ -48,18 +77,15 @@ function dispatch(ctx: Ctx, move: Move): ErrorCode | null {
       tick(ctx);
       return null;
     case 'play':
-      return play(ctx, move);
     case 'draw':
-      return draw(ctx, move);
     case 'keep':
-      return keep(ctx, move);
+    case 'firePower':
+      // AC-23: while a slam window is open, the turn move waits for it to close.
+      return windowOpen(ctx) ? holdMove(ctx, move, runSeatMove, scratch) : runSeatMove(ctx, move);
     case 'callBlitz':
       return callBlitz(ctx, move);
-    case 'firePower':
-      return firePower(ctx, move);
     case 'slam':
-      // Unreachable until #10 builds it: its twist cannot be on (createMatch).
-      return 'TWIST_DISABLED';
+      return claim(ctx, move);
   }
 }
 
@@ -71,7 +97,8 @@ function precheck(state: MatchState, move: Move): ErrorCode | null {
   if (typeof move.at !== 'number' || !Number.isFinite(move.at)) return 'STALE_TIME';
   const deadline = nextDeadline(state);
   if (move.type === 'tick') return move.at === deadline ? null : 'BAD_TICK';
-  if (move.at < state.now) return 'STALE_TIME';
+  // A slam claim is checked against its window instead, even below `now` (AC-13, AC-22).
+  if (move.at < state.now && move.type !== 'slam') return 'STALE_TIME';
   if (deadline !== null && move.at >= deadline) return 'DEADLINE_PENDING';
   if (state.turn.stage === 'awaitingSettle' && !ALLOWED_UNSETTLED.has(move.type)) {
     return 'NOT_SETTLED';

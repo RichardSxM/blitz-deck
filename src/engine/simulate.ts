@@ -28,6 +28,8 @@ export interface SimulateOptions {
   stepMs?: number;
   /** Safety stop: throws past this many moves. Default 100000. */
   maxMoves?: number;
+  /** Called after every applied move with the new state, so checks need no second replay. */
+  onMove?: (state: MatchState, move: Move, events: EngineEvent[]) => void;
 }
 
 export interface SimulateResult {
@@ -64,6 +66,7 @@ export function simulate(setup: Setup, policy: Policy, opts: SimulateOptions = {
     state = result.state;
     moves.push(move);
     events.push(...result.events);
+    opts.onMove?.(state, move, result.events);
   };
   const stamp = (intent: MoveIntent, at: number): Move => ({ ...intent, at }) as Move;
 
@@ -80,14 +83,21 @@ export function simulate(setup: Setup, policy: Policy, opts: SimulateOptions = {
       send({ type: 'tick', at: deadline });
       continue;
     }
+    // The current seat's move is held for an open slam window (AC-23): wait for the close.
+    if (state.heldMove !== null && deadline !== null) {
+      send({ type: 'tick', at: deadline });
+      continue;
+    }
     const at = state.now + stepMs;
     const n = state.seats.length;
+    const slamOpen = state.slamWindow?.opensAt != null;
     let acted = false;
     for (let k = 1; k < n && !acted; k++) {
       const seat = (state.current + k) % n;
       const other = state.seats[seat];
       // Cheap pre filter on the full state; the policy still only sees the seat's view.
-      if (!other || other.hand.length !== 1 || other.calledBlitz) continue;
+      // Seats that may call BLITZ! or, during an open window, claim a slam are asked.
+      if (!other || (!slamOpen && (other.hand.length !== 1 || other.calledBlitz))) continue;
       const intent = policy(view(state, seat), rngs[seat] as RngState);
       if (intent) {
         send(stamp(intent, at));
@@ -150,11 +160,18 @@ function fireIntent(v: PlayerView, legal: LegalPlays, rng: RngState): MoveIntent
 /**
  * A uniformly random legal policy. It arms BLITZ! on half the plays that leave 1 card and
  * calls it late only some of the time, so missed calls get tested too. With chains on it
- * grows chains at random, and it fires a full meter's power half the time.
+ * grows chains at random, it fires a full meter's power half the time, and it claims an open
+ * slam window's twin half the time.
  */
 export const randomPolicy: Policy = (v, rng) => {
   const legal = legalPlays(v);
-  const myTurn = v.current === v.seat && v.turn.stage !== 'awaitingSettle';
+  // Slam-In (spec 0009 AC-4): a seat holding an open window's twin claims half the time.
+  // With Slam-In off `slammable` is always null, so nothing is drawn and Classic is unchanged.
+  if (legal.slammable !== null && nextFloat(rng) < 0.5) {
+    const blitz = v.hand.length === 2 && nextFloat(rng) < 0.5;
+    return { type: 'slam', seat: v.seat, card: legal.slammable, ...(blitz ? { blitz } : {}) };
+  }
+  const myTurn = v.current === v.seat && v.turn.stage !== 'awaitingSettle' && v.heldMove === null;
   if (legal.canCallBlitz && nextFloat(rng) < 0.35) return { type: 'callBlitz', seat: v.seat };
   if (!myTurn) return null;
   if (v.turn.stage === 'drawnDecision') {

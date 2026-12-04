@@ -1,20 +1,28 @@
 /**
  * The draw pile and the discard (spec 0004, AC-2, AC-6). The draw pile is the draw control and
  * glows when drawing is legal. The discard shows the top card once its flight has landed.
+ *
+ * A tap on the draw pile is stamped at touch down on the UI thread and sent when the touch ends
+ * as a tap (spec 0009 AC-5). A draw held for a slam window pulses the pile until it closes
+ * (AC-15). Screen readers draw with the pile's activate action.
  */
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
-import { color, radius, size, useMotion, useScale, useStore } from '@/ui/theme';
+import { color, radius, size, slamFx, useMotion, useScale, useStore } from '@/ui/theme';
 
 import { PILES, type Point } from './layout';
 import type { Timeline } from './timeline';
@@ -64,7 +72,44 @@ function DrawPile({ runner }: { runner: MatchRunner }) {
   const motion = useMotion();
   const drawCount = useMatchStore((s) => s.view?.drawCount ?? 0);
   const canDraw = useMatchStore((s) => s.hints?.canDraw ?? false);
+  const heldDraw = useMatchStore((s) => s.held?.kind === 'draw');
   const shake = useSharedValue(0);
+  const queued = useSharedValue(1);
+
+  // Spec 0009 AC-15: a held draw pulses the pile (a steady dim under Reduce Motion).
+  useEffect(() => {
+    if (!heldDraw) {
+      cancelAnimation(queued);
+      queued.set(withTiming(1, motion.timing('quick')));
+      return;
+    }
+    if (motion.reduced) {
+      queued.set(slamFx.heldOpacity);
+      return;
+    }
+    const half = { ...motion.timing('base'), duration: slamFx.pulseMs };
+    queued.set(
+      withRepeat(withSequence(withTiming(slamFx.heldOpacity, half), withTiming(1, half)), -1),
+    );
+    return () => cancelAnimation(queued);
+  }, [heldDraw, motion, queued]);
+
+  const downAt = useSharedValue(0);
+  const draw = (stampMs: number) => runner.tapDraw(stampMs);
+  const tap = useTapGesture({
+    testID: 'draw-pile-tap',
+    onBegin: () => {
+      'worklet';
+      downAt.set(performance.now());
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(draw, downAt.get());
+    },
+  });
+  const onAction = (e: AccessibilityActionEvent) => {
+    if (e.nativeEvent.actionName === 'activate') runner.tapDraw(performance.now());
+  };
 
   useEffect(
     () =>
@@ -77,53 +122,58 @@ function DrawPile({ runner }: { runner: MatchRunner }) {
   );
 
   const shakeStyle = useAnimatedStyle(() => ({
+    opacity: queued.get(),
     transform: [{ translateX: shake.get() * scale }],
   }));
 
   const under = Math.min(DEPTH, Math.max(0, drawCount - 1));
   return (
     <At point={PILES.draw}>
-      <Pressable
-        testID="draw-pile"
-        accessibilityRole="button"
-        accessibilityLabel={`Draw pile, ${drawCount} ${drawCount === 1 ? 'card' : 'cards'}`}
-        accessibilityHint={canDraw ? 'Draws a card' : undefined}
-        onPress={() => runner.tapDraw(performance.now())}
-        style={StyleSheet.absoluteFill}
-      >
-        <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]} pointerEvents="none">
-          {drawCount === 0 ? (
-            <EmptySlot />
-          ) : (
-            <>
-              {Array.from({ length: under }, (_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    StyleSheet.absoluteFill,
-                    { transform: [{ translateY: (under - i) * 2 * scale }] },
-                  ]}
-                >
-                  <Card
-                    cardId={0}
-                    faceUp={false}
-                    size="md"
-                    state="rest"
-                    testID={`draw-pile-under-${i}`}
-                  />
-                </View>
-              ))}
-              <Card
-                cardId={0}
-                faceUp={false}
-                size="md"
-                state={canDraw ? 'playable' : 'rest'}
-                testID="draw-pile-top"
-              />
-            </>
-          )}
-        </Animated.View>
-      </Pressable>
+      <GestureDetector gesture={tap}>
+        <View
+          testID="draw-pile"
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`Draw pile, ${drawCount} ${drawCount === 1 ? 'card' : 'cards'}`}
+          accessibilityHint={canDraw ? 'Draws a card' : undefined}
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={onAction}
+          style={StyleSheet.absoluteFill}
+        >
+          <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]} pointerEvents="none">
+            {drawCount === 0 ? (
+              <EmptySlot />
+            ) : (
+              <>
+                {Array.from({ length: under }, (_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { transform: [{ translateY: (under - i) * 2 * scale }] },
+                    ]}
+                  >
+                    <Card
+                      cardId={0}
+                      faceUp={false}
+                      size="md"
+                      state="rest"
+                      testID={`draw-pile-under-${i}`}
+                    />
+                  </View>
+                ))}
+                <Card
+                  cardId={0}
+                  faceUp={false}
+                  size="md"
+                  state={canDraw ? 'playable' : 'rest'}
+                  testID="draw-pile-top"
+                />
+              </>
+            )}
+          </Animated.View>
+        </View>
+      </GestureDetector>
     </At>
   );
 }

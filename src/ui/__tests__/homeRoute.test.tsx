@@ -27,6 +27,7 @@ jest.mock('expo-router', () => {
   };
 });
 jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
+jest.mock('@/render/effects/SlamFx', () => ({ SlamFx: () => null }));
 jest.mock('@/services/sentry', () => ({
   sentryEnabled: false,
   sendTestError: jest.fn(),

@@ -1,7 +1,7 @@
 // Spec 0004, AC-3, AC-4 and AC-18: the hand's card states come from the runner's hints (only
 // legal cards on your open turn are `playable`), the hand dims off turn but not while your own
 // turn settles, and each opponent chip reads its name, card count and turn.
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -14,6 +14,7 @@ import { Hand } from '../Hand';
 import { sortHand } from '../layout';
 import { Opponents } from '../Opponents';
 import { createTimeline, type Timeline } from '../timeline';
+import { tapGesture } from './support/tap';
 
 function baseView(): PlayerView {
   const { state } = createMatch({ seed: 11, rules: resolveRules('classic', { seats: 4 }) });
@@ -120,7 +121,7 @@ describe('Hand', () => {
     expect(rendered).toEqual(sortHand(v.hand));
 
     const first = rendered[0] ?? 0;
-    await fireEvent.press(screen.getByTestId(`card-${first}`));
+    await tapGesture(`card-tap-${first}`);
     expect(runner.tapCard).toHaveBeenCalledWith(first, expect.any(Number));
   });
 });

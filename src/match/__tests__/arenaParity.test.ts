@@ -6,12 +6,12 @@
 // arena, seat 0 plays the same choice, timed to the next 100 ms step after its settle.
 
 import { playArena } from '@/bots/arena';
-import { botThinkMs, lateCallDelay, makeBotPolicy } from '@/bots/policy';
+import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '@/bots/policy';
 import type { BotId, Difficulty } from '@/bots/types';
-import { builtTwists, cardOf, legalPlays } from '@/engine';
+import { builtTwists, cardOf, legalPlays, slamTwin } from '@/engine';
 import type { EngineEvent, MoveIntent, PlayerView, Policy } from '@/engine';
 
-import { batchDurations, sumDurations } from '../budget';
+import { batchDurations, SLAM_FLOOR_MS, sumDurations } from '../budget';
 import { resolveCharacters } from '../characters';
 import { filterEvents } from '../events';
 import { makeHarness, playUntil } from './support/harness';
@@ -38,6 +38,17 @@ const scriptedHuman: Policy = (v) => humanChoice(v).intent;
 function humanThink(v: PlayerView): number {
   const step = Math.ceil(v.now / STEP_MS) * STEP_MS;
   return step - v.now + (humanChoice(v).wild ? STEP_MS : 0);
+}
+
+/**
+ * The harness human slams only by tapping its first playable card on its own turn when that card
+ * is the twin: the runner routes the tap to a slam, clamped to the reaction floor.
+ */
+function humanSlam(v: PlayerView): number | null {
+  if (v.current !== 0) return null;
+  const { intent } = humanChoice(v);
+  if (intent.type !== 'play' || intent.cards[0] !== slamTwin(v)) return null;
+  return Math.max(SLAM_FLOOR_MS, humanThink(v));
 }
 
 const runnerBudget = (events: readonly EngineEvent[]) =>
@@ -81,6 +92,8 @@ function arenaMoves(
     think: (seat, v, rng) =>
       seat === 0 ? humanThink(v) : botThinkMs(lineup[seat - 1]!, difficulty, v, rng),
     lateCall: (seat, rng) => (seat === 0 ? null : lateCallDelay(difficulty, rng)),
+    slam: (seat, v, rng) =>
+      seat === 0 ? humanSlam(v) : slamDelay(lineup[seat - 1]!, difficulty, v, rng),
     budgetMs: runnerBudget,
   }).moves;
 }
@@ -120,4 +133,22 @@ describe('runner and arena parity', () => {
       runnerMoves(seed!, 4, 'normal', lineup, true),
     );
   });
+
+  it.each([
+    ['hard', 4],
+    ['easy', 2],
+  ] as const)(
+    'also matches in Blitz on a %s match where a bot slams (%i seats)',
+    (level, seats) => {
+      // Spec 0009 AC-10: the slam roll, the `slam` queue kind and the stale drops, in both drivers.
+      const lineup: BotId[] = (['volt', 'nova', 'pixel'] as BotId[]).slice(0, seats - 1);
+      const seed = Array.from({ length: 300 }, (_, k) => k + 1).find((k) =>
+        arenaMoves(k, seats, level, lineup, true).some((m) => m.type === 'slam' && m.seat !== 0),
+      );
+      expect(seed).toBeDefined();
+      expect(arenaMoves(seed!, seats, level, lineup, true)).toEqual(
+        runnerMoves(seed!, seats, level, lineup, true),
+      );
+    },
+  );
 });

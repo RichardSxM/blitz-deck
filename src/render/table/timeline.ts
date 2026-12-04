@@ -10,7 +10,7 @@
 import { cardOf, type CardId, type Color, type PlayerView } from '@/engine';
 import { CHAIN_STAGGER_MS, cardsPlayedMs } from '@/match/budget';
 import type { EventBatch, FilteredEvent } from '@/match/events';
-import { createStore, opponent, type Store } from '@/ui/theme';
+import { createStore, opponent, slamFx, type Store } from '@/ui/theme';
 
 import { handSlots, PILES, seatAnchor, SM_SCALE, sortHand, type Point } from './layout';
 
@@ -33,6 +33,8 @@ export interface Flight {
    * they wait in view at their slot (spec 0007, AC-10); other delayed flights stay hidden.
    */
   visibleBeforeStart?: boolean;
+  /** Under Reduce Motion, fade in at `to` instead of flying (the slam snap, spec 0009 AC-13). */
+  fadeWhenReduced?: boolean;
 }
 
 /** A card flying into your hand: the hand card itself makes the trip when it mounts. */
@@ -250,6 +252,29 @@ export function createTimeline(deps: TimelineDeps): Timeline {
           if (!mine) later(startMs - deps.now(), () => bumpCount(event.seat, -1));
           fly(flight, () => land(card, chosen ?? null));
         });
+        return;
+      }
+      case 'slamWon': {
+        // Spec 0009 AC-13: the twin snaps from the slammer to the pile, inside `slamWon`'s budget.
+        const mine = event.seat === 0;
+        const origin = mine ? handSlotOf(event.card) : null;
+        const flightMs = Math.min(slamFx.snapMs, ms > 0 ? ms : slamFx.snapMs);
+        if (!mine) bumpCount(event.seat, -1);
+        fly(
+          {
+            key,
+            cardId: event.card,
+            from: origin?.at ?? seatAnchor(seats, event.seat),
+            to: PILES.discard,
+            fromScale: mine ? 1 : SM_SCALE,
+            toScale: 1,
+            fromRotate: origin?.rotate ?? 0,
+            startMs: at,
+            endMs: at + flightMs,
+            fadeWhenReduced: true,
+          },
+          () => land(event.card, null),
+        );
         return;
       }
       case 'cardDrawn': {

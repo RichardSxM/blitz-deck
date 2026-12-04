@@ -22,7 +22,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 7 | Home & match setup | Release 1 | in-progress |
 | 8 | Combo chains & Blitz Meter | Release 2 | in-progress |
 | 9 | Characters & Blitz Powers | Release 2 | in-progress |
-| 10 | Slam-In | Release 2 | planned |
+| 10 | Slam-In | Release 2 | in-progress |
 | 11 | Shot Clock | Release 2 | planned |
 | 12 | Hot Potato Bomb | Release 2 | planned |
 | 13 | Sound, music & haptics | Release 3 | planned |
@@ -154,10 +154,19 @@ spec [0008](../specs/0008-characters-blitz-powers/index.md) · code in `src/engi
 - [ ] Verify it: `/check verify characters & Blitz Powers`
 - [x] Test it: `/test characters & Blitz Powers` · 2026-12-04: 834 of 834 tests passing (3 skipped), `pnpm check` clean; gap pass added your character pick in the setup store (AC-9) and your Blitz pick and resolved characters in the error report (AC-11). AC-25's bomb combos wait for #12, which builds the bomb
 
-### 10. Slam-In · needs a decision
+### 10. Slam-In · in-progress
 When someone plays a card that exactly matches one you hold (same color and number), you can slam yours in out of turn. Fastest tap wins, and turn order jumps to you.
 **Done when:** a slam window opens with clear feedback; you and the bots race fairly (bot reaction times tuned per difficulty); and simultaneous slams resolve the same way every time.
-- [ ] Design it (spec): `/architect Slam-In`
+spec [0009](../specs/0009-slam-in/index.md) · code in `src/engine/rules/slam.ts`, `src/match/runner.ts`, `src/bots/policy.ts`, `src/bots/tuning.ts`, `src/bots/arena.ts`, `src/render/table/Hand.tsx`, `e2e/slam.yaml`
+- [x] Design it (spec): `/architect Slam-In`
+- [ ] Build it: `/develop Slam-In`
+  - [x] Engine: slam rules, twin helpers, rule tests, simulation (AC-1 to AC-4)
+  - [x] Slam it, plain: UI thread stamps, clock calibration, routing, settle after ticks, outcomes, accessibility, result line (AC-5 to AC-7, AC-15 to AC-18)
+  - [x] Bots race: slam roll and dials, stale entry drops, arena mirror and tuning, race targets (AC-8 to AC-11)
+  - [x] Feel: draining ring, SLAM! beat, labels, Reduce Motion (AC-12 to AC-14)
+  - [ ] Proof: Maestro flow, iPhone perf run, playtest at each difficulty (AC-19 to AC-21) · 2026-12-04: `e2e/slam.yaml` written (seed 42), runs once a dev build exists; the iPhone perf run and the playtest are still owed
+- [ ] Verify it: `/check verify Slam-In`
+- [ ] Test it: `/test Slam-In`
 
 ### 11. Shot Clock
 Every turn has a visible countdown (about 6 seconds). If it runs out, you draw a card and lose your turn.

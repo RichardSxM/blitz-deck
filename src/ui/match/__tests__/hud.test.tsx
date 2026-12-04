@@ -274,6 +274,7 @@ describe('MatchEnd', () => {
       you: { cardsPlayed: 9, stacksPassed: 1, blitzMisses: 0 },
       longestChain: null,
       powersFired: null,
+      slams: null,
       matchTimeMs: 61_000,
       turnCount: 30,
       reason: 'out',

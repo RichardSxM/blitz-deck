@@ -6,7 +6,8 @@
 // `numberChain` 0 to -2, Nova `numberChain` 1.5 to 2.5, Pixel `actionSet` 0 to -1 and
 // `numberChain` 0 to -3, measuring Volt 2.24x and Nova 1.35x (`ARENA_MEASURE=blitz`).
 // Spec 0008 adds the fire terms and `powerAim` (AC-19, AC-20); only those may be tuned for
-// the balance arena (AC-22).
+// the balance arena (AC-22). Spec 0009 adds `slamNotice`, `slamReactMs` and `slamPace` (AC-9);
+// only those may be tuned for the slam arenas and race targets (AC-10, AC-11).
 
 import type { Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
@@ -39,6 +40,8 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     burnPoints: 0.1,
     shieldStack: 1,
     shieldThreat: 0.5,
+    // Spec 0009 AC-9: the slam pace.
+    slamPace: [0.85, 0.95],
   },
   cautious: {
     attack: -2,
@@ -68,6 +71,8 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     burnPoints: 0.2,
     shieldStack: 2,
     shieldThreat: 1.5,
+    // Spec 0009 AC-9: the slam pace.
+    slamPace: [1.05, 1.2],
   },
   chaotic: {
     attack: 0,
@@ -98,6 +103,8 @@ export const STYLES: Readonly<Record<Personality, StyleWeights>> = {
     burnPoints: 0,
     shieldStack: 1,
     shieldThreat: 0.5,
+    // Spec 0009 AC-9: the slam pace.
+    slamPace: [0.8, 1.25],
   },
 };
 
@@ -109,6 +116,8 @@ export const SKILLS: Readonly<Record<Difficulty, SkillDials>> = {
     awareness: 'none',
     chainCap: 2,
     powerAim: 'random',
+    slamNotice: 0.6,
+    slamReactMs: [650, 1100],
   },
   normal: {
     slip: 0.12,
@@ -117,6 +126,8 @@ export const SKILLS: Readonly<Record<Difficulty, SkillDials>> = {
     awareness: 'next',
     chainCap: 3,
     powerAim: 'best',
+    slamNotice: 0.85,
+    slamReactMs: [450, 700],
   },
   hard: {
     slip: 0.02,
@@ -125,6 +136,8 @@ export const SKILLS: Readonly<Record<Difficulty, SkillDials>> = {
     awareness: 'all',
     chainCap: null,
     powerAim: 'best',
+    slamNotice: 0.97,
+    slamReactMs: [350, 650],
   },
 };
 

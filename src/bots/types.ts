@@ -69,6 +69,8 @@ export interface StyleWeights {
   shieldStack: number;
   /** Shield, no stack: times the rivals with meter ≥ 3 holding Freeze or Steal. */
   shieldThreat: number;
+  /** Spec 0009 AC-9: the slam reaction is multiplied by a uniform float in this range. */
+  slamPace: readonly [number, number];
 }
 
 /** A difficulty's skill (AC-8). */
@@ -84,4 +86,8 @@ export interface SkillDials {
   chainCap: 2 | 3 | null;
   /** Spec 0008 AC-19: `random` keeps the fire or hold decision but aims at random. */
   powerAim: 'random' | 'best';
+  /** Spec 0009 AC-9: chance the bot notices it holds the twin when a slam window opens. */
+  slamNotice: number;
+  /** Spec 0009 AC-9: base slam reaction in ms, both ends included. */
+  slamReactMs: readonly [number, number];
 }
