@@ -134,6 +134,23 @@ describe('the late timer yield (spec 0010 AC-5, AC-15)', () => {
     });
   });
 
+  it('a timeout run by a late tap (not the deadline timer) still records the stall', () => {
+    // covers: AC-15. A stall where your tap reaches JS before the deadline timer fires: the
+    // tap's catch up runs the timeout, so the timer never measures it. The crumb must not read
+    // as an on time fire, since stalls are exactly what AC-15 exists to catch.
+    const h = start();
+    const deadline = cleanTurn(h);
+    const wallTarget = deadline + INPUT_GRACE_MS;
+    h.sched.now = wallTarget + 500; // the stall: time jumps, no timer has run yet
+    h.runner.tapDraw(h.sched.now);
+    expect(yourTimeouts(h)).toHaveLength(1);
+
+    h.sched.advance(2000);
+    const data = clockCrumbs(h)[0]?.data;
+    expect(data).toMatchObject({ stage: 'choose', deadline, lateTaps: 1 });
+    expect(data?.lateMs).toBe(500);
+  });
+
   it('does nothing while paused: a yield pending at pause never runs, the timeout waits', () => {
     const h = start();
     const deadline = cleanTurn(h);

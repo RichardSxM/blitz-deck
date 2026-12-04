@@ -180,7 +180,7 @@ spec [0010](../specs/0010-shot-clock/index.md) · code in `src/engine/rules/cloc
   - [x] Feel: urgency color, stroke and pulse, 3 2 1 digits, spoken warning, Reduce Motion, tokens (AC-11, AC-13)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest with VoiceOver (AC-16 to AC-18)
 - [ ] Verify it: `/check verify shot clock`
-- [ ] Test it: `/test shot clock`
+- [x] Test it: `/test shot clock` · 2026-12-05: 932 of 932 tests passing outside the arena (1 skipped), `pnpm check` clean; gap test for a timeout run by a late tap (AC-15) caught a breadcrumb that read a stall as on time, fixed in `runner.ts`. AC-16 to AC-18 stay manual for `/check verify`
 
 ### 12. Hot Potato Bomb
 A ticking bomb card enters play and passes between players. Whoever holds it when it blows draws 4.

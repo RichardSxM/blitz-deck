@@ -671,7 +671,15 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     for (const e of result.events) {
       if (e.type !== 'timeout' || e.seat !== HUMAN_SEAT) continue;
       flushClockCrumb(s);
-      s.clockCrumb = { stage: e.stage, deadline, ...s.deadlineFire, lateTaps: 0 };
+      // A tap, settle or bot move can run the timeout before the deadline timer fires (a stall
+      // where other work reaches JS first). The timer never measured it, so measure it here.
+      const t = s.timers.deadline;
+      const pending = t && t.targetActiveMs === deadline && t.handle !== null;
+      const lateMs =
+        pending && t.wallTargetMs !== null
+          ? Math.max(s.deadlineFire.lateMs, deps.clock() - t.wallTargetMs)
+          : s.deadlineFire.lateMs;
+      s.clockCrumb = { stage: e.stage, deadline, ...s.deadlineFire, lateMs, lateTaps: 0 };
     }
     const { total } = publish(s, deadline, result.events, 'tick');
     if (!s.timers.settle) scheduleSettle(s, deadline, total);
