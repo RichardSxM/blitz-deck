@@ -164,7 +164,7 @@ spec [0009](../specs/0009-slam-in/index.md) · code in `src/engine/rules/slam.ts
   - [x] Slam it, plain: UI thread stamps, clock calibration, routing, settle after ticks, outcomes, accessibility, result line (AC-5 to AC-7, AC-15 to AC-18)
   - [x] Bots race: slam roll and dials, stale entry drops, arena mirror and tuning, race targets (AC-8 to AC-11)
   - [x] Feel: draining ring, SLAM! beat, labels, Reduce Motion (AC-12 to AC-14)
-  - [ ] Proof: Maestro flow, iPhone perf run, playtest at each difficulty (AC-19 to AC-21)
+  - [ ] Proof: Maestro flow, iPhone perf run, playtest at each difficulty (AC-19 to AC-21) · 2026-12-04: `e2e/slam.yaml` written (seed 42), runs once a dev build exists; the iPhone perf run and the playtest are still owed
 - [ ] Verify it: `/check verify Slam-In`
 - [ ] Test it: `/test Slam-In`
 

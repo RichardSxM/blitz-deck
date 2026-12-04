@@ -22,7 +22,7 @@ Written by `/develop Slam-In`. Each step is a recommendation for `/check verify 
 16. **AC-16**: with VoiceOver, "Slam window, you hold the twin" plays once, the twin's label ends in "twin", and the "Slam" action sends the claim.
 17. **AC-17**: the result panel shows "Slams" in Blitz and nothing in Classic.
 18. **AC-18**: the `slam` breadcrumb carries `opensAt`, `closesAt`, `at`, `lagMs` and `outcome`.
-19. **AC-19**: not built yet: `e2e/slam.yaml` on an EAS development build.
+19. **AC-19**: written, not run yet: `maestro test e2e/slam.yaml` on an EAS development build (or Expo Go, see the file header). Seed 42: a bot plays b8 about 3.7 s in, you tap your twin b8 (`card-33`), expect `callout-slam` and your chip going from 7 cards to 6.
 20. **AC-20**: not run yet: iPhone 11 perf run under 1% janky frames.
 21. **AC-21**: not run yet: playtest, 2 matches at each difficulty.
 

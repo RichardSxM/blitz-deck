@@ -1,0 +1,63 @@
+# Slam-In (spec 0009: AC-6, AC-12, AC-13, AC-19). Open a seeded 4 seat Blitz match by deep link,
+# wait for a bot's early play whose twin you hold, tap the lit twin, and check SLAM! and that
+# your hand shrank by one. Written in build task 5; run it once a dev build exists (the same as
+# chains.yaml and powers.yaml).
+#
+# Seed 42 at 4 seats (Normal, random character) deals you c9 b8 a7 aSkip a4 cDraw2 dSkip, and
+# a bot plays the other b8 (card 32) about 3.7 s in, before your first turn. So your b8 (card-33)
+# is the twin: its glow shows while the 1200 ms window is open. The runner harness wins this
+# slam with a tap anywhere from 50 ms to 1100 ms after the window opens, so the tap below goes
+# in the moment the glow shows. Card ids: number n of color c is c*18 + (n-1)*2 + copy.
+#
+# Maestro cannot fire custom accessibility actions, so the "Slam" action (AC-16) is covered by
+# the Hand tests; here the twin is tapped.
+#
+# Dev build (default):
+#   maestro test e2e/slam.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=4&seed=42&mode=blitz' e2e/slam.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+  - slam
+---
+- launchApp:
+    clearState: true
+
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=42&mode=blitz'}
+- extendedWaitUntil:
+    visible:
+      id: card-33
+    timeout: 10000
+- assertVisible:
+    id: player-chip-0
+    text: '.* 7 cards.*'
+
+# The ring drains on every window (AC-12). A bot may open a quiet window first, so wait on for
+# the window of the bot's b8, where your twin glows.
+- extendedWaitUntil:
+    visible:
+      id: slam-ring
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: twin-glow-33
+    timeout: 15000
+
+# Tap the lit twin right away: the window is only 1200 ms (AC-6).
+- tapOn:
+    id: card-33
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 200
+
+# SLAM! and your hand is one card smaller (AC-13).
+- extendedWaitUntil:
+    visible:
+      id: callout-slam
+    timeout: 3000
+- assertVisible:
+    id: player-chip-0
+    text: '.* 6 cards.*'
+- assertNotVisible:
+    id: card-33
