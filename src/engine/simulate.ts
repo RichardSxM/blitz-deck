@@ -106,8 +106,15 @@ export function simulate(setup: Setup, policy: Policy, opts: SimulateOptions = {
     }
     if (acted) continue;
     const intent = policy(view(state, state.current), rngs[state.current] as RngState);
-    if (!intent)
+    if (!intent) {
+      // Shot Clock (spec 0010 AC-3): a seat idling on a running clock waits for the next
+      // deadline, which is its timeout unless an earlier one comes first.
+      if (state.turn.deadline !== null && deadline !== null) {
+        send({ type: 'tick', at: deadline });
+        continue;
+      }
       throw new Error(`simulate: the policy passed on its own turn (seed ${setup.seed})`);
+    }
     send(stamp(intent, at));
   }
   return { state, moves, events };
@@ -161,7 +168,7 @@ function fireIntent(v: PlayerView, legal: LegalPlays, rng: RngState): MoveIntent
  * A uniformly random legal policy. It arms BLITZ! on half the plays that leave 1 card and
  * calls it late only some of the time, so missed calls get tested too. With chains on it
  * grows chains at random, it fires a full meter's power half the time, and it claims an open
- * slam window's twin half the time.
+ * slam window's twin half the time. With the Shot Clock on it idles a tenth of its turns.
  */
 export const randomPolicy: Policy = (v, rng) => {
   const legal = legalPlays(v);
@@ -174,6 +181,9 @@ export const randomPolicy: Policy = (v, rng) => {
   const myTurn = v.current === v.seat && v.turn.stage !== 'awaitingSettle' && v.heldMove === null;
   if (legal.canCallBlitz && nextFloat(rng) < 0.35) return { type: 'callBlitz', seat: v.seat };
   if (!myTurn) return null;
+  // Shot Clock (spec 0010 AC-3): idle a tenth of turn decisions, so both timeout stages run.
+  // With the clock off nothing is drawn, so Classic seeds are unchanged.
+  if (v.rules.twists.shotClock && nextFloat(rng) < 0.1) return null;
   if (v.turn.stage === 'drawnDecision') {
     const [drawn] = legal.playable;
     if (drawn !== undefined && nextFloat(rng) < 0.7) return playIntent(v, [drawn], rng);

@@ -23,7 +23,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 8 | Combo chains & Blitz Meter | Release 2 | in-progress |
 | 9 | Characters & Blitz Powers | Release 2 | in-progress |
 | 10 | Slam-In | Release 2 | in-progress |
-| 11 | Shot Clock | Release 2 | planned |
+| 11 | Shot Clock | Release 2 | in-progress |
 | 12 | Hot Potato Bomb | Release 2 | planned |
 | 13 | Sound, music & haptics | Release 3 | planned |
 | 14 | Tutorial | Release 3 | planned |
@@ -168,10 +168,19 @@ spec [0009](../specs/0009-slam-in/index.md) · code in `src/engine/rules/slam.ts
 - [ ] Verify it: `/check verify Slam-In`
 - [ ] Test it: `/test Slam-In`
 
-### 11. Shot Clock
+### 11. Shot Clock · in-progress
 Every turn has a visible countdown (about 6 seconds). If it runs out, you draw a card and lose your turn.
 **Done when:** the clock is always visible, gets more urgent near zero, pauses correctly when the app goes to the background, and applies the draw penalty on timeout.
+spec [0010](../specs/0010-shot-clock/index.md) · code in `src/engine/rules/clock.ts`, `src/ui/match/ShotClock.tsx`, `src/match/runner.ts`
+- [x] Design it (spec): `/architect shot clock`
 - [ ] Build it: `/develop shot clock`
+  - [x] Engine: clock slot, timeouts, rule tests, simulation idle (AC-1 to AC-3)
+  - [x] Bots hold: longest think test, arenas with the clock pinned, zero timeouts (AC-4)
+  - [x] Play it, plain: timeout path, closing open choices, late timer yield, plain ring and bar, callouts, relaxed clock, pause, result line, breadcrumb (AC-5 to AC-10, AC-12, AC-14, AC-15)
+  - [x] Feel: urgency color, stroke and pulse, 3 2 1 digits, spoken warning, Reduce Motion, tokens (AC-11, AC-13)
+  - [ ] Proof: Maestro flow, iPhone perf run, playtest with VoiceOver (AC-16 to AC-18)
+- [ ] Verify it: `/check verify shot clock`
+- [x] Test it: `/test shot clock` · 2026-12-05: 932 of 932 tests passing outside the arena (1 skipped), `pnpm check` clean; gap test for a timeout run by a late tap (AC-15) caught a breadcrumb that read a stall as on time, fixed in `runner.ts`. AC-16 to AC-18 stay manual for `/check verify`
 
 ### 12. Hot Potato Bomb
 A ticking bomb card enters play and passes between players. Whoever holds it when it blows draws 4.

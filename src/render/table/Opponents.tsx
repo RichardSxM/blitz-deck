@@ -186,6 +186,7 @@ function Seat({
             characterId={blitz ? characterId : null}
             frozen={frozen}
             shielded={shielded}
+            clock={active}
             aim={aim}
             onTarget={aim?.target ? onTarget : undefined}
             testID={`opponent-chip-${seat}`}

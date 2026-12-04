@@ -44,9 +44,10 @@ export interface Fingerprint {
 
 /**
  * Spec 0007 AC-21: the Blitz arena pins its twists, so later twists never move its numbers.
- * Spec 0009 AC-10 adds Slam-In; its tables pass `slamRoll` so the bots race.
+ * Spec 0009 AC-10 adds Slam-In; its tables pass `slamRoll` so the bots race. Spec 0010 AC-4
+ * adds the Shot Clock: `playArena` throws on any timeout, so every table proves none happen.
  */
-export const BLITZ_TWISTS = { chains: true, meter: true, slamIn: true } as const;
+export const BLITZ_TWISTS = { chains: true, meter: true, slamIn: true, shotClock: true } as const;
 
 /** Spec 0009 AC-8: each seat's slam roll, for an arena table seated with `ids`. */
 export function slamRoll(ids: readonly BotId[], difficulty: Difficulty) {

@@ -26,6 +26,7 @@ import {
 
 import { cardOf, type CardId } from '@/engine';
 import type { MatchRunner } from '@/match/runner';
+import { fractionLeft } from '@/render/activeClock';
 import { PILES, RING } from '@/render/table/layout';
 import { useMatchStore, type MatchClock } from '@/stores/matchStore';
 import { color, radius, size, slamFx, useMotion, useScale } from '@/ui/theme';
@@ -46,23 +47,6 @@ export function ringBox(): { x: number; y: number; w: number; h: number; r: numb
     h: MD.height + PAD * 2,
     r: radius.card.md + PAD,
   };
-}
-
-/**
- * The share of the window left (1 at `opensAt`, 0 at `closesAt`) at a UI thread time, using the
- * runner's clock; frozen at the pause while paused. Pure, so it runs on either thread.
- */
-export function ringLeft(
-  uiNowMs: number,
-  clock: MatchClock,
-  opensAt: number,
-  closesAt: number,
-): number {
-  'worklet';
-  const wall = clock.pausedAtMs ?? uiNowMs + clock.offsetMs;
-  const active = wall - clock.originMs - clock.pausedTotalMs;
-  const span = Math.max(1, closesAt - opensAt);
-  return Math.min(1, Math.max(0, 1 - (active - opensAt) / span));
 }
 
 function WindowRing({
@@ -88,7 +72,7 @@ function WindowRing({
 
   useFrameCallback(() => {
     'worklet';
-    left.set(ringLeft(performance.now(), clockSV.get(), opensAt, closesAt));
+    left.set(fractionLeft(clockSV.get(), performance.now(), closesAt, closesAt - opensAt));
   });
 
   useEffect(() => {

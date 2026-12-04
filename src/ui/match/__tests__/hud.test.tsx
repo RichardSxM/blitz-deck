@@ -275,6 +275,7 @@ describe('MatchEnd', () => {
       longestChain: null,
       powersFired: null,
       slams: null,
+      timeouts: null,
       matchTimeMs: 61_000,
       turnCount: 30,
       reason: 'out',

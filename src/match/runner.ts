@@ -34,6 +34,7 @@ import type {
   Policy,
   PowerArgs,
   RngState,
+  Ruleset,
   SeatMove,
   CharacterId,
 } from '@/engine';
@@ -53,6 +54,8 @@ import {
   batchDurations,
   INPUT_GRACE_MS,
   LATE_TAP_MS,
+  RELAXED_DRAW_MS,
+  RELAXED_TURN_MS,
   RESULT_DELAY_MS,
   SLAM_FLOOR_MS,
   sumDurations,
@@ -84,6 +87,21 @@ export interface MatchSetup {
   character?: CharacterPick;
   /** Spec 0008 AC-11: the session's resolved characters by seat. Set by the runner. */
   characters?: (CharacterId | null)[];
+  /**
+   * Spec 0010 AC-7: a screen reader was on at this Blitz session's start, so its clocks are
+   * relaxed. Set by the runner, absent otherwise, so a replay rebuilds the same ruleset.
+   */
+  relaxedClock?: true;
+}
+
+/** The session's ruleset: Classic, or Blitz with every built twist and maybe the relaxed clock. */
+export function rulesFor(setup: Pick<MatchSetup, 'seats' | 'mode' | 'relaxedClock'>): Ruleset {
+  if (setup.mode !== 'blitz') return resolveRules('classic', { seats: setup.seats });
+  return resolveRules('classic', {
+    seats: setup.seats,
+    twists: builtTwists(),
+    ...(setup.relaxedClock && { turnMs: RELAXED_TURN_MS, drawDecisionMs: RELAXED_DRAW_MS }),
+  });
 }
 
 export interface MatchErrorContext {
@@ -114,6 +132,11 @@ export interface RunnerDeps {
    * wins) and calls `done` with it. Absent (tests), the offset stays 0.
    */
   calibrateClock?(done: (offsetMs: number) => void): void;
+  /**
+   * Spec 0010 AC-7: whether a screen reader is on, read at each session start. Absent (tests)
+   * means off.
+   */
+  screenReaderOn?(): boolean;
 }
 
 export type PauseReason = 'button' | 'back' | 'appState';
@@ -164,6 +187,18 @@ const TIMER_KEYS: readonly TimerKey[] = ['deadline', 'settle', 'bot', 'result'];
 interface Timer {
   targetActiveMs: number;
   handle: TimerHandle | null;
+  /** Spec 0010 AC-5: the wall time the handle should fire (grace included), set when armed. */
+  wallTargetMs: number | null;
+}
+
+/** Spec 0010 AC-15: your timeout's breadcrumb, sent once the next turn settles. */
+interface ClockCrumb {
+  stage: 'choose' | 'drawnDecision';
+  deadline: number;
+  lateMs: number;
+  yielded: boolean;
+  /** Turn taps dropped after the timeout ran (AC-5). */
+  lateTaps: number;
 }
 
 interface Session {
@@ -201,6 +236,13 @@ interface Session {
   /** What pause covered, restored on resume. */
   beforePause: { status: MatchStatus; overlay: MatchOverlay } | null;
   batchId: number;
+  /**
+   * Spec 0010 AC-5: the deadline timer's last fire: how late it ran past its wall target, and
+   * whether it took the one yield. Reset whenever the timer is armed again.
+   */
+  deadlineFire: { lateMs: number; yielded: boolean };
+  /** Spec 0010 AC-15: your last timeout, until the next settle sends its breadcrumb. */
+  clockCrumb: ClockCrumb | null;
 }
 
 /** A turn decision, a late BLITZ! call (AC-9), or a slam (spec 0009 AC-8). */
@@ -274,6 +316,8 @@ function resultSummary(
   const powersFired = mode === 'blitz' ? (stats?.powersFired ?? 0) : null;
   // Spec 0009 AC-17: and for your winning slams.
   const slams = mode === 'blitz' ? (stats?.slams ?? 0) : null;
+  // Spec 0010 AC-14: and for your timeouts.
+  const timeouts = mode === 'blitz' ? (stats?.timeouts ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -289,6 +333,7 @@ function resultSummary(
     longestChain,
     powersFired,
     slams,
+    timeouts,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,
@@ -378,6 +423,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     clearHandle(s, key);
     const grace = key === 'deadline' ? INPUT_GRACE_MS : 0;
     const delay = Math.max(0, t.targetActiveMs - activeNow(s) + grace);
+    t.wallTargetMs = deps.clock() + delay;
+    if (key === 'deadline') s.deadlineFire = { lateMs: 0, yielded: false };
     const gen = s.generation;
     t.handle = deps.setTimer(() => {
       const current = s.timers[key];
@@ -388,7 +435,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   function setTimer(s: Session, key: TimerKey, targetActiveMs: number): void {
     clearHandle(s, key);
-    s.timers[key] = { targetActiveMs, handle: null };
+    s.timers[key] = { targetActiveMs, handle: null, wallTargetMs: null };
     armHandle(s, key);
   }
 
@@ -416,6 +463,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     s.botQueue = [];
     s.heldTap = null;
     s.heldSlam = null;
+    s.clockCrumb = null;
     store.setState({ status: 'error', overlay: 'error', pendingPrism: null, blitzArmed: false });
     const err = error instanceof Error ? error : new Error(String(error));
     deps.report(err, {
@@ -524,15 +572,22 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
     if (!yours) s.heldTap = null;
     trackSlam(s, events);
+    // Spec 0010 AC-6: your timeout closes anything you had open in the same publish.
+    const timedOut = events.some((e) => e.type === 'timeout' && e.seat === HUMAN_SEAT);
 
     const chainMap =
       !over && yours && v.turn.stage === 'choose' && v.rules.twists.chains
         ? buildChainMap(v)
         : null;
 
-    const keepArmed = prev.blitzArmed && !over && yours && prev.view?.hand.length === v.hand.length;
+    const keepArmed =
+      prev.blitzArmed && !over && !timedOut && yours && prev.view?.hand.length === v.hand.length;
     const pickerValid =
-      prev.pendingPrism !== null && !over && yours && hints.playable.includes(prev.pendingPrism);
+      prev.pendingPrism !== null &&
+      !over &&
+      !timedOut &&
+      yours &&
+      hints.playable.includes(prev.pendingPrism);
 
     let status = prev.status;
     if (over) status = 'over';
@@ -613,6 +668,19 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   function runTick(s: Session, deadline: number): void {
     const result = applyMove(s, { type: 'tick', at: deadline });
     if (!result.ok) throw new Error(`tick at ${deadline} rejected: ${result.error}`);
+    for (const e of result.events) {
+      if (e.type !== 'timeout' || e.seat !== HUMAN_SEAT) continue;
+      flushClockCrumb(s);
+      // A tap, settle or bot move can run the timeout before the deadline timer fires (a stall
+      // where other work reaches JS first). The timer never measured it, so measure it here.
+      const t = s.timers.deadline;
+      const pending = t && t.targetActiveMs === deadline && t.handle !== null;
+      const lateMs =
+        pending && t.wallTargetMs !== null
+          ? Math.max(s.deadlineFire.lateMs, deps.clock() - t.wallTargetMs)
+          : s.deadlineFire.lateMs;
+      s.clockCrumb = { stage: e.stage, deadline, ...s.deadlineFire, lateMs, lateTaps: 0 };
+    }
     const { total } = publish(s, deadline, result.events, 'tick');
     if (!s.timers.settle) scheduleSettle(s, deadline, total);
   }
@@ -695,11 +763,55 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   // ---------------------------------------------------------------------------
   // Timer callbacks
 
+  /**
+   * Spec 0010 AC-5: a deadline timer that fires more than `INPUT_GRACE_MS` past its wall target
+   * (a stall) yields once before running due ticks, so a tap already queued has a chance to land
+   * first. Best effort: JS does not order a zero delay timer after queued work. Never while paused
+   * (pause clears the handle, the yield's included).
+   */
   function onDeadlineTimer(s: Session): void {
+    const t = s.timers.deadline;
+    if (t && t.wallTargetMs !== null) {
+      const lateMs = deps.clock() - t.wallTargetMs;
+      s.deadlineFire.lateMs = lateMs;
+      if (lateMs > INPUT_GRACE_MS && !s.deadlineFire.yielded) {
+        s.deadlineFire.yielded = true;
+        const gen = s.generation;
+        t.handle = deps.setTimer(() => {
+          const current = s.timers.deadline;
+          if (current) current.handle = null;
+          guarded(gen, 'timer:deadline', () => runDeadline(s));
+        }, 0);
+        return;
+      }
+    }
+    runDeadline(s);
+  }
+
+  function runDeadline(s: Session): void {
     const now = activeNow(s);
     catchUp(s, now);
     pumpTicks(s, now);
     if (s.state.phase === 'playing') armDeadline(s);
+  }
+
+  /** Spec 0010 AC-15: your last timeout's breadcrumb. No other data. */
+  function flushClockCrumb(s: Session): void {
+    const c = s.clockCrumb;
+    if (!c) return;
+    s.clockCrumb = null;
+    crumb('clock', { ...c });
+  }
+
+  /**
+   * Spec 0010 AC-5: a turn tap after your timeout ran (your turn is over, the next one has not
+   * settled) is dropped silently, with no shake, and counted on that timeout's breadcrumb.
+   */
+  function droppedAfterTimeout(s: Session): boolean {
+    const c = s.clockCrumb;
+    if (!c || s.state.current === HUMAN_SEAT) return false;
+    c.lateTaps += 1;
+    return true;
   }
 
   /**
@@ -720,6 +832,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   function runSettle(s: Session, target: number | null): void {
     if (target === null) return;
+    flushClockCrumb(s);
     const at = Math.max(s.state.now, target);
     const result = pump(s, { type: 'settle', at }, 'settle', true);
     if (result === null) return;
@@ -905,6 +1018,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const result = pump(s, move, 'seat');
     if (result === null) return;
     if (!result.ok) {
+      // A tap whose catch up ran your timeout first lands after it (spec 0010 AC-5).
+      if (droppedAfterTimeout(s)) return;
       crumb('human move rejected', { move, error: result.error });
       if (shakeTarget !== undefined) shake(shakeTarget);
       return;
@@ -1030,6 +1145,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   /** A tap on a hand card (spec 0004, AC-5), and a slide that collected one card. */
   function tapIn(s: Session, cardId: CardId, stampMs: number): void {
+    if (droppedAfterTimeout(s)) return;
     if (yourTurnSettling(s)) {
       s.heldTap = { kind: 'card', cardId };
       return;
@@ -1080,16 +1196,18 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (policies.length === 0) {
       policies = [null, ...seated.map((id) => makeBotPolicy(id, difficulty))];
     }
-    const rules =
-      setup.mode === 'blitz'
-        ? resolveRules('classic', { seats: setup.seats, twists: builtTwists() })
-        : resolveRules('classic', { seats: setup.seats });
+    // Spec 0010 AC-7: read at each session start; a change mid match waits for the next one.
+    const relaxed = setup.mode === 'blitz' && deps.screenReaderOn?.() === true;
+    const sessionSetup: MatchSetup = { ...setup, difficulty, lineup: [...seated], character };
+    delete sessionSetup.relaxedClock;
+    if (relaxed) sessionSetup.relaxedClock = true;
+    const rules = rulesFor(sessionSetup);
     // Spec 0008 AC-8, AC-11: resolved from each session's seed, so restart and rematch re-pick.
     const characters = resolveCharacters(seed, setup.mode, character, seated);
     const created = createMatch({ seed, rules, characters });
     const s: Session = {
       generation,
-      setup: { ...setup, difficulty, lineup: [...seated], character, characters: [...characters] },
+      setup: { ...sessionSetup, characters: [...characters] },
       seed,
       state: created.state,
       moves: [],
@@ -1105,6 +1223,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       botQueue: [],
       beforePause: null,
       batchId: 0,
+      deadlineFire: { lateMs: 0, yielded: false },
+      clockCrumb: null,
     };
     session = s;
     store.setState(
@@ -1127,7 +1247,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   function endSession(): void {
-    if (session) clearAllTimers(session);
+    if (session) {
+      flushClockCrumb(session);
+      clearAllTimers(session);
+    }
     session = null;
     generation += 1;
   }
@@ -1151,6 +1274,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       input('playChain', (s) => {
         const [first] = cardIds;
         if (first === undefined) return;
+        if (droppedAfterTimeout(s)) return;
         if (cardIds.length === 1) {
           tapIn(s, first, stampMs);
           return;
@@ -1190,6 +1314,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       input('tapDraw', (s) => {
         const wall = uiToWall(s, stampMs);
         if (spannedPause(s, wall)) return;
+        if (droppedAfterTimeout(s)) return;
         if (yourTurnSettling(s)) {
           s.heldTap = { kind: 'draw', cardId: null };
           return;
@@ -1203,6 +1328,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
     keep(stampMs) {
       input('keep', (s) => {
+        if (droppedAfterTimeout(s)) return;
         if (yourTurnSettling(s)) {
           shake('draw');
           return;
@@ -1243,6 +1369,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
     firePower(args, stampMs) {
       input('firePower', (s) => {
+        if (droppedAfterTimeout(s)) return;
         if (s.state.current !== HUMAN_SEAT || s.state.turn.stage !== 'choose') return;
         const intent: MoveIntent =
           args === undefined

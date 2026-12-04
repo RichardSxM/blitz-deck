@@ -36,6 +36,7 @@ import { MatchEnd } from './MatchEnd';
 import { matchJankStats, PauseButton, PauseOverlay } from './PauseOverlay';
 import { PowerBanner } from './PowerBanner';
 import { ResultPanel } from './ResultPanel';
+import { HandClock } from './ShotClock';
 import { TurnBanner } from './TurnBanner';
 import { useMatchLifecycle } from './useMatchLifecycle';
 
@@ -98,6 +99,7 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
           frozen={frozen}
           shielded={shielded}
           statusOnChip={false}
+          clock={active}
           testID="player-chip-0"
         />
       </View>
@@ -171,6 +173,7 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           <Table runner={runner} />
           <YourIce />
           <HudOverlay />
+          <HandClock />
           <ChainFeedback runner={runner} edgeFlash={edgeFlash} />
           <Callouts runner={runner} />
           <PowerFx runner={runner} />

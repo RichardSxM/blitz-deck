@@ -181,7 +181,10 @@ function count(stats: SeatStyleStats, v: PlayerView, move: SeatMove): void {
   if (result !== v.activeColor) stats.colorSwaps += 1;
 }
 
-/** Plays one match to `over`. Throws on a rejected turn move or settle (a test failure). */
+/**
+ * Plays one match to `over`. Throws on a rejected turn move or settle, or a Shot Clock timeout
+ * (a test failure).
+ */
 export function playArena(o: ArenaOptions): ArenaResult {
   if (o.seatPolicies.length !== o.seats) {
     throw new RangeError(`playArena: ${o.seatPolicies.length} policies for ${o.seats} seats`);
@@ -226,6 +229,9 @@ export function playArena(o: ArenaOptions): ArenaResult {
   /** A tick; one that leaves the turn waiting (a slam won, a held move ran) gets a settle. */
   const runTick = (deadline: number): void => {
     if (!send({ type: 'tick', at: deadline })) fail(`tick at ${deadline} rejected`);
+    // Spec 0010 AC-4: bots always act inside the Shot Clock, so a timeout is a harness failure.
+    const timedOut = lastEvents.find((e) => e.type === 'timeout');
+    if (timedOut) fail(`seat ${timedOut.seat} timed out (${timedOut.stage})`);
     if (settleAt === null && state.phase === 'playing' && state.turn.stage === 'awaitingSettle') {
       settleAt = Math.max(state.now, deadline + budgetOf(lastEvents));
     }

@@ -1,6 +1,7 @@
 /**
  * The result panel (spec 0004, AC-13, `result-panel`): every seat's place, name and cards left,
- * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17), the match time and turn count,
+ * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17, and "Timeouts" when you had any,
+ * spec 0010 AC-14), the match time and turn count,
  * with Rematch and Home. It rises over the table
  * about 1.5 s after the match ends (the runner opens the `result` overlay).
  */
@@ -15,6 +16,7 @@ import { Panel } from '@/ui/Panel';
 import {
   animateTo,
   color,
+  names,
   powerWords,
   slamWords,
   space,
@@ -153,6 +155,13 @@ function ResultBody({
             )}
             {result.slams !== null && (
               <Stat label={slamWords.slams} value={String(result.slams)} testID="result-slams" />
+            )}
+            {result.timeouts !== null && result.timeouts > 0 && (
+              <Stat
+                label={names.clock.timeouts}
+                value={String(result.timeouts)}
+                testID="result-timeouts"
+              />
             )}
             <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
             <Stat label="Turns" value={String(result.turnCount)} />

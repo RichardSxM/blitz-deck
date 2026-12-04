@@ -1,0 +1,49 @@
+# Shot Clock (spec 0010: AC-10, AC-11, AC-12, AC-16). Open a seeded 2 seat Blitz match by deep
+# link, wait for the hand bar on your first turn, do nothing, see the 3 2 1 digits, then
+# "Time's up!", and check your chip's card count went up by one. Run it on an EAS development
+# build (the same as slam.yaml, chains.yaml and powers.yaml).
+#
+# Seed 3 at 2 seats (Normal, random character) gives you the first turn: it settles about 1.7 s
+# in with 7 cards in your hand and no slam window open. Your clock then runs 6 s; the digits
+# show for its last 3 s, and the timeout draws you 1 card.
+#
+# Dev build (default):
+#   maestro test e2e/clock.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=2&seed=3&mode=blitz' e2e/clock.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+  - clock
+---
+- launchApp:
+    clearState: true
+
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=2&seed=3&mode=blitz'}
+
+# Your turn: the bar drains along the top of your hand (AC-10).
+- extendedWaitUntil:
+    visible:
+      id: clock-bar
+    timeout: 10000
+- assertVisible:
+    id: player-chip-0
+    text: '.* 7 cards.*'
+
+# Do nothing. The last 3 s turn urgent and the digits show (AC-11).
+- extendedWaitUntil:
+    visible:
+      id: clock-digits
+    timeout: 8000
+
+# Time runs out: "Time's up!" pops above your hand (AC-12) and you draw 1.
+- extendedWaitUntil:
+    visible:
+      id: callout-timeUp
+    timeout: 6000
+- extendedWaitUntil:
+    visible:
+      id: player-chip-0
+      text: '.* 8 cards.*'
+    timeout: 3000

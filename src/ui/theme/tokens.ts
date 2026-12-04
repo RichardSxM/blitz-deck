@@ -297,6 +297,19 @@ export const names = {
   /** Chain callouts (spec 0007, AC-14). `{n}` is the chain's card count. */
   combo: 'COMBO x{n}',
   blitzChain: 'BLITZ CHAIN x{n}',
+  /**
+   * Shot Clock words (spec 0010 AC-12 to AC-14). Screen reader lines are announced politely.
+   * `{n}` is the cards drawn or taken, `{name}` a rival's name.
+   */
+  clock: {
+    timeUp: "Time's up!",
+    kept: 'Kept',
+    timeouts: 'Timeouts',
+    youDrew: "Time's up, you drew {n}",
+    youTook: "Time's up, you took {n}",
+    rivalOut: '{name} ran out of time',
+    warning: '3 seconds',
+  },
 } as const satisfies {
   color: Record<CardColor, string>;
   face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
@@ -308,6 +321,10 @@ export const names = {
   >;
   combo: string;
   blitzChain: string;
+  clock: Record<
+    'timeUp' | 'kept' | 'timeouts' | 'youDrew' | 'youTook' | 'rivalOut' | 'warning',
+    string
+  >;
 };
 
 /** A character's looks (spec 0008, Data model sketch). Rules live in the engine's `CHARACTERS`. */
@@ -485,6 +502,29 @@ export const slamFx = {
   shockShare: 0.25,
 } as const;
 
+/**
+ * Shot Clock look (spec 0010 AC-9 to AC-11): the chip ring, your hand bar and the 3, 2, 1
+ * digits. Calm is ink, urgent is `color.ui.warn` plus a thicker stroke and a pulse, so urgency
+ * never reads by color alone. Starting values, tuned on device.
+ */
+export const clockFx = {
+  /** The chip ring's gap past the chip's edge, in design units. The stack alert ring sits past it. */
+  ringGap: 3,
+  /** Ring stroke, calm then urgent. */
+  ringStroke: [2, 3.5],
+  /** Hand bar height, calm then urgent. */
+  barHeight: [4, 7],
+  /** The calm stroke's opacity, and the urgent pulse's low and high. */
+  calmOpacity: 0.8,
+  urgentPulse: [0.45, 1],
+  /** One urgent beat, in ms: the pulse follows the time left, so it beats with the deadline. */
+  pulseMs: 1000,
+  /** The digits' size and their pop in. */
+  digitSize: 44,
+  digitPopMs: 160,
+  digitPopScale: 1.35,
+} as const;
+
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
 export const neutral = { white: '#ffffff', black: '#000000' } as const;
 
@@ -512,5 +552,6 @@ export const tokens = {
   powerFx,
   slamWords,
   slamFx,
+  clockFx,
   neutral,
 } as const;

@@ -30,6 +30,8 @@ export interface ResultSummary {
   powersFired: number | null;
   /** Your winning slams, from `matchOver` stats (spec 0009, AC-17). Null in Classic. */
   slams: number | null;
+  /** Your turn timeouts, from `matchOver` stats (spec 0010, AC-14). Null in Classic. */
+  timeouts: number | null;
   matchTimeMs: number;
   turnCount: number;
   reason: MatchEndReason;

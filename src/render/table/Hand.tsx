@@ -47,6 +47,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -105,6 +106,11 @@ interface HandCardProps {
   onTap: (cardId: CardId, stampMs: number) => void;
   /** An upward flick's release; ignored while aiming. */
   onFlick: (cardId: CardId) => void;
+  /**
+   * Bumped whenever whose turn it is changes: a flick that began under another value snaps back
+   * and sends nothing (spec 0010 AC-6, your turn ended mid flick).
+   */
+  turnSV: SharedValue<number>;
   /** True once the current touch became a chain slide, so its release is never also a tap. */
   slidRef: RefObject<boolean>;
   /** Spec 0009: your open window's twin, or your move held for a window. */
@@ -127,6 +133,7 @@ function HandCard({
   timeline,
   onTap,
   onFlick,
+  turnSV,
   slidRef,
   slam,
   slammable,
@@ -148,6 +155,8 @@ function HandCard({
   const lift = useSharedValue(0);
   /** 1 once this touch became a drag, so the press it ends never also counts as a tap. */
   const dragged = useSharedValue(0);
+  /** `turnSV` when this flick began. */
+  const flickTurn = useSharedValue(0);
   const arrived = useRef(arrival === undefined);
 
   const settleBack = motion.spring('snappy');
@@ -157,6 +166,7 @@ function HandCard({
     onBegin: () => {
       'worklet';
       dragged.set(0);
+      flickTurn.set(turnSV.get());
     },
     onActivate: () => {
       'worklet';
@@ -168,7 +178,8 @@ function HandCard({
     },
     onDeactivate: (e) => {
       'worklet';
-      if (e.translationY <= -FLICK.distance || e.velocityY <= -FLICK.velocity) {
+      const sameTurn = flickTurn.get() === turnSV.get();
+      if (sameTurn && (e.translationY <= -FLICK.distance || e.velocityY <= -FLICK.velocity)) {
         scheduleOnRN(onFlick, cardId);
       }
       lift.set(animateTo(0, settleBack));
@@ -444,9 +455,14 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   ]);
 
   // AC-7: a change to your hand, the stage leaving `choose`, the map going away or pause each
-  // cancel a slide in progress. A republish with the same hand and stage does not.
+  // cancel a slide in progress. A republish with the same hand and stage does not. Spec 0010
+  // AC-6: so does the turn leaving you (a timeout), even with the same hand.
   const mapOn = chainMap !== null;
-  const resetKey = `${view?.hand.join(',') ?? ''}|${stage ?? ''}|${mapOn}|${paused}`;
+  const resetKey = `${view?.hand.join(',') ?? ''}|${stage ?? ''}|${mapOn}|${paused}|${current}`;
+  const turnSV = useSharedValue(0);
+  useEffect(() => {
+    turnSV.set(turnSV.get() + 1);
+  }, [current, turnSV]);
   const keyRef = useRef(resetKey);
   /** The key the slide worklets stamp on each chain update, so a late one can be told apart. */
   const keySV = useSharedValue(resetKey);
@@ -638,6 +654,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
               timeline={timeline}
               onTap={onTap}
               onFlick={onFlick}
+              turnSV={turnSV}
               slidRef={slidRef}
               slam={slam}
               slammable={cardId === canSlam}

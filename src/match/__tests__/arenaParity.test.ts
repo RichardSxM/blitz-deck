@@ -123,7 +123,9 @@ describe('runner and arena parity', () => {
   });
 
   it('also matches in Blitz with characters, on a match where a bot fires its power', () => {
-    // Spec 0008 AC-19: a bot fire settles on the `powerFired` budget in both drivers.
+    // Spec 0008 AC-19: a bot fire settles on the `powerFired` budget in both drivers. Spec 0010
+    // AC-4: Blitz runs the Shot Clock, so both drivers race the same turn deadlines.
+    expect(builtTwists().shotClock).toBe(true);
     const lineup: BotId[] = ['volt', 'nova', 'pixel'];
     const seed = Array.from({ length: 300 }, (_, k) => k + 1).find((k) =>
       arenaMoves(k, 4, 'normal', lineup, true).some((m) => m.type === 'firePower' && m.seat !== 0),

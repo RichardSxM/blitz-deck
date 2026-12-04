@@ -7,11 +7,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { bakeGlowSprites } from '@/render/effects/glowSprites';
 import { glowSpriteStore } from '@/render/effects/glowStore';
+import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
 import { ThemeProvider, themes, useStore } from '@/ui/theme';
 import { useAppFonts } from '@/ui/theme/fonts';
 
 initSentry();
+// Spec 0010 AC-7: the runner reads it at each match start for the relaxed clock.
+watchScreenReader();
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** The splash never waits longer than this, even if fonts hang (AC-11). */
@@ -23,15 +26,18 @@ function RootLayout() {
   // `undefined` until the bake ran; sprites or `null` (shadow fallback) after.
   const baked = useStore(glowSpriteStore) !== undefined;
   const [timedOut, setTimedOut] = useState(false);
+  // Spec 0010 AC-7: a deep linked match must not start before the relaxed clock answer.
+  const [readerKnown, setReaderKnown] = useState(false);
 
   useEffect(() => {
     // Bakes the three glow sprites once; on failure cards use the shadow fallback (AC-5).
     bakeGlowSprites();
+    void screenReaderKnown().then(() => setReaderKnown(true));
     const timer = setTimeout(() => setTimedOut(true), SPLASH_MAX_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  const ready = (fonts.ready && baked) || timedOut;
+  const ready = (fonts.ready && baked && readerKnown) || timedOut;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);

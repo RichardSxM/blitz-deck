@@ -48,8 +48,9 @@ function asRecorded<T>(value: T): T {
 describe('golden Classic replay (spec 0007 AC-1)', () => {
   it('was recorded with an older engine version', () => {
     expect(RECORDED).toBe(1);
-    // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1), #10 made it 4 (spec 0009 AC-1).
-    expect(ENGINE_VERSION).toBe(RECORDED + 3);
+    // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1), #10 made it 4 (spec 0009
+    // AC-1), #11 made it 5 (spec 0010 AC-1).
+    expect(ENGINE_VERSION).toBe(RECORDED + 4);
   });
 
   it.each(matches.map((m) => [m.setup.rules.seats, m] as const))(
