@@ -74,8 +74,8 @@ _Steps derived from spec 0012 acceptance criteria. `/check verify` runs these; `
 - [ ] `pnpm check` → lint, Prettier and typecheck pass
 
 ### UI / manual (iPhone, Expo Go: `pnpm start:go:perf`)
-- [ ] Wait about a second on Home after the splash (SFX decode), open setup (match loop decode), then play a 4 seat Blitz match with sound, music and haptics on, with at least one 4 card chain and one blast → `JankMonitor` under 1% janky frames → AC-20 (Expo Go part)
-- [ ] **Playtest**: play matches with everything on → cues land on the motion, chains rise in pitch, bots sit behind your moves, big moments hit, haptic levels feel distinct, the silent switch mutes, your own music keeps playing with the menu loop silent → AC-22 (Expo Go part; ducking is skipped in Go)
+- [x] Wait about a second on Home after the splash (SFX decode), open setup (match loop decode), then play a 4 seat Blitz match with sound, music and haptics on, with at least one 4 card chain and one blast → `JankMonitor` under 1% janky frames → AC-20 (Expo Go part)
+- [x] **Playtest**: play matches with everything on → cues land on the motion, chains rise in pitch, bots sit behind your moves, big moments hit, haptic levels feel distinct, the silent switch mutes, your own music keeps playing with the menu loop silent → AC-22 (Expo Go part; ducking is skipped in Go). You said both iPhone checks "seem to check out" on 2026-12-05
 
 ### Owed to a dev build (new MacBook)
 - [ ] EAS dev build (held 2026-12-05: the simulator build was not started, to keep the free quota; the Swift module compile is still unproven)
