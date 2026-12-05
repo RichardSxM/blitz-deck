@@ -2,46 +2,46 @@
 
 Every file here is CC0 (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/). Spec 0012, AC-18: a Jest test (`src/services/audio/__tests__/credits.test.ts`) fails if a file in `sfx/` or `music/` is missing from this table, listed here but missing on disk, or not CC0.
 
-The files were converted from the source OGG to WAV (mono, 44.1 kHz, 16 bit), trimmed to the spec length cap with a short fade, and peak normalized to −1 dBFS. `bomb.fuse` has its tail crossfaded into its head so it loops without a seam.
+The SFX are made in house: `scripts/synth-sfx.py` synthesizes every one from code (standard library Python, no samples), in one shared palette so the set sounds like one game. The Blitz Deck project dedicates them to the public domain under CC0. To change a sound, edit its `cue_*` function and run `python3 scripts/synth-sfx.py --only <cue id>`. The script writes WAV (mono, 44.1 kHz, 16 bit), trims each file to its length cap with short edge fades, matches loudness, and caps peaks at −1 dBFS. `bomb.fuse` has its tail crossfaded into its head so it loops without a seam.
 
-Crediting Kenney is not required by CC0, but this table does it anyway.
+These replace the earlier Kenney CC0 shortlist (2026-12-05), which sounded too retro for the neon look.
 
 | File | Source file | Pack | Author | License | URL |
 |---|---|---|---|---|---|
-| sfx/deal.wav | card-shuffle.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/card.play.wav | card-place-1.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/chain.2.wav | twoTone1.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/chain.3.wav | threeTone1.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/chain.4.wav | powerUp3.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/card.draw.wav | card-slide-1.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/wild.color.wav | phaserUp2.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/reverse.wav | phaseJump1.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/skip.wav | lowDown.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/turn.you.wav | bong_001.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/reshuffle.wav | card-fan-1.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/penalty.stack.wav | chips-stack-1.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/penalty.bounce.wav | zapTwoTone.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/penalty.hit.wav | impactPunch_heavy_000.ogg | Kenney Impact Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/impact-sounds |
-| sfx/shield.down.wav | impactGlass_medium_000.ogg | Kenney Impact Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/impact-sounds |
-| sfx/blitz.call.wav | jingles_HIT15.ogg | Kenney Music Jingles | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/music-jingles |
-| sfx/blitz.miss.wav | error_004.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/power.armed.wav | powerUp2.ogg | Kenney Digital Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/digital-audio |
-| sfx/power.freeze.wav | impactGlass_heavy_000.ogg | Kenney Impact Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/impact-sounds |
-| sfx/power.wildfire.wav | laserLarge_000.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/power.steal.wav | laserRetro_002.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/power.shield.wav | forceField_000.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/slam.ready.wav | glass_001.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/slam.win.wav | impactMetal_heavy_000.ogg | Kenney Impact Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/impact-sounds |
-| sfx/slam.thud.wav | impactSoft_heavy_000.ogg | Kenney Impact Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/impact-sounds |
-| sfx/clock.buzzer.wav | error_006.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/clock.kept.wav | drop_002.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/clock.tick.wav | tick_001.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/bomb.lit.wav | thrusterFire_000.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/bomb.fuse.wav | spaceEngineSmall_000.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/bomb.pass.wav | card-shove-1.ogg | Kenney Casino Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/casino-audio |
-| sfx/bomb.tick.wav | tick_002.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
-| sfx/bomb.blast.wav | lowFrequency_explosion_000.ogg | Kenney Sci-Fi Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/sci-fi-sounds |
-| sfx/match.win.wav | jingles_NES00.ogg | Kenney Music Jingles | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/music-jingles |
-| sfx/match.lose.wav | jingles_NES13.ogg | Kenney Music Jingles | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/music-jingles |
-| sfx/ui.tap.wav | click3.ogg | Kenney UI Audio | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/ui-audio |
-| sfx/ui.go.wav | confirmation_001.ogg | Kenney Interface Sounds | Kenney (www.kenney.nl) | CC0 | https://kenney.nl/assets/interface-sounds |
+| sfx/deal.wav | `cue_deal` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/card.play.wav | `cue_card_play` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/chain.2.wav | `cue_chain2` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/chain.3.wav | `cue_chain3` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/chain.4.wav | `cue_chain4` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/card.draw.wav | `cue_card_draw` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/wild.color.wav | `cue_wild_color` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/reverse.wav | `cue_reverse` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/skip.wav | `cue_skip` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/turn.you.wav | `cue_turn_you` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/reshuffle.wav | `cue_reshuffle` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/penalty.stack.wav | `cue_penalty_stack` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/penalty.bounce.wav | `cue_penalty_bounce` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/penalty.hit.wav | `cue_penalty_hit` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/shield.down.wav | `cue_shield_down` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/blitz.call.wav | `cue_blitz_call` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/blitz.miss.wav | `cue_blitz_miss` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/power.armed.wav | `cue_power_armed` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/power.freeze.wav | `cue_power_freeze` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/power.wildfire.wav | `cue_power_wildfire` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/power.steal.wav | `cue_power_steal` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/power.shield.wav | `cue_power_shield` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/slam.ready.wav | `cue_slam_ready` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/slam.win.wav | `cue_slam_win` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/slam.thud.wav | `cue_slam_thud` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/clock.buzzer.wav | `cue_clock_buzzer` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/clock.kept.wav | `cue_clock_kept` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/clock.tick.wav | `cue_clock_tick` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/bomb.lit.wav | `cue_bomb_lit` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/bomb.fuse.wav | `cue_bomb_fuse` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/bomb.pass.wav | `cue_bomb_pass` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/bomb.tick.wav | `cue_bomb_tick` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/bomb.blast.wav | `cue_bomb_blast` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/match.win.wav | `cue_match_win` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/match.lose.wav | `cue_match_lose` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/ui.tap.wav | `cue_ui_tap` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/ui.go.wav | `cue_ui_go` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
