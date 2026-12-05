@@ -4,6 +4,8 @@ Every file here is CC0 (public domain dedication, https://creativecommons.org/pu
 
 The SFX are made in house: `scripts/synth-sfx.py` synthesizes every one from code (standard library Python, no samples), in one shared palette so the set sounds like one game. The Blitz Deck project dedicates them to the public domain under CC0. To change a sound, edit its `cue_*` function and run `python3 scripts/synth-sfx.py --only <cue id>`. The script writes WAV (mono, 44.1 kHz, 16 bit), trims each file to its length cap with short edge fades, matches loudness, and caps peaks at −1 dBFS. `bomb.fuse` has its tail crossfaded into its head so it loops without a seam.
 
+The two music loops are made in house the same way: `scripts/synth-music.py` builds them from the SFX palette (same key, same instruments), folds each loop's tail onto its head so it loops without a seam, and encodes AAC with macOS `afconvert` (128 kbps, stereo, 44.1 kHz). Run `python3 scripts/synth-music.py --only <menu|match>` to render one again.
+
 These replace the earlier Kenney CC0 shortlist (2026-12-05), which sounded too retro for the neon look.
 
 | File | Source file | Pack | Author | License | URL |
@@ -45,3 +47,5 @@ These replace the earlier Kenney CC0 shortlist (2026-12-05), which sounded too r
 | sfx/match.lose.wav | `cue_match_lose` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | sfx/ui.tap.wav | `cue_ui_tap` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | sfx/ui.go.wav | `cue_ui_go` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| music/menu.m4a | `menu` in scripts/synth-music.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| music/match.m4a | `match` in scripts/synth-music.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |

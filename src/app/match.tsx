@@ -4,6 +4,7 @@ import { parseMatchParams } from '@/match/params';
 import { useMatchRunner } from '@/match/useMatchRunner';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
 import { MatchScreen } from '@/ui/match/MatchScreen';
+import { useMusicScene } from '@/ui/useMusicScene';
 
 function goHome() {
   if (router.canGoBack()) router.back();
@@ -23,6 +24,8 @@ export default function MatchRoute() {
     mode?: string;
     character?: string;
   }>();
+  // Spec 0012 AC-9: the match loop, crash screen included (it is still the match screen).
+  useMusicScene('match');
   const { seats, seed, difficulty, mode, character } = parseMatchParams(params);
   const runner = useMatchRunner(seats, difficulty, mode, seed, character);
 

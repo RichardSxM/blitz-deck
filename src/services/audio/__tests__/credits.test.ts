@@ -86,3 +86,18 @@ describe('the SFX files', () => {
     expect(seconds).toBeGreaterThan(0);
   });
 });
+
+describe('the music files (AC-18)', () => {
+  it('has the two loops and nothing else', () => {
+    expect(filesOnDisk().filter((f) => f.startsWith('music/'))).toEqual(
+      expect.arrayContaining(['music/menu.m4a', 'music/match.m4a']),
+    );
+    expect(filesOnDisk().filter((f) => f.startsWith('music/'))).toHaveLength(2);
+  });
+
+  it.each(['menu', 'match'])('%s is an MPEG 4 audio file', (name) => {
+    const buf = fs.readFileSync(`${ROOT}/music/${name}.m4a`);
+    expect(buf.toString('ascii', 4, 8)).toBe('ftyp');
+    expect(buf.toString('ascii', 8, 11)).toBe('M4A');
+  });
+});

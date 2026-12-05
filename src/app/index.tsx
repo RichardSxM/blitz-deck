@@ -4,6 +4,7 @@ import { useCallback, useRef } from 'react';
 import { reportError } from '@/services/sentry';
 import type { CharacterPick, Difficulty, MatchMode } from '@/stores/setupStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
+import { useMusicScene } from '@/ui/useMusicScene';
 
 /**
  * `/` (spec 0006): the home screen. Play pushes `/match` with the lit setup and no seed (the
@@ -12,6 +13,8 @@ import { HomeScreen } from '@/ui/home/HomeScreen';
  */
 export default function Home() {
   const pressed = useRef(false);
+  // Spec 0012 AC-9: Home and setup loop the menu music.
+  useMusicScene('menu');
 
   useFocusEffect(
     useCallback(() => {

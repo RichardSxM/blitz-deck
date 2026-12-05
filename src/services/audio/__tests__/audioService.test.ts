@@ -46,6 +46,13 @@ function fakeEngine(name: 'webaudio' | 'expoaudio', failing: Set<CueId> = new Se
     stopLoop: jest.fn(),
     suspend: jest.fn(() => Promise.resolve()),
     resume: jest.fn(() => Promise.resolve()),
+    canDuck: name === 'webaudio',
+    loadMusic: jest.fn(() => Promise.resolve()),
+    isMusicLoaded: () => false,
+    playMusic: jest.fn(),
+    currentMusic: () => null,
+    setMusicGain: jest.fn(),
+    onInterruption: () => () => undefined,
   };
 }
 

@@ -27,7 +27,7 @@ export interface SoundCue {
   /** A routine bot cue: the director adds a random detune (AC-5). */
   bot: boolean;
   haptic?: HapticLevel;
-  /** A big moment: the music ducks under it (AC-12, wired with the music slice). */
+  /** A big moment: the music ducks under it (AC-12). */
   ducks: boolean;
   /** Chain links repeat on purpose and skip the same cue gap. */
   repeat?: boolean;

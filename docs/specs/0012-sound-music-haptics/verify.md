@@ -48,7 +48,27 @@ _Steps derived from spec 0012 acceptance criteria. `/check verify` runs these; `
 - [ ] Home: tap Play → `ui.go` with a medium buzz; change a chip → `ui.tap` with a tick; tap the already lit chip → nothing → AC-17
 - [x] **By ear sign off**: listen to every cue in a match and in the gallery, approve the 37 file shortlist or name the ones to swap → AC-18 (closes slice 2). Approved 2026-12-05: the in house synth set (`scripts/synth-sfx.py`) replaced the Kenney shortlist; you may retune cues later
 
+## Music and the audio lifecycle (slice 3)
+
+### Commands
+- [ ] `npx jest src/services/audio/__tests__/music.test.ts` → passes: scenes load the menu loop then the match loop, crossfade over `CROSSFADE_MS`, the match loop fades at `matchOver` and comes back for the next match or on Home; music off fades out and on brings the scene loop back → AC-1, AC-9 (Value sourcing: scene from screen focus, music held by `musicOn`)
+- [ ] same file, other audio: no loop while another app plays; checked again before a loop starts and on return to the foreground → AC-10 (Value sourcing: music held by `isOtherAudioPlaying`)
+- [ ] same file, ducking: the bus drops to `MUSIC_BUS_GAIN × DUCK_GAIN`, holds, then recovers; an overlapping duck extends the hold; no duck with no loop or on expo-audio → AC-12 (Value sourcing: music gain)
+- [ ] same file, reader: the bus is times `READER_MUSIC_GAIN` while a screen reader is on, live → AC-13 (Value sourcing: reader)
+- [ ] same file, lifecycle: suspend in the background and on an interruption, resume after; idle with no music and no match suspends after `IDLE_SUSPEND_MS` and the next cue wakes it → AC-14
+- [ ] `npx jest src/services/audio/__tests__/backends.test.ts src/match/feedback/__tests__/director.test.ts src/services/__tests__/screenReader.test.ts src/services/audio/__tests__/credits.test.ts` → passes: both backends honor the music contract, iOS interruptions reach the listener, the director ends and restarts match music, the reader change fans out, both music files are credited AAC → AC-9, AC-12 to AC-14, AC-18
+
+### UI / manual (iPhone; ducking and the module need the dev build)
+- [ ] Home → the menu loop plays; start a match → it crossfades to the match loop; win or lose → the loop fades and the stinger plays; Rematch → the loop returns; Home → the menu loop returns → AC-9
+- [ ] Listen through a full loop of each track → no click or gap at the seam (dev build) → AC-9
+- [ ] Play Apple Music, open the app → no game music, SFX still play; stop it, background and return → the scene loop starts → AC-10
+- [ ] A big moment (BLITZ!, slam, chain stinger) → the music dips, holds, recovers; two close together dip once (dev build) → AC-12
+- [ ] VoiceOver on → the music drops at once; off → it returns → AC-13
+- [ ] Background mid match → silence; return → it resumes; a phone call pauses it and it resumes after → AC-14
+- [ ] Music off, wait 3 s on Home, tap a button → the tap sounds with no lag → AC-14
+
 ## Acceptance-criteria coverage
 - AC-1 … settingsStore test, audioService test, manual sound/haptics/music steps · AC-6 … haptics test, cue buttons on the iPhone · AC-11 … backends test, introspect, silent switch and other music steps · AC-15 … audioService test · AC-16 … backends and audioService tests, `audio-backend` on the iPhone · AC-18 … credits test, cue buttons by ear (shortlist sign off closes with slice 2) · AC-19 … gallery test
 - AC-2 … cueMap test · AC-3 … cueMap and director tests, on the beat and pause steps · AC-4 … cueMap test, chain step · AC-5 … cueMap and director tests, bot steps · AC-7 … countdowns and director tests, clock and bomb steps · AC-8 … cueMap and director tests, bomb, pause and sound steps · AC-17 … pressCue test, Home steps · AC-18 … by ear sign off
-- AC-9, AC-10, AC-12 to AC-14, AC-20 to AC-22 … later slices
+- AC-9 … music test, scene and seam steps · AC-10 … music test, Apple Music step · AC-12 … music and backends tests, big moment step · AC-13 … music and screenReader tests, VoiceOver step · AC-14 … music and backends tests, background, call and idle steps
+- AC-20 to AC-22 … later slices

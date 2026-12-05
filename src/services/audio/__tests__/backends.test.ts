@@ -19,7 +19,14 @@ jest.mock('react-native-audio-api', () => {
     source.detune ??= { value: 0 };
     return source;
   };
-  return { ...mock, AudioManager: { setSystemOptions: jest.fn() } };
+  return {
+    ...mock,
+    AudioManager: {
+      setSystemOptions: jest.fn(),
+      observeAudioInterruptions: jest.fn(),
+      addSystemEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    },
+  };
 });
 
 interface FakePlayer {
@@ -134,6 +141,36 @@ describe.each<[string, () => AudioEngine]>([
     await expect(engine.suspend()).resolves.toBeUndefined();
     await expect(engine.resume()).resolves.toBeUndefined();
   });
+
+  it('plays nothing for a music loop that is not loaded', () => {
+    expect(engine.isMusicLoaded('music.menu')).toBe(false);
+    engine.playMusic('music.menu', 800);
+    expect(engine.currentMusic()).toBeNull();
+  });
+
+  it('crossfades between loops and fades out to none', async () => {
+    await engine.loadMusic('music.menu', ASSET);
+    await engine.loadMusic('music.match', ASSET);
+    expect(engine.isMusicLoaded('music.menu')).toBe(true);
+    engine.playMusic('music.menu', 800);
+    expect(engine.currentMusic()).toBe('music.menu');
+    engine.playMusic('music.menu', 800);
+    expect(engine.currentMusic()).toBe('music.menu');
+    engine.playMusic('music.match', 800);
+    expect(engine.currentMusic()).toBe('music.match');
+    engine.playMusic(null, 300);
+    expect(engine.currentMusic()).toBeNull();
+    expect(() => engine.setMusicGain(0.2, 30)).not.toThrow();
+  });
+
+  it('gives an interruption subscription that unsubscribes', () => {
+    const off = engine.onInterruption(() => undefined);
+    expect(() => off()).not.toThrow();
+  });
+
+  it('only ducks on Web Audio (AC-12)', () => {
+    expect(engine.canDuck).toBe(name === 'webaudio');
+  });
 });
 
 describe('the webaudio backend', () => {
@@ -143,6 +180,18 @@ describe('the webaudio backend', () => {
     expect(AudioManager.setSystemOptions).toHaveBeenCalledWith({
       ios: { category: 'ambient', options: ['mixWithOthers'] },
     });
+  });
+
+  it('follows iOS interruptions (AC-14)', async () => {
+    const engine = createWebAudioEngine();
+    await engine.start();
+    expect(AudioManager.observeAudioInterruptions).toHaveBeenCalledWith(true);
+    const seen: boolean[] = [];
+    engine.onInterruption((began) => seen.push(began));
+    const handler = (AudioManager.addSystemEventListener as jest.Mock).mock.calls.at(-1)?.[1];
+    handler({ type: 'began', shouldResume: false });
+    handler({ type: 'ended', shouldResume: true });
+    expect(seen).toEqual([true, false]);
   });
 
   it('sets rate and detune on the voice', async () => {
@@ -205,6 +254,27 @@ describe('the expoaudio backend', () => {
     expect(player?.shouldCorrectPitch).toBe(false);
     expect(player?.rate).toBeCloseTo(4);
     expect(player?.volume).toBe(0.5);
+  });
+
+  it('fades music by stepping the player volume against the bus', async () => {
+    jest.useFakeTimers();
+    try {
+      const engine = createExpoAudioEngine();
+      await engine.loadMusic('music.menu', ASSET);
+      const [player] = expoPlayers();
+      engine.setMusicGain(0.5, 0);
+      engine.playMusic('music.menu', 200);
+      expect(player?.playing).toBe(true);
+      jest.advanceTimersByTime(200);
+      expect(player?.volume).toBeCloseTo(0.5);
+      expect(player?.loop).toBe(true);
+      engine.playMusic(null, 200);
+      jest.advanceTimersByTime(200);
+      expect(player?.volume).toBeCloseTo(0);
+      expect(player?.playing).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('loops one player and stops it', async () => {

@@ -4,7 +4,14 @@
 import { createMatch, resolveRules, view, type PlayerView } from '@/engine';
 import type { EventBatch, FilteredEvent } from '@/match/events';
 import { batchDurations, CHAIN_STAGGER_MS } from '@/match/budget';
-import { playCue, setLoopGain, startLoop, stopLoop } from '@/services/audio';
+import {
+  endMatchMusic,
+  playCue,
+  restartMatchMusic,
+  setLoopGain,
+  startLoop,
+  stopLoop,
+} from '@/services/audio';
 import { BOT_DETUNE_CENTS, BOT_GAIN, LATE_DROP_MS } from '@/services/audio/mix';
 import { haptic } from '@/services/haptics';
 import { createMatchStore, type MatchClock, type MatchStoreApi } from '@/stores/matchStore';
@@ -13,6 +20,8 @@ import { settingsStore } from '@/stores/settingsStore';
 import { startFeedback } from '../director';
 
 jest.mock('@/services/audio', () => ({
+  endMatchMusic: jest.fn(),
+  restartMatchMusic: jest.fn(),
   playCue: jest.fn(),
   startLoop: jest.fn(),
   setLoopGain: jest.fn(),
@@ -229,4 +238,41 @@ it('unsubscribing clears everything', () => {
   stop();
   advance(1000);
   expect(play).not.toHaveBeenCalled();
+});
+
+describe('the music hooks (AC-9, AC-12)', () => {
+  const over = (place: number) =>
+    ({
+      type: 'matchOver',
+      at: 0,
+      reason: 'out',
+      result: [
+        { seat: 0, place, cardsLeft: 0, handPoints: 0 },
+        { seat: 1, place: place === 1 ? 2 : 1, cardsLeft: 0, handPoints: 0 },
+      ],
+      stats: [],
+    }) as unknown as FilteredEvent;
+
+  it('fades the match loop at matchOver and plays the stinger as a ducking cue', () => {
+    publish([over(1)]);
+    advance(0);
+    expect(endMatchMusic).toHaveBeenCalledTimes(1);
+    expect(play).toHaveBeenCalledWith('match.win', expect.objectContaining({ ducks: true }));
+  });
+
+  it('fades the loop even with sound off', () => {
+    settingsStore.setState({ soundOn: false });
+    publish([over(2)]);
+    advance(0);
+    expect(endMatchMusic).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings the match loop back on a new generation', () => {
+    publish([chain(0)], 1);
+    expect(restartMatchMusic).toHaveBeenCalledTimes(1);
+    publish([chain(0)], 1);
+    expect(restartMatchMusic).toHaveBeenCalledTimes(1);
+    publish([chain(0)], 2);
+    expect(restartMatchMusic).toHaveBeenCalledTimes(2);
+  });
 });

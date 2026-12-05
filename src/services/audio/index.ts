@@ -1,5 +1,6 @@
 // The audio service (spec 0012, AC-1, AC-15, AC-16): picks a backend, decodes every SFX at
-// start, gates cues on the prefs, and never lets an audio error reach the UI.
+// start, gates cues on the prefs, and never lets an audio error reach the UI. Music scenes,
+// ducking and the context lifecycle live in `music.ts` (AC-9 to AC-14).
 //
 // Backend pick: outside Expo Go, try Web Audio (react-native-audio-api) through a lazy require;
 // in Expo Go, or on any load or start failure, fall through to expo-audio, then to `none`.
@@ -12,10 +13,19 @@ import { settingsStore } from '@/stores/settingsStore';
 
 import { CUE_IDS, cueEntry, type CueId } from './cues';
 import { SAME_CUE_GAP_MS } from './mix';
+import { attachMusic, duckMusic, openMusicLoads, resetMusicForTests, wakeAudio } from './music';
 import type { AudioEngine, BackendName } from './types';
 
 export type { BackendName } from './types';
-export { CUE_IDS, cueEntry, type CueId } from './cues';
+export { CUE_IDS, cueEntry, type CueId, type MusicId } from './cues';
+export {
+  duckMusic,
+  endMatchMusic,
+  musicScene,
+  restartMatchMusic,
+  setMusicScene,
+  type MusicScene,
+} from './music';
 
 /** How many cues decode at once at start. */
 const DECODE_BATCH = 8;
@@ -102,7 +112,10 @@ async function boot() {
   for (const fn of listeners) fn();
   if (!engine) return;
   watchPrefs();
+  attachMusic(engine);
   await decodeAll(engine);
+  // AC-20: the loops decode after the SFX, so a UI tap is never stuck behind a long decode.
+  openMusicLoads();
 }
 
 /**
@@ -136,11 +149,14 @@ export interface CueOptions {
   detuneCents?: number;
   /** Chain links repeat on purpose, so they skip the same cue gap. */
   repeat?: boolean;
+  /** A big moment: the music ducks under it (AC-12). */
+  ducks?: boolean;
 }
 
 /**
  * Plays one cue now. A no-op when sound is off, the backend is `none`, the cue has not loaded,
- * or the same cue played within SAME_CUE_GAP_MS (unless `repeat`).
+ * or the same cue played within SAME_CUE_GAP_MS (unless `repeat`). Wakes an idle context, and
+ * ducks the music when `ducks`.
  */
 export function playCue(id: CueId, options: CueOptions = {}, now = performance.now()): void {
   if (!engine || !settingsStore.getState().soundOn) return;
@@ -148,6 +164,8 @@ export function playCue(id: CueId, options: CueOptions = {}, now = performance.n
   if (!options.repeat && last !== undefined && now - last < SAME_CUE_GAP_MS) return;
   lastPlayed.set(id, now);
   try {
+    wakeAudio();
+    if (options.ducks) duckMusic();
     engine.play(id, {
       gain: options.gain ?? 1,
       rate: options.rate ?? 1,
@@ -162,6 +180,7 @@ export function playCue(id: CueId, options: CueOptions = {}, now = performance.n
 export function startLoop(id: CueId, gain: number): void {
   if (!engine || !settingsStore.getState().soundOn) return;
   try {
+    wakeAudio();
     engine.startLoop(id, gain);
   } catch (error) {
     fail(id, error);
@@ -186,6 +205,7 @@ export function stopLoop(): void {
 
 /** Test only: forget the engine and every session flag. */
 export function resetAudioForTests(): void {
+  resetMusicForTests();
   unwatchPrefs?.();
   unwatchPrefs = null;
   engine = null;

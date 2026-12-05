@@ -82,3 +82,30 @@ describe('the screen reader flag', () => {
     expect(service.screenReaderOn()).toBe(false);
   });
 });
+
+describe('onScreenReaderChange (spec 0012 AC-13)', () => {
+  it('waits for the first answer, then fans out each real change', async () => {
+    const { service, answer, changed } = setup();
+    const seen: boolean[] = [];
+    service.onScreenReaderChange((on) => seen.push(on));
+    expect(seen).toEqual([]);
+    answer(false);
+    await flush();
+    changed(true);
+    changed(true); // no change, no call
+    changed(false);
+    expect(seen).toEqual([false, true, false]);
+  });
+
+  it('calls a late listener at once with the known value, and unsubscribes', async () => {
+    const { service, answer, changed } = setup();
+    answer(true);
+    await flush();
+    const fn = jest.fn();
+    const off = service.onScreenReaderChange(fn);
+    expect(fn).toHaveBeenCalledWith(true);
+    off();
+    changed(false);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});

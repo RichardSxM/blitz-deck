@@ -1,20 +1,24 @@
 // The Web Audio backend (spec 0012, AC-11, AC-16): react-native-audio-api, used in dev and
 // production builds. One AudioContext for the app. Each one shot gets its own buffer source and
-// gain, routed through the SFX bus. At most VOICE_CAP voices play; the oldest is stopped.
+// gain, routed through the SFX bus. At most VOICE_CAP voices play; the oldest is stopped. Music
+// has its own bus (ramped for ducking and the screen reader gain, AC-12, AC-13), and each loop
+// its own gain, so a scene change crossfades (AC-9).
 //
 // This file imports react-native-audio-api at its top, so only `index.ts` may load it, and only
 // through a lazy `require` inside try/catch (Expo Go has no such native module).
 
+import { Platform } from 'react-native';
 import {
   AudioContext,
   AudioManager,
   type AudioBuffer,
   type AudioBufferSourceNode,
+  type AudioParam,
   type GainNode,
 } from 'react-native-audio-api';
 
-import type { CueId } from './cues';
-import { VOICE_CAP } from './mix';
+import type { CueId, MusicId } from './cues';
+import { MUSIC_BUS_GAIN, VOICE_CAP } from './mix';
 import type { AudioEngine, PlayOptions } from './types';
 
 interface Voice {
@@ -22,12 +26,43 @@ interface Voice {
   gain: GainNode;
 }
 
+interface Track extends Voice {
+  id: MusicId;
+}
+
+/** Ramps a param from where it is now to `value` over `ms` (0 sets it at once). */
+function rampTo(param: AudioParam, value: number, now: number, ms: number) {
+  param.cancelScheduledValues(now);
+  if (ms <= 0) {
+    param.setValueAtTime(value, now);
+    return;
+  }
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(value, now + ms / 1000);
+}
+
 export function createWebAudioEngine(): AudioEngine {
   let ctx: AudioContext | null = null;
   let sfxBus: GainNode | null = null;
+  let musicBus: GainNode | null = null;
   const buffers = new Map<CueId, AudioBuffer>();
+  const tracks = new Map<MusicId, AudioBuffer>();
   const voices: Voice[] = [];
   let loop: Voice | null = null;
+  let music: Track | null = null;
+
+  /** Fades a music track out and stops it once silent. */
+  function fadeOut(track: Track, ms: number) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    track.source.onended = () => track.gain.disconnect();
+    rampTo(track.gain.gain, 0, now, ms);
+    try {
+      track.source.stop(now + ms / 1000 + 0.02);
+    } catch {
+      track.gain.disconnect();
+    }
+  }
 
   function release(voice: Voice) {
     const i = voices.indexOf(voice);
@@ -59,6 +94,7 @@ export function createWebAudioEngine(): AudioEngine {
 
   return {
     name: 'webaudio',
+    canDuck: true,
 
     async start() {
       // AC-11: the session is set before the context exists. Ambient obeys the silent switch;
@@ -67,7 +103,12 @@ export function createWebAudioEngine(): AudioEngine {
       ctx = new AudioContext();
       sfxBus = ctx.createGain();
       sfxBus.connect(ctx.destination);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = MUSIC_BUS_GAIN;
+      musicBus.connect(ctx.destination);
       if (ctx.state === 'suspended') await ctx.resume();
+      // AC-14: iOS only. On Android a focus type would request audio focus, which AC-11 forbids.
+      if (Platform.OS === 'ios') AudioManager.observeAudioInterruptions(true);
     },
 
     async load(id, asset) {
@@ -114,12 +155,51 @@ export function createWebAudioEngine(): AudioEngine {
       loop = null;
     },
 
+    async loadMusic(id, asset) {
+      if (!ctx) throw new Error('audio context not started');
+      tracks.set(id, await ctx.decodeAudioData(asset));
+    },
+
+    isMusicLoaded: (id) => tracks.has(id),
+
+    playMusic(id, fadeMs) {
+      if (!ctx || !musicBus || music?.id === id) return;
+      if (music) fadeOut(music, fadeMs);
+      music = null;
+      const buffer = id ? tracks.get(id) : undefined;
+      if (!id || !buffer) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain);
+      gain.connect(musicBus);
+      rampTo(gain.gain, 1, ctx.currentTime, fadeMs);
+      source.start();
+      music = { id, source, gain };
+    },
+
+    currentMusic: () => music?.id ?? null,
+
+    setMusicGain(gain, rampMs) {
+      if (ctx && musicBus) rampTo(musicBus.gain, gain, ctx.currentTime, rampMs);
+    },
+
     async suspend() {
       if (ctx?.state === 'running') await ctx.suspend();
     },
 
     async resume() {
       if (ctx?.state === 'suspended') await ctx.resume();
+    },
+
+    onInterruption(fn) {
+      if (Platform.OS !== 'ios') return () => undefined;
+      const sub = AudioManager.addSystemEventListener('interruption', (event) =>
+        fn(event.type === 'began'),
+      );
+      return () => sub.remove();
     },
   };
 }

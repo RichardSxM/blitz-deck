@@ -180,3 +180,15 @@ export function cueEntry(id: CueId): CueEntry {
 
 /** The cue ids that play in a pool on the Expo Go backend (AC-16): rapid, overlapping hits. */
 export const POOLED_CUES: readonly CueId[] = ['card.play', 'card.draw'];
+
+/** The two music loops (AC-9, AC-18): AAC, stereo, seamless. Made by `scripts/synth-music.py`. */
+const MUSIC = {
+  'music.menu': require('../../../assets/sounds/music/menu.m4a'),
+  'music.match': require('../../../assets/sounds/music/match.m4a'),
+} as const satisfies Record<string, number>;
+
+export type MusicId = keyof typeof MUSIC;
+
+export function musicAsset(id: MusicId): number {
+  return MUSIC[id];
+}

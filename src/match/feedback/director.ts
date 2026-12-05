@@ -5,7 +5,14 @@
 // and "Too slow" follow the match store. Nothing here sets React state or Zustand per cue: it
 // calls the audio and haptics services straight away, and both swallow their own errors.
 
-import { playCue, setLoopGain, startLoop, stopLoop } from '@/services/audio';
+import {
+  endMatchMusic,
+  playCue,
+  restartMatchMusic,
+  setLoopGain,
+  startLoop,
+  stopLoop,
+} from '@/services/audio';
 import { BOT_DETUNE_CENTS, BOT_GAIN, LATE_DROP_MS } from '@/services/audio/mix';
 import { haptic } from '@/services/haptics';
 import { matchStore as defaultStore, type MatchStoreApi } from '@/stores/matchStore';
@@ -88,8 +95,16 @@ export function startFeedback(
       }
       return;
     }
+    // AC-9: the match loop fades at `matchOver` whatever `soundOn` says; the stinger is an SFX.
+    if (cue.id === 'match.win' || cue.id === 'match.lose') endMatchMusic();
     const detuneCents = cue.bot ? (random() * 2 - 1) * BOT_DETUNE_CENTS : 0;
-    playCue(cue.id, { gain: cue.gain, rate: cue.rate, detuneCents, repeat: cue.repeat });
+    playCue(cue.id, {
+      gain: cue.gain,
+      rate: cue.rate,
+      detuneCents,
+      repeat: cue.repeat,
+      ducks: cue.ducks,
+    });
     if (cue.haptic) haptic(cue.haptic);
   };
 
@@ -116,6 +131,8 @@ export function startFeedback(
       clear(tickTimers);
       firedTicks.clear();
       fuseOff();
+      // A new match on this screen brings the match loop back after the last one ended.
+      restartMatchMusic();
     }
     for (const cue of cuesFor(batch)) {
       const target = publishAt + cue.delayMs;

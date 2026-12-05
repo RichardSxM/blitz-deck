@@ -12,11 +12,24 @@ let markKnown: () => void = () => undefined;
 const knownPromise = new Promise<void>((resolve) => {
   markKnown = resolve;
 });
+const changeListeners = new Set<(on: boolean) => void>();
 
 function learn(on: boolean): void {
+  const changed = !known || on !== enabled;
   enabled = on;
   known = true;
   markKnown();
+  if (changed) for (const fn of changeListeners) fn(on);
+}
+
+/**
+ * Calls `fn` whenever the screen reader turns on or off (spec 0012 AC-13), and at once with the
+ * current value when it is already known. Returns the unsubscribe.
+ */
+export function onScreenReaderChange(fn: (on: boolean) => void): () => void {
+  changeListeners.add(fn);
+  if (known) fn(enabled);
+  return () => void changeListeners.delete(fn);
 }
 
 /** Starts following the screen reader setting. Safe to call more than once. */

@@ -7,8 +7,8 @@
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
-import { POOLED_CUES, type CueId } from './cues';
-import { centsToRate, GO_POOL_SIZE } from './mix';
+import { POOLED_CUES, type CueId, type MusicId } from './cues';
+import { centsToRate, GO_POOL_SIZE, MUSIC_BUS_GAIN } from './mix';
 import type { AudioEngine, PlayOptions } from './types';
 
 interface Pool {
@@ -40,17 +40,58 @@ function restart(player: AudioPlayer) {
   void player.seekTo(0).catch(() => undefined);
 }
 
+/** Music fades step the player volume this often. */
+const FADE_STEP_MS = 50;
+
+interface Track {
+  player: AudioPlayer;
+  /** 0 to 1, the track's own fade level; the player volume is this times the bus. */
+  level: number;
+  timer: ReturnType<typeof setInterval> | null;
+}
+
 export function createExpoAudioEngine(): AudioEngine {
   const pools = new Map<CueId, Pool>();
   const loaded = new Set<CueId>();
   let loop: AudioPlayer | null = null;
+  const tracks = new Map<MusicId, Track>();
+  let music: MusicId | null = null;
+  let bus = MUSIC_BUS_GAIN;
 
   function allPlayers(): AudioPlayer[] {
     return [...pools.values()].flatMap((p) => p.players);
   }
 
+  function setLevel(track: Track, level: number) {
+    track.level = level;
+    track.player.volume = level * bus;
+  }
+
+  /** Steps a track's level to `to` over `ms`, then runs `done`. */
+  function fade(track: Track, to: number, ms: number, done?: () => void) {
+    if (track.timer) clearInterval(track.timer);
+    track.timer = null;
+    const from = track.level;
+    const steps = Math.max(1, Math.round(ms / FADE_STEP_MS));
+    if (ms <= 0) {
+      setLevel(track, to);
+      done?.();
+      return;
+    }
+    let step = 0;
+    track.timer = setInterval(() => {
+      step += 1;
+      setLevel(track, from + ((to - from) * step) / steps);
+      if (step < steps) return;
+      if (track.timer) clearInterval(track.timer);
+      track.timer = null;
+      done?.();
+    }, FADE_STEP_MS);
+  }
+
   return {
     name: 'expoaudio',
+    canDuck: false,
 
     async start() {
       // AC-11: the silent switch mutes us, and the player's own music keeps playing.
@@ -123,12 +164,54 @@ export function createExpoAudioEngine(): AudioEngine {
       loop = null;
     },
 
+    async loadMusic(id, asset) {
+      const player = createAudioPlayer(asset);
+      try {
+        await waitLoaded(player);
+      } catch (error) {
+        player.remove();
+        throw error;
+      }
+      player.loop = true;
+      player.volume = 0;
+      tracks.set(id, { player, level: 0, timer: null });
+    },
+
+    isMusicLoaded: (id) => tracks.has(id),
+
+    playMusic(id, fadeMs) {
+      if (music === id) return;
+      const old = music ? tracks.get(music) : undefined;
+      if (old) fade(old, 0, fadeMs, () => restart(old.player));
+      music = null;
+      const next = id ? tracks.get(id) : undefined;
+      if (!id || !next) return;
+      music = id;
+      if (next.timer === null) setLevel(next, 0);
+      if (!next.player.playing) next.player.play();
+      fade(next, 1, fadeMs);
+    },
+
+    currentMusic: () => music,
+
+    setMusicGain(gain) {
+      // No ramps here: the bus only moves for the screen reader and the music toggle fades
+      // the loop itself (ducking is skipped on this backend, AC-12).
+      bus = gain;
+      for (const track of tracks.values()) setLevel(track, track.level);
+    },
+
     async suspend() {
       for (const player of allPlayers()) if (player.playing) player.pause();
+      for (const track of tracks.values()) if (track.player.playing) track.player.pause();
     },
 
     async resume() {
       if (loop) loop.play();
+      const track = music ? tracks.get(music) : undefined;
+      if (track) track.player.play();
     },
+
+    onInterruption: () => () => undefined,
   };
 }
