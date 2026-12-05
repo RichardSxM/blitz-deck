@@ -1,5 +1,19 @@
 {
   "skills": {
+    "add-haptics": {
+      "commit": "3b1834833207216d8b15f98cbc04b47b3a2a2981",
+      "computedHash": "ca13640d59ef9e0590fb0d619da643fb28353a8b42f393c93d392ab575572275",
+      "skillPath": "skills/add-haptics/SKILL.md",
+      "source": "khadinakbarlabs/expo-mobile-app-builder",
+      "sourceType": "github"
+    },
+    "audio": {
+      "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
+      "computedHash": "33761b4b3ecdf916e00ee9a9044f7fb78995906830e3de931b9392d28c11a198",
+      "skillPath": "skills/react-native-best-practices/references/audio/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    },
     "eas-update": {
       "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
       "computedHash": "e4b54b70ac607f3750f5518bed83bffee3c0d5a1195753058b84c0f42c21473a",
@@ -63,6 +77,13 @@
       "source": "ceorkm/mobile-app-ui-design",
       "sourceType": "github"
     },
+    "react-native-mmkv": {
+      "commit": "d774c5108c38ecf33dd9ecef5c55ee699ce268d0",
+      "computedHash": "2c4aa70d398128b901d7a98bfbee3c2fb265f6df6b5ae8a2189845158eb85574",
+      "skillPath": "skills/react-native-mmkv/SKILL.md",
+      "source": "margelo/react-native-skills",
+      "sourceType": "github"
+    },
     "react-native-skia": {
       "commit": "2b11ad44d295d6af3687c6b062474a50493fe41e",
       "computedHash": "30f989f627d842cc9fd04afe330954b31b1880656f567b705b828cf4e13dcbd8",
@@ -82,6 +103,20 @@
       "computedHash": "8f8e683976b5a99efaf9c0b11715013319e2ef2b9694ae5d6c517ae2ceedbc41",
       "skillPath": "skills-legacy/sentry-sdk-setup/SKILL.md",
       "source": "getsentry/sentry-for-ai",
+      "sourceType": "github"
+    },
+    "web-audio-api": {
+      "commit": "01e9d9bed1e54b7132df168b8182cf590d73b192",
+      "computedHash": "feb85f6d60198f6a3689f03eae1d2caeda7f8666e2ae348437cb5d191df766fa",
+      "skillPath": ".claude/skills/web-audio-api/SKILL.md",
+      "source": "software-mansion/react-native-audio-api",
+      "sourceType": "github"
+    },
+    "zustand-persist-state": {
+      "commit": "b7c539766d13859981cb98c257fd2f4300559200",
+      "computedHash": "58f4b9a7af1a81255541cadcc9d9764fdcdf5b8198173d2ff95916eff45ec8cb",
+      "skillPath": "skills/zustand-persist-state/SKILL.md",
+      "source": "bkjain655/agent-skills",
       "sourceType": "github"
     }
   },

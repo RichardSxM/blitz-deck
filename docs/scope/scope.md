@@ -25,7 +25,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 10 | Slam-In | Release 2 | in-progress |
 | 11 | Shot Clock | Release 2 | in-progress |
 | 12 | Hot Potato Bomb | Release 2 | in-progress |
-| 13 | Sound, music & haptics | Release 3 | planned |
+| 13 | Sound, music & haptics | Release 3 | in-progress |
 | 14 | Tutorial | Release 3 | planned |
 | 15 | Settings | Release 3 | planned |
 | 16 | Profile, XP & unlocks | Release 4 | planned |
@@ -198,10 +198,18 @@ spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules
 
 ## Release 3: Feel & onboarding
 
-### 13. Sound, music & haptics · needs a decision
+### 13. Sound, music & haptics · in-progress
 Punchy sound effects for every action, a neon arcade music loop, and haptic feedback tuned to big moments (chains, slams, the bomb, BLITZ!).
 **Done when:** every key action has sound and haptics; audio respects the silent switch and settings; and nothing stutters during play.
-- [ ] Design it (spec): `/architect sound, music & haptics`
+spec [0012](../specs/0012-sound-music-haptics/index.md) · code in `src/services/audio/`, `src/services/haptics.ts`, `src/stores/settingsStore.ts`, `src/ui/gallery/AudioPanel.tsx`, `assets/sounds/`
+- [x] Design it (spec): `/architect sound, music & haptics`
+- [ ] Build it: `/develop sound, music & haptics`
+  - [ ] Foundations: native installs, prefs store on MMKV, audio engine with both backends, haptics service, CC0 SFX with credits, dev audio panel, EAS dev build (AC-1, AC-6, AC-11, AC-15, AC-16, AC-18, AC-19). Code landed 2026-12-05; only the EAS dev build is left, held until the Music slice adds `modules/other-audio` so one build covers every native piece
+  - [ ] SFX and haptics in the match: cue map, on the beat director, chain pitch, bot mix, countdowns, fuse loop, UI cues, shortlist approved by ear (AC-2 to AC-5, AC-7, AC-8, AC-17)
+  - [ ] Music: iOS other audio module, menu and match loops, crossfade, match end stingers, ducking, screen reader gain, lifecycle (AC-9, AC-10, AC-12 to AC-14)
+  - [ ] Proof: iPhone perf run, Maestro audio flow, playtest in Expo Go and on a dev build (AC-20 to AC-22)
+- [ ] Verify it: `/check verify sound, music & haptics`
+- [ ] Test it: `/test sound, music & haptics`
 
 ### 14. Tutorial · needs a decision
 A short guided first match that teaches the basics, then chains, Slam-In, the clock and the bomb, one at a time.
