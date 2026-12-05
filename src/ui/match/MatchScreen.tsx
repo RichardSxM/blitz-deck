@@ -7,10 +7,12 @@
  */
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { MatchRunner } from '@/match/runner';
+import { BombBlast } from '@/render/effects/BombBlast';
+import { BombFlight } from '@/render/effects/BombFlight';
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { JankMonitor } from '@/render/effects/tier';
@@ -156,6 +158,9 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
   const fx = useEffects();
   /** The 4+ chain edge flash (spec 0007, AC-14): `ChainFeedback` drives it, the table draws it. */
   const edgeFlash = useSharedValue(0);
+  /** The bomb blast's table shake (spec 0011 AC-14), in design units: `BombBlast` drives it. */
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() * scale }] }));
 
   useMatchLifecycle(runner, onHome);
   useAimGuard();
@@ -169,8 +174,8 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
       <TableBackground theme={theme} gridShimmer={fx.gridShimmer} edgeFlash={edgeFlash} />
       <JankMonitor onStats={onJankStats} />
       <SafeAreaView style={styles.safe}>
-        <View
-          style={{ width: TABLE.width * scale, height: TABLE.height * scale }}
+        <Animated.View
+          style={[{ width: TABLE.width * scale, height: TABLE.height * scale }, shakeStyle]}
           testID="match-table"
         >
           <HudUnderlay />
@@ -187,13 +192,16 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           <PowerBanner runner={runner} />
           <TurnBanner />
           <ActionRow runner={runner} />
+          {/* Spec 0011 AC-10, AC-14: above the chips, so the token lands on them. */}
+          <BombFlight runner={runner} />
+          <BombBlast runner={runner} shake={shake} />
           <MatchEnd />
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
           <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />
           <PauseOverlay runner={runner} onQuit={onHome} />
           <ErrorPanel onNewMatch={() => runner.restart()} onHome={onHome} />
-        </View>
+        </Animated.View>
       </SafeAreaView>
     </View>
   );

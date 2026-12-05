@@ -578,6 +578,37 @@ export const bombFx = {
   digitSize: 24,
   /** The heat glow on your hand while you hold the bomb: its strongest opacity. */
   heatOpacity: 0.28,
+  /** The heat glow's lowest level, as a share of `heatOpacity` (the pulse's trough). */
+  heatFloor: 0.45,
+  /** The heat pulse's period: at a full fuse, and at 1 s left. It quickens in between. */
+  heatPulseMs: [1200, 300],
+
+  // Feel (spec 0011 AC-10 to AC-12, AC-14)
+  /** The token's flight from the discard (a light) or the old holder's chip (a pass). */
+  flightMs: 350,
+  /** The token's scale as it lands on a chip, settling to 1. */
+  landPop: 1.3,
+  /** The spark at the fuse's burning end, in design units. */
+  sparkSize: 6,
+  /** The urgent pulse: the token grows by this share as each second begins. */
+  pulseScale: 0.14,
+  /** The halo behind the token while urgent: its opacity at a second's end and start. */
+  urgentHalo: [0.1, 0.65],
+  /** The blast's sparks, as a share of the tier's `particleBudget` (WinBurst caps it). */
+  burstShare: 0.5,
+  /** The shockwave: how far past the token it reaches, its time and stroke. */
+  shockReach: 80,
+  shockMs: 450,
+  shockStroke: 4,
+  /** The white flash over the table: its peak opacity and total time (never over 120 ms). */
+  flashOpacity: 0.32,
+  flashMs: 120,
+  /** The table shake (only when the tier's `screenShake` is on): its size and time. */
+  shakePx: 6,
+  shakeMs: 250,
+  /** Reduce Motion: a static burst glyph at the holder that fades over this long. */
+  burstGlyphSize: 64,
+  burstGlyphMs: 700,
 } as const;
 
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */

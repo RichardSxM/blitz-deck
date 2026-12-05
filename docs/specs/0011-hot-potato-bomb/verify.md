@@ -53,10 +53,35 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 - [ ] Relaxed fuse: `relaxedClock` on the session setup puts 30000 and 50000 in `state.rules` → AC-8
 - [ ] Result line: `matchOver` stats `bombBlasts` for seat 0 → AC-15
 
+## Feel (build step 4) · added 2026-12-05
+
+### Commands
+
+- [ ] `npx jest src/render/effects/__tests__/bombFx.test.tsx` → the urgent pulse beats from `left % 1000` only while urgent and never under Reduce Motion; the halo is steady under Reduce Motion; the spark sits at the burning end; the heat period runs 1200 ms at a full fuse to 300 ms at 1 s left and never slows; the steady Reduce Motion glow rises as the fuse burns; bomb moments at their offsets; `bombSpot` matches the layout test's token box; a pass flies at once and a light waits for its offset, the receiver's token hidden until landing; no flight under Reduce Motion; a blast drops a flight in the air; the blast shows flash, ring, sparks within budget and one shake, or only the burst glyph under Reduce Motion; the flash is at most 120 ms → AC-10, AC-11, AC-12, AC-14
+- [ ] `npx jest src/ui/theme` → the DESIGN.md drift test passes with the new `bombFx` values → AC-14
+
+### UI / manual (development build, Blitz, high effects tier)
+
+- [ ] A rival lights the bomb → the token arcs from the discard to the receiver's chip after the Bomb card lands (about 350 ms) and pops in; nothing shows at the discard after → AC-10
+- [ ] Play a card while holding → the token arcs from your chip to the next one at once, beside the card flight; never two tokens on screen → AC-10
+- [ ] Watch any burning token → a cream spark rides the end of the fuse ring and walks back toward twelve o'clock → AC-10
+- [ ] Hold into the last 5 s → the token pulses once per second in step with the digits, a red halo beats behind it; at 0 the pulse stops before the blast → AC-11
+- [ ] Hold a fresh bomb, then watch your heat glow to the end → a slow breath near the start, clearly quicker in the last seconds → AC-12
+- [ ] Let a bomb blow on you, then on a rival → sparks and a red ring spread from the holder's token, a brief white flash (one per blast), the table shakes about a quarter second; then "BOOM! +4" and the cards fly in → AC-14
+- [ ] Pause mid fuse → the ring, spark, digits, pulse and heat beat all freeze; they pick up where they were on resume → AC-9, AC-11, AC-12
+- [ ] Turn Reduce Motion on, relaunch → no flight (the token just shows), no pulse (steady halo), no spark flicker, the heat glow steady and stronger as the fuse burns; the blast shows only a fading red burst glyph and the callout, no flash, no shake → AC-10, AC-11, AC-12, AC-14
+- [ ] Force the low effects tier (Design Gallery) → the blast throws fewer sparks and does not shake; the flash and ring still play → AC-14
+
+### Value sourcing checks
+
+- [ ] Flight points: from the discard (`PILES.discard`) for a light, else `bombSpot(seats, from)`; to `bombSpot(seats, to)` with the chip size measured on screen (try a short and a long rival name: the token lands on its corner both times) → AC-10
+- [ ] Pulse and heat timing: from `activeLeft` against `explodesAt` (the pause step above), not wall time → AC-11, AC-12
+- [ ] Blast sparks and shake: `particleBudget × burstShare` and `screenShake` from the current tier (the low tier step above) → AC-14
+
 ## Acceptance-criteria coverage
 
 - AC-4: covered by the bomb test steps and the value sourcing checks.
 - AC-5: covered by the parity, bomb report, arena suite and band table steps.
 - AC-6 to AC-10, AC-13, AC-15: covered by the Play it, plain commands, manual steps and value sourcing checks.
-- AC-11, AC-12, AC-14: the readable part (digits, plain heat glow, "BOOM! +n") is covered above; the pulse, quickening glow, burst, flash, shake and Reduce Motion come with the feel slice.
+- AC-11, AC-12, AC-14: the readable part is covered by Play it, plain; the pulse, quickening glow, spark, flight, burst, flash, shake and Reduce Motion by the Feel commands, manual steps and value sourcing checks.
 - AC-1 to AC-3 (engine, committed in 8d52bc1) and AC-16 to AC-18 (proof slice): steps to be added as those slices are verified or built.
