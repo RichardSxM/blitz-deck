@@ -78,10 +78,30 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 - [ ] Pulse and heat timing: from `activeLeft` against `explodesAt` (the pause step above), not wall time → AC-11, AC-12
 - [ ] Blast sparks and shake: `particleBudget × burstShare` and `screenShake` from the current tier (the low tier step above) → AC-14
 
+## Proof (build step 5) · added 2026-12-05
+
+### Commands
+
+- [ ] `npx jest src/match/__tests__/runnerBomb.test.ts` → a blast on you during your turn leaves an armed BLITZ! armed and the color picker open with the same pending card, while the 4 cards join your hand → AC-7
+- [ ] `maestro check-syntax e2e/bomb.yaml` → 0 errors → AC-16
+- [ ] On an EAS development build (new MacBook simulator, or a device): `maestro test e2e/bomb.yaml` → passes: `bomb-token-0` shows with 7 cards, then `bomb-digits`, then `callout-boom`, no `bomb-token` left, your chip reads 16 cards → AC-16
+
+### UI / manual
+
+- [ ] iPhone 11, `pnpm start:go:perf`, a 4 seat Blitz match with at least one light, two passes and one blast on you → `JankMonitor` shows under 1% janky frames → AC-17
+- [ ] Two Blitz matches at each difficulty on a phone, plus one with VoiceOver on → record in spec 0011 (Follow-up) whether 15 to 25 s feels right, whether the holder and the digits read at a glance, whether the blast feels big but not tiring, whether bots' bomb play feels believable, whether 30 to 50 s is enough with VoiceOver, and the verdict on a 2 seat Skip or frozen rival keeping the bomb on its holder → AC-18
+- [ ] Impeccable critique of the token, the heat glow and the blast on a simulator (deferred to the new MacBook, like specs 0009 and 0010) → build step 5
+
+### Value sourcing checks
+
+- [ ] Seed 21 in `e2e/bomb.yaml`: the rival lights the bomb on you about 3 s in with a 20.2 s fuse, and it blows on you at about 24 s. If the flow fails at the token or the count, rerun the seed scan in the harness (2 seats, Blitz, Normal, random character, you idle) before suspecting the app: a change to bot pacing or the deal moves every seed → AC-16
+
 ## Acceptance-criteria coverage
 
 - AC-4: covered by the bomb test steps and the value sourcing checks.
 - AC-5: covered by the parity, bomb report, arena suite and band table steps.
 - AC-6 to AC-10, AC-13, AC-15: covered by the Play it, plain commands, manual steps and value sourcing checks.
 - AC-11, AC-12, AC-14: the readable part is covered by Play it, plain; the pulse, quickening glow, spark, flight, burst, flash, shake and Reduce Motion by the Feel commands, manual steps and value sourcing checks.
-- AC-1 to AC-3 (engine, committed in 8d52bc1) and AC-16 to AC-18 (proof slice): steps to be added as those slices are verified or built.
+- AC-7: also covered by the Proof runner test (the color picker and BLITZ! through a blast).
+- AC-16 to AC-18: covered by the Proof commands and manual steps (the Maestro run, the jank run and the playtest need a dev build or the iPhone).
+- AC-1 to AC-3 (engine, committed in 8d52bc1): steps to be added when that slice is verified.

@@ -228,13 +228,13 @@ describe('the 5 second warning flag (spec 0011 AC-13)', () => {
 });
 
 describe('a blast on you closes nothing (spec 0011 AC-7)', () => {
-  it('an armed BLITZ! stays armed while the bomb draws into your hand', () => {
+  it('an armed BLITZ! and an open color picker stay as they were while the bomb draws into your hand', () => {
     let found = false;
     for (let seed = 1; seed <= 40 && !found; seed++) {
       const h = start({ seed });
-      // Your choose turn, holding a bomb that blows before your deadline.
+      // Your choose turn, holding a bomb that blows before your deadline, with a card to play.
       const ready = () => {
-        const v = h.store.getState().view;
+        const { view: v, hints } = h.store.getState();
         const at = v?.bomb?.explodesAt;
         return (
           v?.bomb?.holder === 0 &&
@@ -243,13 +243,16 @@ describe('a blast on you closes nothing (spec 0011 AC-7)', () => {
           v.turn.stage === 'choose' &&
           v.turn.deadline !== null &&
           at < v.turn.deadline &&
-          v.slamWindow === null
+          v.slamWindow === null &&
+          (hints?.playable.length ?? 0) > 0
         );
       };
       if (!advanceUntil(h, ready, 5)) continue;
       found = true;
       const hand = h.store.getState().view?.hand.length ?? 0;
-      h.store.setState({ blitzArmed: true });
+      // The picker as a tap on a playable Prism leaves it (the runner checks only playability).
+      const pending = h.store.getState().hints?.playable[0] ?? null;
+      h.store.setState({ blitzArmed: true, overlay: 'colorPicker', pendingPrism: pending });
       const explodesAt = h.store.getState().view?.bomb?.explodesAt ?? 0;
       h.sched.advance(explodesAt + INPUT_GRACE_MS - h.sched.now);
       const state = h.store.getState();
@@ -257,6 +260,8 @@ describe('a blast on you closes nothing (spec 0011 AC-7)', () => {
       expect(state.view?.hand.length).toBeGreaterThan(hand);
       expect(state.view?.current).toBe(0);
       expect(state.blitzArmed).toBe(true);
+      expect(state.overlay).toBe('colorPicker');
+      expect(state.pendingPrism).toBe(pending);
     }
     expect(found).toBe(true);
   });
