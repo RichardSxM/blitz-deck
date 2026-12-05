@@ -189,7 +189,7 @@ spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules
 - [x] Design it (spec): `/architect hot potato bomb`
 - [ ] Build it: `/develop hot potato bomb`
   - [x] Engine: light, pass, keep, blast, view fuse, rule tests, simulation (AC-1 to AC-3)
-  - [ ] Bots: bomb terms, arenas with the bomb pinned, bomb arena target (AC-4, AC-5)
+  - [x] Bots: bomb terms, think first while holding, hurry at a low fuse, arenas with the bomb pinned, bomb arena target (AC-4, AC-5)
   - [ ] Play it, plain: beats, blast beside play, drag hold, relaxed fuse, pause, plain token and digits, callouts and spoken lines, Blasts line (AC-6 to AC-10, AC-13, AC-15)
   - [ ] Feel: burning fuse and flight, urgent pulse, heat glow, blast burst, flash and shake, Reduce Motion, tokens (AC-11, AC-12, AC-14)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest with VoiceOver (AC-16 to AC-18)
