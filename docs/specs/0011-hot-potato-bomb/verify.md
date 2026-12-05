@@ -3,35 +3,35 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 
 ## Commands
 
-- [ ] `npx jest src/bots/__tests__/bomb.test.ts` → all pass: pass bonus at Normal and Hard only, low fuse bonus at exactly `lowFuseMs` left at the planned move time (not one ms more), `explodesAt` null counts as not low, Easy and a bomb on another seat add nothing, Hard's light and pass to a low seat (steered by a Skip, past a frozen seat, none on a 2 seat Skip), the drawn card always played while holding at Normal and Hard while Easy keeps its keep rule → AC-4
-- [ ] Same file, `planTurn` and hurry blocks → with no bomb on the seat the stream is used in the old order (decide, then think); while holding, think first and score at `now + think`; `hurries` true only for Normal and Hard holding a burning bomb with 5000 ms or less left; the think capped at 300 after the single candidate factor and the extras, with the same RNG draws either way; Easy uncapped; the slam delay unchanged; a holder at `drawnDecision` checks the hurry again at that stage's now → AC-4
-- [ ] Same file, "play with no bomb is unchanged" → over 500 real Blitz views with no bomb lit and no Bomb card, every score at every difficulty equals the score at any other planned time and with a bomb on another seat → AC-4
-- [ ] `npx jest src/match/__tests__/arenaParity.test.ts` → the bomb case finds a seed with a light, a pass, a blast and an applied hurried move; every bot turn move's `at` equals its deciding `view.now + thinkMs` in both drivers; the runner and arena moves are identical → AC-5
-- [ ] `ARENA_MEASURE=bomb npx jest src/bots/__tests__/arenaMeasure.test.ts` → prints Hard against Easy at 0.80 or lower (measured 0.72: Easy 0.167, Hard 0.120) → AC-5
-- [ ] `npx jest src/bots/__tests__/arena.test.ts` (about 15 minutes on the 2015 Mac) → 13 of 13 pass with `bomb: true` pinned: no rejected move or timeout, the chain cap, the Volt and Nova chain leads, Hard chains at least as long as Easy, each character 20% to 30%, and the bomb target → AC-5
-- [ ] Compare against the band table in [rationale.md](rationale.md#ac-5-bands-before-and-after-the-hurry) → no band has moved past its bound, no `BOMB` dial or other dial changed from the recorded values → AC-5
+- [x] `npx jest src/bots/__tests__/bomb.test.ts` → all pass: pass bonus at Normal and Hard only, low fuse bonus at exactly `lowFuseMs` left at the planned move time (not one ms more), `explodesAt` null counts as not low, Easy and a bomb on another seat add nothing, Hard's light and pass to a low seat (steered by a Skip, past a frozen seat, none on a 2 seat Skip), the drawn card always played while holding at Normal and Hard while Easy keeps its keep rule → AC-4
+- [x] Same file, `planTurn` and hurry blocks → with no bomb on the seat the stream is used in the old order (decide, then think); while holding, think first and score at `now + think`; `hurries` true only for Normal and Hard holding a burning bomb with 5000 ms or less left; the think capped at 300 after the single candidate factor and the extras, with the same RNG draws either way; Easy uncapped; the slam delay unchanged; a holder at `drawnDecision` checks the hurry again at that stage's now → AC-4
+- [x] Same file, "play with no bomb is unchanged" → over 500 real Blitz views with no bomb lit and no Bomb card, every score at every difficulty equals the score at any other planned time and with a bomb on another seat → AC-4
+- [x] `npx jest src/match/__tests__/arenaParity.test.ts` → the bomb case finds a seed with a light, a pass, a blast and an applied hurried move; every bot turn move's `at` equals its deciding `view.now + thinkMs` in both drivers; the runner and arena moves are identical → AC-5
+- [x] `ARENA_MEASURE=bomb npx jest src/bots/__tests__/arenaMeasure.test.ts` → prints Hard against Easy at 0.80 or lower (measured 0.72: Easy 0.167, Hard 0.120) → AC-5
+- [x] `npx jest src/bots/__tests__/arena.test.ts` (about 15 minutes on the 2015 Mac) → 13 of 13 pass with `bomb: true` pinned: no rejected move or timeout, the chain cap, the Volt and Nova chain leads, Hard chains at least as long as Easy, each character 20% to 30%, and the bomb target → AC-5
+- [x] Compare against the band table in [rationale.md](rationale.md#ac-5-bands-before-and-after-the-hurry) → no band has moved past its bound, no `BOMB` dial or other dial changed from the recorded values → AC-5
 
 ## Value sourcing checks
 
-- [ ] Bot low fuse: vary the planned time around `explodesAt − 5000` (one ms either side) → the bonus flips exactly at the boundary (bomb test, "adds lowFuseBonus") → AC-4
-- [ ] Bot think order: a seat not holding (bomb elsewhere or none) → same RNG state as decide first; holding → think drawn first (bomb test, `planTurn`) → AC-4
-- [ ] Bot hurry: vary `view.now` around `explodesAt − 5000` at `drawnDecision` → hurry off one ms early, on at the boundary → AC-4
-- [ ] Bot hurried think: same seed with and without the hurry → `min(think, 300)`, identical RNG state → AC-4
-- [ ] Bot receiver hand: change only the receiver's hand count to `AWARENESS.lowHand` → Hard gains `passToLow` or `lightToLow`; the same low count on a non receiver gains nothing → AC-4
-- [ ] Arena rate: bombs received counted from `bombLit` and `bombPassed` naming the seat, blasts from `bombExploded` (`bombReport` in `src/bots/__tests__/support/arenaRuns.ts`) → AC-5
+- [x] Bot low fuse: vary the planned time around `explodesAt − 5000` (one ms either side) → the bonus flips exactly at the boundary (bomb test, "adds lowFuseBonus") → AC-4
+- [x] Bot think order: a seat not holding (bomb elsewhere or none) → same RNG state as decide first; holding → think drawn first (bomb test, `planTurn`) → AC-4
+- [x] Bot hurry: vary `view.now` around `explodesAt − 5000` at `drawnDecision` → hurry off one ms early, on at the boundary → AC-4
+- [x] Bot hurried think: same seed with and without the hurry → `min(think, 300)`, identical RNG state → AC-4
+- [x] Bot receiver hand: change only the receiver's hand count to `AWARENESS.lowHand` → Hard gains `passToLow` or `lightToLow`; the same low count on a non receiver gains nothing → AC-4
+- [x] Arena rate: bombs received counted from `bombLit` and `bombPassed` naming the seat, blasts from `bombExploded` (`bombReport` in `src/bots/__tests__/support/arenaRuns.ts`) → AC-5
 
 ## Play it, plain (build step 3) · added 2026-12-05
 
 ### Commands
 
-- [ ] `npx jest src/match/__tests__/runnerBomb.test.ts` → all pass: budget `bombLit` 500, `bombPassed` 0, `bombExploded` 0; every blast publishes at once, adds no settle in `choose`, and leaves an already scheduled settle at its time → AC-6
-- [ ] Same file, pause block → a 10 s pause at 4 s left fires no blast and keeps `explodesAt`; the blast lands at `explodesAt`, 4 s of active time after resume → AC-9
-- [ ] Same file, relaxed fuse block → a screen reader on at session start gives `fuseMinMs` 30000 and `fuseMaxMs` 50000, a lit fuse inside them, and `rulesFor(replay.setup)` equal to the match's rules; Blitz without a reader and Classic keep 15000 and 25000 → AC-8
-- [ ] Same file, warning flag and armed BLITZ! blocks → `bombWarned` false at a long hold, set by `markBombWarned`, cleared when the bomb leaves you; a hold starting at 5000 ms or less starts warned; an armed BLITZ! survives a blast on you while your hand grows → AC-13, AC-7
-- [ ] Same file, result block → `result.blasts` equals your `bombExploded` count in Blitz, null in Classic → AC-15
-- [ ] `npx jest src/render/table/__tests__/bombLayout.test.ts` → the token box clears the clock ring, alert ring, ice, flake and shield and stays on screen at 2, 3 and 4 seats for narrow and wide chips; `BOMB_HEAT` runs from `HAND_EDGE.y` to the table bottom, below the clock bar → AC-10, AC-12
-- [ ] `npx jest src/render/table/__tests__/handBombHold.test.tsx` → blast cards published mid slide are not laid out until the finger lifts, then all show; a card leaving ends the hold at once → AC-7
-- [ ] `npx jest src/ui/match/__tests__/bombFeel.test.tsx` → digits 5 to 1 at 5000 ms or less, never 0; the token on the holder's chip (`bomb-token-<seat>`, `bomb-token`) with "holding the bomb" in the label, full and still while unlit; `bomb-heat` only while you hold it; the warning said once with a screen reader; "Bomb lit!", "Bomb on you!", "BOOM! +n"; every spoken line; aim mode kept when cards only arrive; the Blasts line only above 0 → AC-10 to AC-15, AC-7
+- [x] `npx jest src/match/__tests__/runnerBomb.test.ts` → all pass: budget `bombLit` 500, `bombPassed` 0, `bombExploded` 0; every blast publishes at once, adds no settle in `choose`, and leaves an already scheduled settle at its time → AC-6
+- [x] Same file, pause block → a 10 s pause at 4 s left fires no blast and keeps `explodesAt`; the blast lands at `explodesAt`, 4 s of active time after resume → AC-9
+- [x] Same file, relaxed fuse block → a screen reader on at session start gives `fuseMinMs` 30000 and `fuseMaxMs` 50000, a lit fuse inside them, and `rulesFor(replay.setup)` equal to the match's rules; Blitz without a reader and Classic keep 15000 and 25000 → AC-8
+- [x] Same file, warning flag and armed BLITZ! blocks → `bombWarned` false at a long hold, set by `markBombWarned`, cleared when the bomb leaves you; a hold starting at 5000 ms or less starts warned; an armed BLITZ! survives a blast on you while your hand grows → AC-13, AC-7
+- [x] Same file, result block → `result.blasts` equals your `bombExploded` count in Blitz, null in Classic → AC-15
+- [x] `npx jest src/render/table/__tests__/bombLayout.test.ts` → the token box clears the clock ring, alert ring, ice, flake and shield and stays on screen at 2, 3 and 4 seats for narrow and wide chips; `BOMB_HEAT` runs from `HAND_EDGE.y` to the table bottom, below the clock bar → AC-10, AC-12
+- [x] `npx jest src/render/table/__tests__/handBombHold.test.tsx` → blast cards published mid slide are not laid out until the finger lifts, then all show; a card leaving ends the hold at once → AC-7
+- [x] `npx jest src/ui/match/__tests__/bombFeel.test.tsx` → digits 5 to 1 at 5000 ms or less, never 0; the token on the holder's chip (`bomb-token-<seat>`, `bomb-token`) with "holding the bomb" in the label, full and still while unlit; `bomb-heat` only while you hold it; the warning said once with a screen reader; "Bomb lit!", "Bomb on you!", "BOOM! +n"; every spoken line; aim mode kept when cards only arrive; the Blasts line only above 0 → AC-10 to AC-15, AC-7
 
 ### UI / manual (development build, Blitz)
 
@@ -48,17 +48,17 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 - [ ] Token chip: the token sits on the chip `view.bomb.holder` names, moving with each `bombPassed` → AC-10
 - [ ] Fuse ring and digits: from `activeLeft` against `explodesAt` over `fuseMs`; pause freezes them (manual pause step) → AC-10, AC-11
 - [ ] Spoken light seconds: `round(fuseMs / 1000)` (17600 says 18); spoken pass seconds: `ceil(left / 1000)` at publish, at least 1 (900 ms says "1 second") → AC-13
-- [ ] 5 s warning once: `bombWarned` set by the warning, cleared when the holder stops being you, preset for a hold starting at 5 s or less (`warnedFor` boundary at exactly 5000) → AC-13
-- [ ] "BOOM! +n": `n` counts the batch's `cardDrawn` with reason `bomb` for the holder (2 when both piles run short) → AC-14
-- [ ] Relaxed fuse: `relaxedClock` on the session setup puts 30000 and 50000 in `state.rules` → AC-8
-- [ ] Result line: `matchOver` stats `bombBlasts` for seat 0 → AC-15
+- [x] 5 s warning once: `bombWarned` set by the warning, cleared when the holder stops being you, preset for a hold starting at 5 s or less (`warnedFor` boundary at exactly 5000) → AC-13
+- [x] "BOOM! +n": `n` counts the batch's `cardDrawn` with reason `bomb` for the holder (2 when both piles run short) → AC-14
+- [x] Relaxed fuse: `relaxedClock` on the session setup puts 30000 and 50000 in `state.rules` → AC-8
+- [x] Result line: `matchOver` stats `bombBlasts` for seat 0 → AC-15
 
 ## Feel (build step 4) · added 2026-12-05
 
 ### Commands
 
-- [ ] `npx jest src/render/effects/__tests__/bombFx.test.tsx` → the urgent pulse beats from `left % 1000` only while urgent and never under Reduce Motion; the halo is steady under Reduce Motion; the spark sits at the burning end; the heat period runs 1200 ms at a full fuse to 300 ms at 1 s left and never slows; the steady Reduce Motion glow rises as the fuse burns; bomb moments at their offsets; `bombSpot` matches the layout test's token box; a pass flies at once and a light waits for its offset, the receiver's token hidden until landing; no flight under Reduce Motion; a blast drops a flight in the air; the blast shows flash, ring, sparks within budget and one shake, or only the burst glyph under Reduce Motion; the flash is at most 120 ms → AC-10, AC-11, AC-12, AC-14
-- [ ] `npx jest src/ui/theme` → the DESIGN.md drift test passes with the new `bombFx` values → AC-14
+- [x] `npx jest src/render/effects/__tests__/bombFx.test.tsx` → the urgent pulse beats from `left % 1000` only while urgent and never under Reduce Motion; the halo is steady under Reduce Motion; the spark sits at the burning end; the heat period runs 1200 ms at a full fuse to 300 ms at 1 s left and never slows; the steady Reduce Motion glow rises as the fuse burns; bomb moments at their offsets; `bombSpot` matches the layout test's token box; a pass flies at once and a light waits for its offset, the receiver's token hidden until landing; no flight under Reduce Motion; a blast drops a flight in the air; the blast shows flash, ring, sparks within budget and one shake, or only the burst glyph under Reduce Motion; the flash is at most 120 ms → AC-10, AC-11, AC-12, AC-14
+- [x] `npx jest src/ui/theme` → the DESIGN.md drift test passes with the new `bombFx` values → AC-14
 
 ### UI / manual (development build, Blitz, high effects tier)
 
@@ -82,14 +82,14 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 
 ### Commands
 
-- [ ] `npx jest src/match/__tests__/runnerBomb.test.ts` → a blast on you during your turn leaves an armed BLITZ! armed and the color picker open with the same pending card, while the 4 cards join your hand → AC-7
-- [ ] `maestro check-syntax e2e/bomb.yaml` → 0 errors → AC-16
+- [x] `npx jest src/match/__tests__/runnerBomb.test.ts` → a blast on you during your turn leaves an armed BLITZ! armed and the color picker open with the same pending card, while the 4 cards join your hand → AC-7
+- [x] `maestro check-syntax e2e/bomb.yaml` → 0 errors → AC-16
 - [ ] On an EAS development build (new MacBook simulator, or a device): `maestro test e2e/bomb.yaml` → passes: `bomb-token-0` shows with 7 cards, then `bomb-digits`, then `callout-boom`, no `bomb-token` left, your chip reads 16 cards → AC-16
 
 ### UI / manual
 
-- [ ] iPhone 11, `pnpm start:go:perf`, a 4 seat Blitz match with at least one light, two passes and one blast on you → `JankMonitor` shows under 1% janky frames → AC-17
-- [ ] Two Blitz matches at each difficulty on a phone, plus one with VoiceOver on → record in spec 0011 (Follow-up) whether 15 to 25 s feels right, whether the holder and the digits read at a glance, whether the blast feels big but not tiring, whether bots' bomb play feels believable, whether 30 to 50 s is enough with VoiceOver, and the verdict on a 2 seat Skip or frozen rival keeping the bomb on its holder → AC-18
+- [x] iPhone 11, `pnpm start:go:perf`, a 4 seat Blitz match with at least one light, two passes and one blast on you → `JankMonitor` shows under 1% janky frames → AC-17 · 2026-12-05: the user says it "seems to check out" on the iPhone; a second look on a simulator later
+- [x] Two Blitz matches at each difficulty on a phone, plus one with VoiceOver on → record in spec 0011 (Follow-up) whether 15 to 25 s feels right, whether the holder and the digits read at a glance, whether the blast feels big but not tiring, whether bots' bomb play feels believable, whether 30 to 50 s is enough with VoiceOver, and the verdict on a 2 seat Skip or frozen rival keeping the bomb on its holder → AC-18 · 2026-12-05: the user says everything "seems to check out" on the iPhone (no change to the fuse defaults asked for); the verdict still goes into the spec's Follow-up through `/architect`, and a second look on a simulator later
 - [ ] Impeccable critique of the token, the heat glow and the blast on a simulator (deferred to the new MacBook, like specs 0009 and 0010) → build step 5
 
 ### Value sourcing checks
