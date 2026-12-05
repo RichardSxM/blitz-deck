@@ -2,13 +2,15 @@
  * `ChoiceChips` (spec 0006, AC-2, AC-9): a labeled row of radio chips, exactly one lit. Lit
  * chips glow in the Cyan tube with its dim fill; unlit chips rest in the Violet Edge tube.
  * Chips share the row's width, are at least 44 tall (growing with large text), and flare on
- * press through the same worklet as `Button`, except under Reduce Motion.
+ * press through the same worklet as `Button`, except under Reduce Motion. Changing the
+ * selection plays the row's `cue` (spec 0012 AC-17); tapping the lit chip plays nothing.
  */
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 
 import { GameText } from '@/ui/GameText';
+import { playPressCue, type PressCue } from '@/ui/pressCue';
 import { flareLevel, usePressFlare } from '@/ui/pressFlare';
 import { color, press, radius, size, space, useMotion, useScale } from '@/ui/theme';
 
@@ -30,6 +32,8 @@ export interface ChoiceChipsProps<T extends string | number> {
   testID?: string;
   /** Sits at the row's right, outside the radio group (the Home character tile, spec 0008). */
   trailing?: ReactNode;
+  /** The sound and haptic when the selection changes (spec 0012 AC-17). Defaults to `tap`. */
+  cue?: PressCue;
 }
 
 const LIT = { tube: color.card.b.base, fill: color.card.b.dim, label: color.card.b.base };
@@ -42,6 +46,7 @@ export function ChoiceChips<T extends string | number>({
   onChange,
   testID,
   trailing,
+  cue = 'tap',
 }: ChoiceChipsProps<T>) {
   const scale = useScale();
   return (
@@ -69,7 +74,11 @@ export function ChoiceChips<T extends string | number>({
               key={String(option.value)}
               option={option}
               lit={option.value === value}
-              onPress={() => onChange(option.value)}
+              onPress={() => {
+                if (option.value === value) return onChange(option.value);
+                playPressCue(cue);
+                onChange(option.value);
+              }}
             />
           ))}
         </View>

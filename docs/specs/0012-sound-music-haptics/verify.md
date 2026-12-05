@@ -25,6 +25,30 @@ _Steps derived from spec 0012 acceptance criteria. `/check verify` runs these; `
 - [ ] EAS development build (one build after the Music slice adds `modules/other-audio`)
 - [ ] Gallery `audio-backend` reads `webaudio`; switch music off, relaunch, still off → AC-1, AC-16 (and AC-21 once `e2e/audio.yaml` exists)
 
+## SFX and haptics in the match (slice 2)
+
+### Commands
+- [ ] `npx jest src/match/feedback/__tests__/cueMap.test.ts` → passes: all 32 event types mapped, the 7 silent ones return nothing, and every Cue table row gives its sound, gain, haptic and ducks flag → AC-2, AC-5 (Value sourcing: you or a bot from the event's seat field, the power file from `powerId`, `slam.ready` from `slamTwin(batch.view)`, the stinger from `matchOver.result`)
+- [ ] same file, chains: your 3 card chain gives `card.play` at 0, 90, 180 ms with rates 1, 2^(1/12), 2^(2/12), then `chain.3` with `heavy`; a bot's gives the same at 0.5 with no haptic; 15 links cap at rate 2; a compressed batch scales the link offsets → AC-3, AC-4, AC-5 (Value sourcing: link index, pitch, tier)
+- [ ] same file, draws: `draw` sounds per card with one `light` for you; `penalty`, `bomb`, `power`, `timeout` sound once per seat per batch at bot gain; `blitzPenalty` is silent → AC-2 (Value sourcing: which draw sounds)
+- [ ] same file, bomb: `bombLit` starts the fuse at the holder's gain, each `bombPassed` re-gains it from `to` (two passes in one batch give 1 then 0.5, never the final view), `bombExploded` and `matchOver` stop it → AC-8 (Value sourcing: fuse loop gain)
+- [ ] `npx jest src/match/feedback/__tests__/countdowns.test.ts` → passes: clock ticks at 3, 2, 1 s left only on your turn, bomb ticks at 5 to 1 s only while you hold it; none on a null deadline, null clock, pause or match over; paused time does not count → AC-7 (Value sourcing: clock ticks, bomb ticks)
+- [ ] `npx jest src/match/feedback/__tests__/director.test.ts` → passes: cues fire on their beat; a new generation and a pause both drop pending cues (never replayed after resume); a cue over 250 ms late is dropped; bot cues are detuned; the fuse stops on pause and restarts on resume and on sound back on; countdowns re-arm without repeating a second; "Too slow" plays `slam.thud` with `light` → AC-1, AC-3, AC-5, AC-7, AC-8 (Value sourcing: fire time, paused, generation, detune, `slam.thud` too slow)
+- [ ] `npx jest src/ui/__tests__/pressCue.test.tsx` → passes: `Button` taps with `tick`, Play plays `ui.go` with `medium`, disabled and `cue="none"` are silent, a chip taps only when the selection changes → AC-17 (Value sourcing: UI cue fires)
+- [ ] `pnpm check` → lint (no `match/` to `render/` import), Prettier and typecheck clean; `src/render/activeClock.ts` only re-exports `src/match/activeClock.ts` → AC-7
+
+### UI / manual (iPhone, Expo Go: `pnpm start:go`)
+- [ ] Play a 4 seat Blitz match → the deal, every card and every draw sounds as it lands on the table, not before or after → AC-3
+- [ ] Chain 3 cards yourself → each card rises in pitch, the stinger lands on the last card with a heavy buzz; a bot's chain is quieter and gives no buzz → AC-4, AC-5
+- [ ] Watch a bot play, block and draw → quieter than your own moves and slightly detuned; a bot's BLITZ!, slam or power is still full volume → AC-5
+- [ ] Let your shot clock run down → a tick and a tap at 3, 2, 1, then the buzzer with a warning buzz → AC-7
+- [ ] Hold the bomb → the fuse hisses loud while it is yours and quieter after you pass it; ticks at 5 to 1; the blast stops the fuse → AC-7, AC-8
+- [ ] Pause mid chain, wait, resume → no stale cues play on resume; the fuse comes back if the bomb is still lit → AC-3, AC-8 (Value sourcing: paused)
+- [ ] Sound off in the gallery mid match (or between matches) → silence and the fuse stops; sound back on with the bomb lit → the fuse returns → AC-1
+- [ ] Home: tap Play → `ui.go` with a medium buzz; change a chip → `ui.tap` with a tick; tap the already lit chip → nothing → AC-17
+- [ ] **By ear sign off**: listen to every cue in a match and in the gallery, approve the 37 file shortlist or name the ones to swap → AC-18 (closes slice 2)
+
 ## Acceptance-criteria coverage
 - AC-1 … settingsStore test, audioService test, manual sound/haptics/music steps · AC-6 … haptics test, cue buttons on the iPhone · AC-11 … backends test, introspect, silent switch and other music steps · AC-15 … audioService test · AC-16 … backends and audioService tests, `audio-backend` on the iPhone · AC-18 … credits test, cue buttons by ear (shortlist sign off closes with slice 2) · AC-19 … gallery test
-- AC-2 to AC-5, AC-7 to AC-10, AC-12 to AC-14, AC-17, AC-20 to AC-22 … later slices
+- AC-2 … cueMap test · AC-3 … cueMap and director tests, on the beat and pause steps · AC-4 … cueMap test, chain step · AC-5 … cueMap and director tests, bot steps · AC-7 … countdowns and director tests, clock and bomb steps · AC-8 … cueMap and director tests, bomb, pause and sound steps · AC-17 … pressCue test, Home steps · AC-18 … by ear sign off
+- AC-9, AC-10, AC-12 to AC-14, AC-20 to AC-22 … later slices

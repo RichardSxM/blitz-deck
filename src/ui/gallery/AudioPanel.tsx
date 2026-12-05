@@ -78,6 +78,8 @@ export function AudioPanel() {
             variant="secondary"
             label={id}
             testID={`cue-${id}`}
+            // The cue itself is the sound: no `ui.tap` on top of it.
+            cue="none"
             onPress={() => {
               playCue(id);
               const level = cueEntry(id).haptic;

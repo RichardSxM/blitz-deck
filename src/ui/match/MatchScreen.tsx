@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { startFeedback } from '@/match/feedback/director';
 import type { MatchRunner } from '@/match/runner';
 import { BombBlast } from '@/render/effects/BombBlast';
 import { BombFlight } from '@/render/effects/BombFlight';
@@ -164,6 +165,9 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
 
   useMatchLifecycle(runner, onHome);
   useAimGuard();
+
+  // Spec 0012 AC-3: sound and haptics subscribe before the runner starts, so they hear `dealt`.
+  useEffect(() => startFeedback(runner), [runner]);
 
   useEffect(() => {
     runner.start();

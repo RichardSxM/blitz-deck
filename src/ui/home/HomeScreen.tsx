@@ -177,6 +177,7 @@ function FirstScreen({ onPlay, onPickCharacter }: Required<HomeScreenProps>) {
         <Button
           variant="primary"
           label="Play"
+          cue="go"
           testID="play-button"
           onPress={() => onPlay(rivals + 1, difficulty, mode, character)}
         />
