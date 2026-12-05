@@ -4,6 +4,7 @@
 
 import { nextDeadline } from './deadline';
 import { callBlitz, expireBlitzWindows, timeBlitzWindows } from './rules/blitzCall';
+import { blast, timeBomb } from './rules/bomb';
 import { draw, keep, play } from './rules/classic';
 import { timeOut, timeTurn } from './rules/clock';
 import { cloneState, type Ctx } from './rules/context';
@@ -30,8 +31,9 @@ function settle(ctx: Ctx): ErrorCode | null {
   if (s.turn.stage !== 'awaitingSettle') return 'NOTHING_TO_SETTLE';
   if (ctx.at - s.now > s.rules.maxSettleMs) return 'SETTLE_TOO_LATE';
   s.turn.stage = s.turn.after;
-  // Shot Clock (#11) sets `turn.deadline`; the bomb (#12) will set `explodesAt` here.
+  // Shot Clock (#11) sets `turn.deadline`; the bomb (#12) sets `explodesAt` on a fresh light.
   timeTurn(ctx);
+  timeBomb(ctx);
   timeSlamWindow(ctx);
   timeBlitzWindows(ctx);
   return null;
@@ -49,6 +51,7 @@ function tick(ctx: Ctx): void {
   // 2. BLITZ! windows.
   expireBlitzWindows(ctx);
   // 3. Bomb blast (#12).
+  blast(ctx);
   // 4. Turn or draw decision timeout (#11).
   timeOut(ctx);
   // 5. Match cap.

@@ -3,6 +3,7 @@
 
 import { cardOf, isColor, needsColor } from '../cards';
 import type { Card, CardId, Color, DrawMove, ErrorCode, KeepMove, PlayMove } from '../types';
+import { lightOrPass } from './bomb';
 import { isChainShape } from './chains';
 import { emit, seatAfter, seatOf, topOf, type Ctx } from './context';
 import { endMatch } from './end';
@@ -110,7 +111,7 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
     s.activeColor = move.color;
     emit(ctx, { type: 'colorChosen', seat: seatIndex, color: move.color });
   }
-  // A Bomb keeps the color. Its twist effect is #12's (AC-24).
+  // A Bomb keeps the color. It lights or passes the bomb after the turn moves on (below).
 
   // Action effects, once per card (AC-5), so action sets stack (AC-19): k Skips skip k
   // seats, k Reverses flip k times (each a skip with 2 seats), k Draw 2s add 2k. Skips are
@@ -168,6 +169,12 @@ export function play(ctx: Ctx, move: PlayMove): ErrorCode | null {
   // Slam-In (#10, AC-22): a slammable top card leaves a window pending until `settle`.
   openPendingWindow(ctx, seatIndex);
   beginTurn(ctx, next);
+  // Hot Potato Bomb (#12, spec 0011 AC-1): reads the receiver after `beginTurn`.
+  lightOrPass(
+    ctx,
+    seatIndex,
+    move.cards.some((id) => cardOf(id).face === 'bomb'),
+  );
   return null;
 }
 

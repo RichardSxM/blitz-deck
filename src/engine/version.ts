@@ -9,5 +9,7 @@
  *    slam; a claim may carry `blitz`. Classic play is unchanged.
  * 5: #11 built the Shot Clock (spec 0010 AC-1): turn and drawn decision deadlines, timeouts,
  *    and the setup check that both clocks outlast the slam window. Classic play is unchanged.
+ * 6: #12 built the Hot Potato Bomb (spec 0011 AC-1): lighting, passing, the blast, the public
+ *    `fuseMs` in the view, and the fuse bounds setup check. Classic play is unchanged.
  */
-export const ENGINE_VERSION = 5;
+export const ENGINE_VERSION = 6;

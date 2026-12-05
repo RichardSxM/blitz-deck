@@ -126,10 +126,24 @@ describe('createMatch (AC-1)', () => {
     );
   });
 
-  it('refuses twists whose rules are not built yet', () => {
-    expect(() => createMatch({ seed: 1, rules: resolveRules('blitz') })).toThrow(/not built yet/);
-    expect(() =>
-      createMatch({ seed: 1, rules: resolveRules('classic', { twists: { bomb: true } }) }),
-    ).toThrow(/bomb \(#12, AC-24\)/);
+  it('accepts every twist once its rules are built (spec 0011 AC-1)', () => {
+    expect(() => createMatch({ seed: 1, rules: resolveRules('blitz') })).not.toThrow();
+    const { state } = createMatch({
+      seed: 1,
+      rules: resolveRules('classic', { twists: { bomb: true } }),
+    });
+    expect(allCards(state)).toHaveLength(106);
+  });
+
+  it('throws on bad fuse bounds (spec 0011 AC-1)', () => {
+    const fuse = (fuseMinMs: number, fuseMaxMs: number) => () =>
+      createMatch({ seed: 1, rules: resolveRules('blitz', { fuseMinMs, fuseMaxMs }) });
+    expect(fuse(0, 25000)).toThrow(RangeError);
+    expect(fuse(-1, 25000)).toThrow(RangeError);
+    expect(fuse(1.5, 25000)).toThrow(RangeError);
+    expect(fuse(15000, Number.NaN)).toThrow(RangeError);
+    expect(fuse(15000, 0)).toThrow(RangeError);
+    expect(fuse(25001, 25000)).toThrow(RangeError);
+    expect(fuse(20000, 20000)).not.toThrow();
   });
 });

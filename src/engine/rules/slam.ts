@@ -3,6 +3,7 @@
 // step 1), slam claims, the current seat's held move, and the resolution at close.
 
 import { cardOf } from '../cards';
+import { lightOrPass } from './bomb';
 import type { CardId, ErrorCode, Move, PlayerView, Seat, SlamMove } from '../types';
 import { cloneJson, emit, isSeat, seatAfter, seatOf, topOf, type Ctx } from './context';
 import { endMatch } from './end';
@@ -220,6 +221,8 @@ function winSlam(ctx: Ctx, slammer: Seat, card: CardId, blitz: boolean): void {
     return;
   }
   beginTurn(ctx, next);
+  // A winning slam by the holder passes the bomb (spec 0011 AC-1). A slammed card is never a Bomb.
+  lightOrPass(ctx, slammer, false);
 }
 
 /**

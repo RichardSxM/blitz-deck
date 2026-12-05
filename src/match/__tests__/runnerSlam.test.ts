@@ -24,9 +24,10 @@ function advanceTo(h: Harness, wall: number): void {
   if (wall > h.sched.now) h.sched.advance(wall - h.sched.now);
 }
 
+/** Your slam claims (bots may slam earlier in the match: only yours are under test). */
 function slamMoves(h: Harness): Extract<Move, { type: 'slam' }>[] {
   return (h.runner.replay()?.moves ?? []).filter(
-    (m): m is Extract<Move, { type: 'slam' }> => m.type === 'slam',
+    (m): m is Extract<Move, { type: 'slam' }> => m.type === 'slam' && m.seat === 0,
   );
 }
 

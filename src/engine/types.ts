@@ -358,7 +358,8 @@ export interface PlayerView {
   /** Only when it is this seat's. */
   heldMove: Move | null;
   blitzDeadlines: BlitzWindow[];
-  bomb: { holder: Seat; explodesAt: number | null } | null;
+  /** Public to every seat: the fuse is meant to be seen (spec 0011 AC-1). */
+  bomb: { holder: Seat; fuseMs: number; explodesAt: number | null } | null;
   result: Placing[] | null;
 }
 

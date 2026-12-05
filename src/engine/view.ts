@@ -59,7 +59,13 @@ export function view(state: MatchState, seat: Seat): PlayerView {
       : null,
     heldMove: held && 'seat' in held && held.seat === seat ? cloneJson(held) : null,
     blitzDeadlines: state.blitzWindows.map((w) => ({ ...w })),
-    bomb: state.bomb ? { holder: state.bomb.holder, explodesAt: state.bomb.explodesAt } : null,
+    bomb: state.bomb
+      ? {
+          holder: state.bomb.holder,
+          fuseMs: state.bomb.fuseMs,
+          explodesAt: state.bomb.explodesAt,
+        }
+      : null,
     result: state.result ? state.result.map((p) => ({ ...p })) : null,
   };
 }

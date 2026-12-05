@@ -2,6 +2,7 @@
 // the resolution at close, the twin helpers, and a seeded simulation with every built twist.
 
 import * as fc from 'fast-check';
+import { CARD_COUNT } from '../cards';
 
 import { apply } from '../apply';
 import { rotateCharacters } from '../characters';
@@ -503,7 +504,8 @@ describe('simulate with Slam-In (spec 0009 AC-4)', () => {
     let slamWins = 0;
     let claims = 0;
     let heldDropped = 0;
-    const marks = new Uint8Array(104);
+    // Every built twist includes the bomb since #12, so the deck is 106 cards (spec 0011 AC-1).
+    const marks = new Uint8Array(CARD_COUNT);
     for (let seed = 0; seed < 1000; seed++) {
       const seats = ([2, 3, 4] as const)[seed % 3] as 2 | 3 | 4;
       let winsThisWindow = 0;
@@ -528,7 +530,7 @@ describe('simulate with Slam-In (spec 0009 AC-4)', () => {
         state.drawPile.forEach(mark);
         state.discard.forEach(mark);
         for (const seat of state.seats) seat.hand.forEach(mark);
-        if (count !== 104 || !marks.every((m) => m === 1)) {
+        if (count !== CARD_COUNT || !marks.every((m) => m === 1)) {
           throw new Error(`seed ${seed}: cards not conserved after ${move.type}`);
         }
         const w = state.slamWindow;

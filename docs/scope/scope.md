@@ -188,7 +188,7 @@ A ticking bomb card enters play and passes between players. Whoever holds it whe
 spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules/bomb.ts`, `src/bots/policy.ts`, `src/bots/tuning.ts`, `src/match/runner.ts`, `src/ui/PlayerChip.tsx`, `src/render/table/Hand.tsx`
 - [x] Design it (spec): `/architect hot potato bomb`
 - [ ] Build it: `/develop hot potato bomb`
-  - [ ] Engine: light, pass, keep, blast, view fuse, rule tests, simulation (AC-1 to AC-3)
+  - [x] Engine: light, pass, keep, blast, view fuse, rule tests, simulation (AC-1 to AC-3)
   - [ ] Bots: bomb terms, arenas with the bomb pinned, bomb arena target (AC-4, AC-5)
   - [ ] Play it, plain: beats, blast beside play, drag hold, relaxed fuse, pause, plain token and digits, callouts and spoken lines, Blasts line (AC-6 to AC-10, AC-13, AC-15)
   - [ ] Feel: burning fuse and flight, urgent pulse, heat glow, blast burst, flash and shake, Reduce Motion, tokens (AC-11, AC-12, AC-14)

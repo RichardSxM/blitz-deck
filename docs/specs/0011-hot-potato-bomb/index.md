@@ -1,7 +1,7 @@
 # 0011. Hot Potato Bomb: a burning token on the holder's chip, digits in the last 5 seconds, a big blast at the holder
 
 **Date**: 2026-12-05
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

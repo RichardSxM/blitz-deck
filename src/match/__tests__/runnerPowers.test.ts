@@ -4,8 +4,8 @@
 import { resolveCharacters } from '../characters';
 import { makeHarness, playToFullMeter } from './support/harness';
 
-/** Seed 2 fills your meter with the greedy chain player (found by probing seeds 1 to 8). */
-const SEED = 2;
+/** Seed 3 fills your meter with the greedy chain player (found by probing seeds 1 to 3 once the 106 card Blitz deck landed, spec 0011). */
+const SEED = 3;
 
 describe('characters per session (AC-8, AC-11)', () => {
   it('resolves from the seed, carries pick and result in setup, and re-resolves on restart', () => {

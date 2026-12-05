@@ -14,7 +14,11 @@ function untilChainTurn(h: Harness): boolean {
     const { view: v, chainMap } = h.store.getState();
     return (
       v?.phase === 'over' ||
-      (v?.current === 0 && v.turn.stage === 'choose' && (chainMap?.starters.length ?? 0) > 0)
+      (v?.current === 0 &&
+        v.turn.stage === 'choose' &&
+        // An open slam window would hold the chain (spec 0009).
+        v.slamWindow === null &&
+        (chainMap?.starters.length ?? 0) > 0)
     );
   };
   // Draw instead of playing so the hand grows and a chain turns up within a few turns.
@@ -51,14 +55,15 @@ describe('modes (AC-3)', () => {
     blitz.runner.start();
     const bv = blitz.store.getState().view;
     expect(blitz.store.getState().mode).toBe('blitz');
-    // Spec 0009 AC-1 and spec 0010 AC-1: Slam-In and the Shot Clock join Blitz once built.
-    expect(bv?.rules.twists).toMatchObject({
+    // Spec 0009 AC-1, spec 0010 AC-1 and spec 0011 AC-1: Slam-In, the Shot Clock and the
+    // bomb join Blitz once built.
+    expect(bv?.rules.twists).toEqual({
       chains: true,
       meter: true,
       slamIn: true,
       shotClock: true,
+      bomb: true,
     });
-    expect(bv?.rules.twists).toMatchObject({ bomb: false });
     // Spec 0008 AC-8: Blitz seats get characters, one each, all different.
     const ids = bv?.seats.map((s) => s.characterId) ?? [];
     expect(ids.every((id) => id !== null)).toBe(true);
@@ -243,9 +248,15 @@ describe('BLITZ! with chains (AC-11)', () => {
     const v = h.store.getState().view;
     expect(v?.hand).toHaveLength(1);
     expect(v?.calledBlitz).toBe(true);
-    // Safe: no BLITZ! window stays open on you, so no penalty can follow.
+    // Safe: no BLITZ! window stays open on you, so no BLITZ! penalty can follow.
+    expect(h.store.getState().view?.blitzDeadlines.some((w) => w.seat === 0)).toBe(false);
+    const from = h.batches.length;
     h.sched.advance(5_000);
-    expect(h.store.getState().view?.penalty ?? null).toBeNull();
+    const missed = h.batches
+      .slice(from)
+      .flatMap((b) => b.events)
+      .some((e) => e.type === 'blitzMissed' && e.seat === 0);
+    expect(missed).toBe(false);
     expect(h.reports).toEqual([]);
   });
 

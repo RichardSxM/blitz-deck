@@ -66,6 +66,19 @@ function assertValidSetup(setup: Setup): void {
   if (!(rules.turnMs > rules.slamWindowMs) || !(rules.drawDecisionMs > rules.slamWindowMs)) {
     throw new RangeError('createMatch: turnMs and drawDecisionMs must be above slamWindowMs');
   }
+  // Hot Potato Bomb (spec 0011 AC-1): the fuse is drawn from [fuseMinMs, fuseMaxMs].
+  const { fuseMinMs, fuseMaxMs } = rules;
+  if (
+    !Number.isInteger(fuseMinMs) ||
+    fuseMinMs < 1 ||
+    !Number.isInteger(fuseMaxMs) ||
+    fuseMaxMs < 1
+  ) {
+    throw new RangeError('createMatch: fuseMinMs and fuseMaxMs must be positive integers');
+  }
+  if (fuseMinMs > fuseMaxMs) {
+    throw new RangeError('createMatch: fuseMinMs must not be above fuseMaxMs');
+  }
   const unbuilt = unbuiltTwists(rules);
   if (unbuilt.length > 0) {
     const list = unbuilt.map((t) => `${t.twist} (${t.feature}, ${t.acs})`).join(', ');
