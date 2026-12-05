@@ -40,6 +40,7 @@ import {
   type TypeVariant,
 } from '@/ui/theme';
 
+import { AudioPanel } from './AudioPanel';
 import { JankMeter } from './JankMeter';
 import { SkiaTypeSample } from './SkiaTypeSample';
 import { StressScene } from './StressScene';
@@ -426,6 +427,10 @@ function GalleryBody({
 
           <Panel title="Choices" testID="gallery-panel-choices">
             <Choices />
+          </Panel>
+
+          <Panel title="Audio" testID="gallery-panel-audio">
+            <AudioPanel />
           </Panel>
 
           <Panel title="Players" testID="gallery-panel-players">

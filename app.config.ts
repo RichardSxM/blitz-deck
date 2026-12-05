@@ -88,6 +88,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     [
+      // Spec 0012 (Security model): playback only. No background audio, no Android foreground
+      // service and no permissions, so the build adds no usage strings. expo-audio's own plugin
+      // is left out on purpose: playback needs none of it, and it would add a microphone string.
+      'react-native-audio-api',
+      { iosBackgroundMode: false, androidForegroundService: false, androidPermissions: [] },
+    ],
+    [
       '@sentry/react-native/expo',
       {
         url: 'https://sentry.io/',

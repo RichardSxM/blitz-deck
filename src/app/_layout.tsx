@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { bakeGlowSprites } from '@/render/effects/glowSprites';
 import { glowSpriteStore } from '@/render/effects/glowStore';
+import { startAudio } from '@/services/audio';
 import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
 import { ThemeProvider, themes, useStore } from '@/ui/theme';
@@ -40,7 +41,10 @@ function RootLayout() {
   const ready = (fonts.ready && baked && readerKnown) || timedOut;
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+    if (!ready) return;
+    SplashScreen.hideAsync().catch(() => undefined);
+    // Spec 0012 AC-20: SFX decode after the splash and never gate play. Always resolves.
+    void startAudio();
   }, [ready]);
 
   if (!ready) return null;

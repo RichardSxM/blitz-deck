@@ -40,6 +40,11 @@ interface CommonProps {
   selected?: boolean;
   /** Overrides the pulse. By default only `blitz` pulses, and only while enabled. */
   pulse?: boolean;
+  /**
+   * `switch` makes it an on/off toggle (spec 0012 AC-19; Settings #15 reuses it): `selected`
+   * is the on state, reported to screen readers as `checked`.
+   */
+  role?: 'button' | 'switch';
 }
 
 type ButtonProps =
@@ -61,6 +66,7 @@ const DISABLED_OPACITY = 0.4;
 
 export function Button(props: ButtonProps) {
   const { variant, onPress, disabled = false, testID, icon, selected = false } = props;
+  const role = props.role ?? 'button';
   const scale = useScale();
   const motion = useMotion();
   const tube = TUBES[variant];
@@ -103,9 +109,11 @@ export function Button(props: ButtonProps) {
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ disabled, selected }}
+      accessibilityState={
+        role === 'switch' ? { disabled, checked: selected } : { disabled, selected }
+      }
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={onPress}

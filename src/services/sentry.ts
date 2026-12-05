@@ -73,6 +73,12 @@ export function addBreadcrumb(category: string, message: string, data?: Record<s
   Sentry.addBreadcrumb({ category, message, data, level: 'info' });
 }
 
+/** Sends a short warning message (spec 0012 AC-15: `audio.unavailable`, once a session). */
+export function captureWarning(message: string): void {
+  Sentry.captureMessage(message, 'warning');
+  if (__DEV__) console.warn(`[warning] ${message}`);
+}
+
 /** Sends a handled test error. Used by the scaffold check (spec 0001, "Scaffold must prove"). */
 export function sendTestError(): string | undefined {
   return Sentry.captureException(new Error('Blitz Deck scaffold test error'));
