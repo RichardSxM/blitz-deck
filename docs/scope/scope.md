@@ -217,7 +217,7 @@ A short guided first match that teaches the basics, then chains, Slam-In, the cl
 spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built by #15)
 - [x] Design it (spec): `/architect tutorial`
 - [ ] Build it: `/develop tutorial`
-  - [ ] Engine and runner: `deal`, scripted bots, `drill` sessions, `hold` (AC-1 to AC-3a)
+  - [x] Engine and runner: `deal`, scripted bots, `drill` sessions, `hold` (AC-1 to AC-3a)
   - [ ] Basics on your iPhone, plain: director, gate, progress store, `/tutorial` route, bubble, Play routing, old tests kept green (AC-4 to AC-6, AC-9 to AC-12, AC-20)
   - [ ] Spotlight, Skip and leave: tokens, dim cutout, skip confirm, pause variant, breadcrumbs (AC-8, AC-13, AC-14, AC-18)
   - [ ] Twist drills, replay and the ending: chains, slam, clock, bomb, retries, screen reader, `tutorial.step` cue, How to play list, headless suite with the 160 s budget (AC-7, AC-12, AC-15 to AC-17, AC-19)

@@ -116,6 +116,16 @@ export interface MatchStoreState {
    * starts at `BOMB_DIGITS_MS` or less.
    */
   bombWarned: boolean;
+  /**
+   * Spec 0013 AC-3a: the runner is held (a tutorial line is showing). Active time is frozen and
+   * `clock.pausedAtMs` carries the hold's start, but input stays live and nothing else changes.
+   */
+  onHold: boolean;
+  /**
+   * Spec 0013 AC-3: this session's clocks are relaxed for a screen reader (spec 0010 AC-7), so
+   * the tutorial director reads the same answer the runner used.
+   */
+  relaxedClock: boolean;
 }
 
 export const initialMatchState: MatchStoreState = {
@@ -136,6 +146,8 @@ export const initialMatchState: MatchStoreState = {
   held: null,
   clock: null,
   bombWarned: false,
+  onHold: false,
+  relaxedClock: false,
 };
 
 export type MatchStoreApi = StoreApi<MatchStoreState>;
