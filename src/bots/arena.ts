@@ -34,16 +34,15 @@ import type {
   EngineEvent,
   MatchState,
   Move,
-  Policy,
   PlayerView,
   RngState,
   Seat,
   SeatMove,
   Twists,
 } from '../engine';
-import { candidates, isActionSet, isAnyWild, isAttack, isNumberChain } from './policy';
+import { candidates, isActionSet, isAnyWild, isAttack, isNumberChain, planTurn } from './policy';
 import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from './queue';
-import type { SkillDials } from './types';
+import type { BotPolicy, SkillDials } from './types';
 
 /** Style counters for one seat (AC-12), counted from its view before each move and the move. */
 export interface SeatStyleStats {
@@ -77,8 +76,8 @@ export interface ArenaOptions {
   seed: number;
   seats: 2 | 3 | 4;
   /** One per seat. */
-  seatPolicies: readonly Policy[];
-  /** Think time for a seat's turn move, drawn right after its decision. */
+  seatPolicies: readonly BotPolicy[];
+  /** Think time for a seat's turn move, drawn right after its decision (first with the bomb). */
   think: (seat: Seat, view: PlayerView, rng: RngState) => number;
   /** A late BLITZ! delay after the settle that opened the seat's window, or null for none. */
   lateCall: (seat: Seat, rng: RngState) => number | null;
@@ -286,9 +285,10 @@ export function playArena(o: ArenaOptions): ArenaResult {
     if (seat === slammer) return;
     const rng = rngs[seat] as RngState;
     const v = view(state, seat);
-    const intent = (o.seatPolicies[seat] as Policy)(v, rng);
-    if (!intent) fail(`seat ${seat} passed on its own turn`);
-    const move = { ...intent, at: at + o.think(seat, v, rng) } as SeatMove;
+    const think = (pv: PlayerView, r: RngState) => o.think(seat, pv, r);
+    const plan = planTurn(o.seatPolicies[seat] as BotPolicy, think, v, rng);
+    if (!plan) return fail(`seat ${seat} passed on its own turn`);
+    const move = { ...plan.intent, at: at + plan.thinkMs } as SeatMove;
     count(stats[seat] as SeatStyleStats, v, move);
     countChains(stats[seat] as SeatStyleStats, v, move, o.seatSkills?.[seat]);
     enqueue({ kind: 'turn', move, turn: state.turnCount });

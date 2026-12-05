@@ -3,7 +3,7 @@
 // match store and pushes filtered event batches to the timeline, sending `settle` when each
 // batch's presentation budget elapses. Truth lives only here (Key invariants).
 
-import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '@/bots/policy';
+import { botThinkMs, lateCallDelay, makeBotPolicy, planTurn, slamDelay } from '@/bots/policy';
 import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from '@/bots/queue';
 import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
 import type { BotId, Difficulty } from '@/bots/types';
@@ -969,13 +969,13 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const id = lineup?.[seat - 1];
     if (!policy || !id) throw new Error(`no bot for seat ${seat}`);
     const v = view(s.state, seat);
-    const intent = policy(v, rng);
-    if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
-    // The think time comes from the same stream, right after the decision (AC-10).
-    const moveAt = at + botThinkMs(id, difficulty, v, rng);
+    // The think time comes from the same stream, right after the decision (AC-10), or first
+    // while the bot holds the bomb (spec 0011 AC-4).
+    const plan = planTurn(policy, (pv, r) => botThinkMs(id, difficulty, pv, r), v, rng);
+    if (!plan) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
     enqueueBot(s, {
       kind: 'turn',
-      move: { ...intent, at: moveAt } as SeatMove,
+      move: { ...plan.intent, at: at + plan.thinkMs } as SeatMove,
       turn: s.state.turnCount,
     });
   }

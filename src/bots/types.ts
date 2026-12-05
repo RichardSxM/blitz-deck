@@ -1,6 +1,12 @@
 // Bot types (spec 0005, Data model sketch). Plain JSON, like the engine's.
 
-import type { CharacterId } from '../engine';
+import type { CharacterId, MoveIntent, PlayerView, RngState } from '../engine';
+
+/**
+ * An engine `Policy` that may also take the move's planned time (spec 0011 AC-4): `view.now`
+ * plus the think delay already rolled for this decision. Without it, `view.now`.
+ */
+export type BotPolicy = (view: PlayerView, rng: RngState, moveAt?: number) => MoveIntent | null;
 
 export type BotId = 'volt' | 'nova' | 'pixel';
 export type Personality = 'aggressive' | 'cautious' | 'chaotic';
