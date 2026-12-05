@@ -1,0 +1,66 @@
+# Audio prefs survive a relaunch (spec 0012: AC-1, AC-16, AC-19, AC-21). Open the design
+# gallery, check the Audio panel runs the Web Audio backend, switch music off, relaunch the app
+# without clearing state, and find music still off (saved in MMKV under `prefs.audio`).
+#
+# Dev build only: Expo Go runs the expo-audio backend and has no MMKV, so `audio-backend` reads
+# `expoaudio` there and the toggle resets on reload (AC-1, AC-16). Written in build task 4; run
+# it once a dev build can be installed (the same as slam.yaml and bomb.yaml).
+#
+# The toggles are Buttons with role `switch` that report their on state as `checked` (AC-19).
+#
+#   maestro test e2e/audio.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - audio
+---
+# Start from the defaults: every pref on (AC-1).
+- launchApp:
+    clearState: true
+- tapOn:
+    id: open-design-gallery
+- assertVisible:
+    id: design-gallery
+
+# The dev build picks Web Audio (AC-16).
+- scrollUntilVisible:
+    element:
+      id: audio-music-toggle
+    direction: DOWN
+    centerElement: true
+- extendedWaitUntil:
+    visible:
+      id: audio-backend
+      text: webaudio
+    timeout: 5000
+- assertVisible:
+    id: audio-music-toggle
+    checked: true
+
+# Music off takes effect at once (AC-1).
+- tapOn:
+    id: audio-music-toggle
+- assertVisible:
+    id: audio-music-toggle
+    checked: false
+
+# Relaunch without clearing state: the saved pref comes back (AC-1, AC-21).
+- launchApp:
+    clearState: false
+    stopApp: true
+- tapOn:
+    id: open-design-gallery
+- scrollUntilVisible:
+    element:
+      id: audio-music-toggle
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: audio-music-toggle
+    checked: false
+# Sound and haptics were never touched, so they are still on.
+- assertVisible:
+    id: audio-sound-toggle
+    checked: true
+- assertVisible:
+    id: audio-haptics-toggle
+    checked: true

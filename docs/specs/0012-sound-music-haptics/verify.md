@@ -67,8 +67,24 @@ _Steps derived from spec 0012 acceptance criteria. `/check verify` runs these; `
 - [ ] Background mid match → silence; return → it resumes; a phone call pauses it and it resumes after → AC-14
 - [ ] Music off, wait 3 s on Home, tap a button → the tap sounds with no lag → AC-14
 
+## Proof (slice 4)
+
+### Commands
+- [ ] `maestro check-syntax e2e/audio.yaml` → 0 errors → AC-21
+- [ ] `pnpm check` → lint, Prettier and typecheck pass
+
+### UI / manual (iPhone, Expo Go: `pnpm start:go:perf`)
+- [ ] Wait about a second on Home after the splash (SFX decode), open setup (match loop decode), then play a 4 seat Blitz match with sound, music and haptics on, with at least one 4 card chain and one blast → `JankMonitor` under 1% janky frames → AC-20 (Expo Go part)
+- [ ] **Playtest**: play matches with everything on → cues land on the motion, chains rise in pitch, bots sit behind your moves, big moments hit, haptic levels feel distinct, the silent switch mutes, your own music keeps playing with the menu loop silent → AC-22 (Expo Go part; ducking is skipped in Go)
+
+### Owed to a dev build (new MacBook)
+- [ ] EAS dev build (held 2026-12-05: the simulator build was not started, to keep the free quota; the Swift module compile is still unproven)
+- [ ] Same perf run on the Web Audio backend → under 1% janky frames → AC-20 (dev build part)
+- [ ] `maestro test e2e/audio.yaml` → backend reads `webaudio`, music off survives a relaunch, sound and haptics still on → AC-1, AC-16, AC-21
+- [ ] Playtest again → ducking audible, pitch steps, the other audio module holds the menu loop while Apple Music plays → AC-10, AC-12, AC-22 (dev build part)
+
 ## Acceptance-criteria coverage
 - AC-1 … settingsStore test, audioService test, manual sound/haptics/music steps · AC-6 … haptics test, cue buttons on the iPhone · AC-11 … backends test, introspect, silent switch and other music steps · AC-15 … audioService test · AC-16 … backends and audioService tests, `audio-backend` on the iPhone · AC-18 … credits test, cue buttons by ear (shortlist sign off closes with slice 2) · AC-19 … gallery test
 - AC-2 … cueMap test · AC-3 … cueMap and director tests, on the beat and pause steps · AC-4 … cueMap test, chain step · AC-5 … cueMap and director tests, bot steps · AC-7 … countdowns and director tests, clock and bomb steps · AC-8 … cueMap and director tests, bomb, pause and sound steps · AC-17 … pressCue test, Home steps · AC-18 … by ear sign off
 - AC-9 … music test, scene and seam steps · AC-10 … music test, Apple Music step · AC-12 … music and backends tests, big moment step · AC-13 … music and screenReader tests, VoiceOver step · AC-14 … music and backends tests, background, call and idle steps
-- AC-20 to AC-22 … later slices
+- AC-20 … Expo Go perf run, dev build perf run · AC-21 … `e2e/audio.yaml` (syntax now, run on a dev build) · AC-22 … Expo Go playtest, dev build playtest
