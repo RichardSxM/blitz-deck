@@ -46,7 +46,7 @@ _Steps derived from spec 0012 acceptance criteria. `/check verify` runs these; `
 - [ ] Pause mid chain, wait, resume → no stale cues play on resume; the fuse comes back if the bomb is still lit → AC-3, AC-8 (Value sourcing: paused)
 - [ ] Sound off in the gallery mid match (or between matches) → silence and the fuse stops; sound back on with the bomb lit → the fuse returns → AC-1
 - [ ] Home: tap Play → `ui.go` with a medium buzz; change a chip → `ui.tap` with a tick; tap the already lit chip → nothing → AC-17
-- [ ] **By ear sign off**: listen to every cue in a match and in the gallery, approve the 37 file shortlist or name the ones to swap → AC-18 (closes slice 2)
+- [x] **By ear sign off**: listen to every cue in a match and in the gallery, approve the 37 file shortlist or name the ones to swap → AC-18 (closes slice 2). Approved 2026-12-05: the in house synth set (`scripts/synth-sfx.py`) replaced the Kenney shortlist; you may retune cues later
 
 ## Acceptance-criteria coverage
 - AC-1 … settingsStore test, audioService test, manual sound/haptics/music steps · AC-6 … haptics test, cue buttons on the iPhone · AC-11 … backends test, introspect, silent switch and other music steps · AC-15 … audioService test · AC-16 … backends and audioService tests, `audio-backend` on the iPhone · AC-18 … credits test, cue buttons by ear (shortlist sign off closes with slice 2) · AC-19 … gallery test

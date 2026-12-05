@@ -205,7 +205,7 @@ spec [0012](../specs/0012-sound-music-haptics/index.md) · code in `src/services
 - [x] Design it (spec): `/architect sound, music & haptics`
 - [ ] Build it: `/develop sound, music & haptics`
   - [ ] Foundations: native installs, prefs store on MMKV, audio engine with both backends, haptics service, CC0 SFX with credits, dev audio panel, EAS dev build (AC-1, AC-6, AC-11, AC-15, AC-16, AC-18, AC-19). Code landed 2026-12-05; only the EAS dev build is left, held until the Music slice adds `modules/other-audio` so one build covers every native piece
-  - [ ] SFX and haptics in the match: cue map, on the beat director, chain pitch, bot mix, countdowns, fuse loop, UI cues, shortlist approved by ear (AC-2 to AC-5, AC-7, AC-8, AC-17). Code landed 2026-12-05; only your by ear sign off on the SFX shortlist in Expo Go is left
+  - [x] SFX and haptics in the match: cue map, on the beat director, chain pitch, bot mix, countdowns, fuse loop, UI cues, shortlist approved by ear (AC-2 to AC-5, AC-7, AC-8, AC-17). Code landed 2026-12-05; the in house synth set was approved by ear 2026-12-05 (may be retuned later)
   - [ ] Music: iOS other audio module, menu and match loops, crossfade, match end stingers, ducking, screen reader gain, lifecycle (AC-9, AC-10, AC-12 to AC-14)
   - [ ] Proof: iPhone perf run, Maestro audio flow, playtest in Expo Go and on a dev build (AC-20 to AC-22)
 - [ ] Verify it: `/check verify sound, music & haptics`
