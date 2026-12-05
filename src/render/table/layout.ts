@@ -4,7 +4,7 @@
  * tuned in the gallery and on device.
  */
 import { cardOf, COLORS, type CardId } from '@/engine';
-import { hand as handTokens, size } from '@/ui/theme';
+import { bombFx, hand as handTokens, size } from '@/ui/theme';
 
 export interface Point {
   x: number;
@@ -92,6 +92,58 @@ export const YOUR_METER = { x: 228, y: ACTION_ROW.top + 20 } as const;
 export const CLOCK_BAR = { x: 12, y: 603, width: TABLE.width - 24 } as const;
 /** Your hand's top edge, where your ice forms (spec 0008, AC-15). */
 export const HAND_EDGE = { y: 612, side: 12, height: 12 } as const;
+/**
+ * Your heat glow while you hold the bomb (spec 0011 AC-12): from `HAND_EDGE.y` down to the bottom
+ * of the hand zone (the table's bottom, inside the safe area), behind your cards. It starts below
+ * `CLOCK_BAR`, so the two never meet.
+ */
+export const BOMB_HEAT = {
+  x: 0,
+  y: HAND_EDGE.y,
+  width: TABLE.width,
+  height: TABLE.height - HAND_EDGE.y,
+} as const;
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * A rival chip's box for a chip `width` wide and `height` tall: centered under the seat's fan,
+ * `SEAT_CHIP.gap` below it (as `Opponents` lays it out).
+ */
+export function rivalChipBox(seats: number, seat: number, width: number, height: number): Box {
+  const at = seatAnchor(seats, seat);
+  const top = at.y + SM.height / 2 + SEAT_CHIP.gap;
+  return { left: at.x - width / 2, top, right: at.x + width / 2, bottom: top + height };
+}
+
+/** Your chip's box for a chip `width` wide and `height` tall, in the action row. */
+export function yourChipBox(width: number, height: number): Box {
+  const top = ACTION_ROW.top + 16;
+  return { left: ACTION_ROW.side, top, right: ACTION_ROW.side + width, bottom: top + height };
+}
+
+/**
+ * The bomb token over a chip (spec 0011 AC-10): its right edge a quarter token past the chip's
+ * right edge, its bottom `bombFx.tokenLift` above the chip's top, so it clears the clock ring,
+ * the stack alert ring and the frozen and shielded marks. Offsets from the chip's own box, as
+ * `PlayerChip` draws it.
+ */
+export const BOMB_TOKEN = {
+  size: bombFx.tokenSize,
+  right: -bombFx.tokenSize / 4,
+  top: -(bombFx.tokenLift + bombFx.tokenSize),
+} as const;
+
+export function bombTokenBox(chip: Box): Box {
+  const right = chip.right - BOMB_TOKEN.right;
+  const top = chip.top + BOMB_TOKEN.top;
+  return { left: right - BOMB_TOKEN.size, top, right, bottom: top + BOMB_TOKEN.size };
+}
 
 /** Where a power effect lands on a seat: a rival's chip center, or your chip. */
 export function chipCenter(seats: number, seat: number): Point {

@@ -10,6 +10,8 @@ import type { BotId, Difficulty } from '../types';
 import { rotateCharacters } from '../../engine';
 import {
   BLITZ_TWISTS,
+  blastRate,
+  bombReport,
   characterBalance,
   chainFingerprints,
   chainLead,
@@ -279,6 +281,27 @@ describe('Blitz Powers (spec 0008 AC-19, AC-22)', () => {
         expect(wins / b.seeds).toBeGreaterThanOrEqual(0.2);
         expect(wins / b.seeds).toBeLessThanOrEqual(0.3);
       }
+    },
+    SLOW,
+  );
+});
+
+describe('Hot Potato Bomb (spec 0011 AC-5)', () => {
+  it(
+    'over 1000 4 seat Blitz seeds, Hard suffers at least 20% fewer blasts per bomb received than Easy',
+    () => {
+      const r = bombReport(1000);
+      const easy = blastRate(r, 'easy');
+      const hard = blastRate(r, 'hard');
+      // Reported, not asserted: the raw counts behind each rate.
+      console.log(
+        `bomb: easy ${easy.toFixed(3)} (${r.blasts.easy}/${r.received.easy}), ` +
+          `hard ${hard.toFixed(3)} (${r.blasts.hard}/${r.received.hard}), ` +
+          `hard/easy ${(hard / easy).toFixed(2)}`,
+      );
+      expect(r.received.easy).toBeGreaterThan(0);
+      expect(r.received.hard).toBeGreaterThan(0);
+      expect(hard).toBeLessThanOrEqual(easy * 0.8);
     },
     SLOW,
   );

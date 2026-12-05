@@ -7,7 +7,8 @@
 // `numberChain` 0 to -3, measuring Volt 2.24x and Nova 1.35x (`ARENA_MEASURE=blitz`).
 // Spec 0008 adds the fire terms and `powerAim` (AC-19, AC-20); only those may be tuned for
 // the balance arena (AC-22). Spec 0009 adds `slamNotice`, `slamReactMs` and `slamPace` (AC-9);
-// only those may be tuned for the slam arenas and race targets (AC-10, AC-11).
+// only those may be tuned for the slam arenas and race targets (AC-10, AC-11). Spec 0011 adds
+// `BOMB` (AC-4); only it may be tuned for the bomb arena (AC-5).
 
 import type { Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
@@ -159,6 +160,22 @@ export const AWARENESS = {
   shedPointsDivisor: 10,
   /** A seat at or below this many cards counts as low. */
   lowHand: 2,
+} as const;
+
+/**
+ * Spec 0011 AC-4: the bomb terms, one block for every personality, gated by awareness. With
+ * the bomb held at `next` and `all`: every play and chain adds `passBonus`, plus
+ * `lowFuseBonus` when the fuse has `lowFuseMs` or less left at the move's planned time. At
+ * `all` only: lighting a Bomb on a low seat adds `lightToLow`, passing to one `passToLow`.
+ * Holding at `lowFuseMs` or less, `next` and `all` cap a turn move's think at `hurryThinkMs`.
+ */
+export const BOMB = {
+  passBonus: 3,
+  lowFuseBonus: 3,
+  lowFuseMs: 5000,
+  lightToLow: 4,
+  passToLow: 2,
+  hurryThinkMs: 300,
 } as const;
 
 /** Think time adjustments (AC-10). */

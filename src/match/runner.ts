@@ -3,7 +3,7 @@
 // match store and pushes filtered event batches to the timeline, sending `settle` when each
 // batch's presentation budget elapses. Truth lives only here (Key invariants).
 
-import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '@/bots/policy';
+import { botThinkMs, lateCallDelay, makeBotPolicy, planTurn, slamDelay } from '@/bots/policy';
 import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from '@/bots/queue';
 import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
 import type { BotId, Difficulty } from '@/bots/types';
@@ -31,6 +31,7 @@ import type {
   Move,
   MoveIntent,
   PlayMove,
+  PlayerView,
   Policy,
   PowerArgs,
   RngState,
@@ -52,9 +53,12 @@ import {
 
 import {
   batchDurations,
+  BOMB_DIGITS_MS,
   INPUT_GRACE_MS,
   LATE_TAP_MS,
   RELAXED_DRAW_MS,
+  RELAXED_FUSE_MAX_MS,
+  RELAXED_FUSE_MIN_MS,
   RELAXED_TURN_MS,
   RESULT_DELAY_MS,
   SLAM_FLOOR_MS,
@@ -94,13 +98,21 @@ export interface MatchSetup {
   relaxedClock?: true;
 }
 
-/** The session's ruleset: Classic, or Blitz with every built twist and maybe the relaxed clock. */
+/**
+ * The session's ruleset: Classic, or Blitz with every built twist and maybe the relaxed clock,
+ * which also relaxes the bomb's fuse (spec 0011 AC-8).
+ */
 export function rulesFor(setup: Pick<MatchSetup, 'seats' | 'mode' | 'relaxedClock'>): Ruleset {
   if (setup.mode !== 'blitz') return resolveRules('classic', { seats: setup.seats });
   return resolveRules('classic', {
     seats: setup.seats,
     twists: builtTwists(),
-    ...(setup.relaxedClock && { turnMs: RELAXED_TURN_MS, drawDecisionMs: RELAXED_DRAW_MS }),
+    ...(setup.relaxedClock && {
+      turnMs: RELAXED_TURN_MS,
+      drawDecisionMs: RELAXED_DRAW_MS,
+      fuseMinMs: RELAXED_FUSE_MIN_MS,
+      fuseMaxMs: RELAXED_FUSE_MAX_MS,
+    }),
   });
 }
 
@@ -162,6 +174,11 @@ export interface MatchRunner {
   /** The accessibility "Slam" action (spec 0009 AC-16): JS stamped, ignored with no twin. */
   slam(): void;
   tapBlitz(stampMs: number): void;
+  /**
+   * Spec 0011 AC-13: "Bomb, 5 seconds" was said for your hold. Sets the store's `bombWarned`
+   * while you hold the bomb; ignored otherwise.
+   */
+  markBombWarned(): void;
   /**
    * Fires your power (spec 0008 AC-12, AC-13, AC-17): the aim mode's one move. Ignored off your
    * `choose` turn; an engine rejection shakes the meter and leaves a breadcrumb.
@@ -287,6 +304,24 @@ function heldCue(held: Move | null): HeldCue {
 
 type Published = { total: number };
 
+/**
+ * Spec 0011 AC-13: whether "Bomb, 5 seconds" is spent for your current hold. False whenever you
+ * do not hold the bomb. A hold that starts at `BOMB_DIGITS_MS` or less spends it at once (the
+ * "Bomb on you" line already gave the seconds); otherwise it carries over until the warning.
+ */
+export function warnedFor(
+  prev: { view: PlayerView | null; bombWarned: boolean },
+  v: PlayerView,
+  at: number,
+  over: boolean,
+): boolean {
+  const bomb = v.bomb;
+  if (over || bomb?.holder !== HUMAN_SEAT) return false;
+  if (prev.view?.bomb?.holder === HUMAN_SEAT) return prev.bombWarned;
+  const left = bomb.explodesAt === null ? bomb.fuseMs : bomb.explodesAt - at;
+  return left <= BOMB_DIGITS_MS;
+}
+
 function seatMetaFor(lineup: readonly BotId[]): SeatMeta[] {
   return [
     { name: HUMAN_NAME, tag: null },
@@ -318,6 +353,8 @@ function resultSummary(
   const slams = mode === 'blitz' ? (stats?.slams ?? 0) : null;
   // Spec 0010 AC-14: and for your timeouts.
   const timeouts = mode === 'blitz' ? (stats?.timeouts ?? 0) : null;
+  // Spec 0011 AC-15: and for the blasts you took.
+  const blasts = mode === 'blitz' ? (stats?.bombBlasts ?? 0) : null;
   return {
     rows: event.result.map((p) => ({
       seat: p.seat,
@@ -334,6 +371,7 @@ function resultSummary(
     powersFired,
     slams,
     timeouts,
+    blasts,
     matchTimeMs: state.now,
     turnCount: state.turnCount,
     reason: event.reason,
@@ -580,8 +618,15 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
         ? buildChainMap(v)
         : null;
 
+    // Spec 0011 AC-7: a blast on you closes nothing, so an armed BLITZ! survives its draw.
+    const blastOnYou = events.some((e) => e.type === 'bombExploded' && e.holder === HUMAN_SEAT);
     const keepArmed =
-      prev.blitzArmed && !over && !timedOut && yours && prev.view?.hand.length === v.hand.length;
+      prev.blitzArmed &&
+      !over &&
+      !timedOut &&
+      yours &&
+      (blastOnYou || prev.view?.hand.length === v.hand.length);
+    const bombWarned = warnedFor(prev, v, at, over);
     const pickerValid =
       prev.pendingPrism !== null &&
       !over &&
@@ -623,6 +668,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       peek: prev.peek !== null ? peekHands(s) : null,
       slam: slamCue(s.win),
       held: heldCue(v.heldMove),
+      bombWarned,
     });
 
     if (overEvent) {
@@ -661,11 +707,14 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   }
 
   /**
-   * One `tick` at a deadline. A tick that leaves the turn waiting for `settle` (a slam won, or a
-   * held move applied, at a window's close) schedules that settle with its batch's budget, as a
-   * seat move does (spec 0009 AC-7).
+   * One `tick` at a deadline. A tick that moves the turn into waiting for `settle` (a slam won,
+   * or a held move applied, at a window's close, or a timeout) schedules that settle with its
+   * batch's budget, as a seat move does (spec 0009 AC-7). A tick that leaves the stage where it
+   * was, such as a bomb blast, schedules nothing and moves no settle (spec 0011 AC-6), even
+   * when it lands in `awaitingSettle`.
    */
   function runTick(s: Session, deadline: number): void {
+    const stageBefore = s.state.turn.stage;
     const result = applyMove(s, { type: 'tick', at: deadline });
     if (!result.ok) throw new Error(`tick at ${deadline} rejected: ${result.error}`);
     for (const e of result.events) {
@@ -682,7 +731,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       s.clockCrumb = { stage: e.stage, deadline, ...s.deadlineFire, lateMs, lateTaps: 0 };
     }
     const { total } = publish(s, deadline, result.events, 'tick');
-    if (!s.timers.settle) scheduleSettle(s, deadline, total);
+    const movedIn = stageBefore !== 'awaitingSettle' && s.state.turn.stage === 'awaitingSettle';
+    if (movedIn && !s.timers.settle) scheduleSettle(s, deadline, total);
   }
 
   /** Applies a `tick` at each deadline due at or before `until`, in order. */
@@ -969,13 +1019,13 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const id = lineup?.[seat - 1];
     if (!policy || !id) throw new Error(`no bot for seat ${seat}`);
     const v = view(s.state, seat);
-    const intent = policy(v, rng);
-    if (!intent) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
-    // The think time comes from the same stream, right after the decision (AC-10).
-    const moveAt = at + botThinkMs(id, difficulty, v, rng);
+    // The think time comes from the same stream, right after the decision (AC-10), or first
+    // while the bot holds the bomb (spec 0011 AC-4).
+    const plan = planTurn(policy, (pv, r) => botThinkMs(id, difficulty, pv, r), v, rng);
+    if (!plan) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
     enqueueBot(s, {
       kind: 'turn',
-      move: { ...intent, at: moveAt } as SeatMove,
+      move: { ...plan.intent, at: at + plan.thinkMs } as SeatMove,
       turn: s.state.turnCount,
     });
   }
@@ -1364,6 +1414,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
           return;
         }
         if (lagMs > 0) crumb('BLITZ! tap arrived after its deadline', { lagMs });
+      });
+    },
+
+    markBombWarned() {
+      const s = session;
+      if (!s) return;
+      guarded(s.generation, 'markBombWarned', () => {
+        const { view: v, bombWarned } = store.getState();
+        if (bombWarned || v?.bomb?.holder !== HUMAN_SEAT) return;
+        store.setState({ bombWarned: true });
       });
     },
 

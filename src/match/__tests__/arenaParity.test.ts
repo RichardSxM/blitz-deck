@@ -6,10 +6,12 @@
 // arena, seat 0 plays the same choice, timed to the next 100 ms step after its settle.
 
 import { playArena } from '@/bots/arena';
+import * as Policy from '@/bots/policy';
 import { botThinkMs, lateCallDelay, makeBotPolicy, slamDelay } from '@/bots/policy';
+import { SKILLS } from '@/bots/tuning';
 import type { BotId, Difficulty } from '@/bots/types';
 import { builtTwists, cardOf, legalPlays, slamTwin } from '@/engine';
-import type { EngineEvent, MoveIntent, PlayerView, Policy } from '@/engine';
+import type { EngineEvent, MoveIntent, PlayerView, Move, Policy as EnginePolicy } from '@/engine';
 
 import { batchDurations, SLAM_FLOOR_MS, sumDurations } from '../budget';
 import { resolveCharacters } from '../characters';
@@ -32,7 +34,7 @@ function humanChoice(v: PlayerView): { intent: MoveIntent; wild: boolean } {
   return { intent, wild };
 }
 
-const scriptedHuman: Policy = (v) => humanChoice(v).intent;
+const scriptedHuman: EnginePolicy = (v) => humanChoice(v).intent;
 
 /** The next 100 ms step at or after the settle, plus one step for the color picker. */
 function humanThink(v: PlayerView): number {
@@ -81,6 +83,16 @@ function arenaMoves(
   lineup: BotId[],
   blitz = false,
 ) {
+  return arenaRun(seed, seats, difficulty, lineup, blitz).moves;
+}
+
+function arenaRun(
+  seed: number,
+  seats: 2 | 3 | 4,
+  difficulty: Difficulty,
+  lineup: BotId[],
+  blitz = false,
+) {
   return playArena({
     ...(blitz && {
       twists: builtTwists(),
@@ -95,7 +107,7 @@ function arenaMoves(
     slam: (seat, v, rng) =>
       seat === 0 ? humanSlam(v) : slamDelay(lineup[seat - 1]!, difficulty, v, rng),
     budgetMs: runnerBudget,
-  }).moves;
+  });
 }
 
 describe('runner and arena parity', () => {
@@ -120,6 +132,73 @@ describe('runner and arena parity', () => {
     );
     expect(seed).toBeDefined();
     expect(arenaMoves(seed!, 4, 'easy', lineup)).toEqual(runnerMoves(seed!, 4, 'easy', lineup));
+  });
+
+  describe('in Blitz with the bomb (spec 0011 AC-5)', () => {
+    // Every bot turn decision goes through `planTurn`, so a spy sees its view and its think time.
+    // A move planned at `view.now + thinkMs` matches the applied move's `at` only when the
+    // driver decided at `at === view.now`.
+    const lineup: BotId[] = ['volt', 'nova', 'pixel'];
+    let planned: { key: string; hurried: boolean }[] = [];
+    const keyOf = (m: object) => JSON.stringify(m, Object.keys(m).sort());
+
+    beforeEach(() => {
+      planned = [];
+      const real = Policy.planTurn;
+      jest.spyOn(Policy, 'planTurn').mockImplementation((policy, think, v, rng) => {
+        const plan = real(policy, think, v, rng);
+        if (plan) {
+          planned.push({
+            key: keyOf({ ...plan.intent, at: v.now + plan.thinkMs }),
+            hurried: Policy.hurries(v, SKILLS.hard),
+          });
+        }
+        return plan;
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    /** Each applied bot turn move, checked against the decision that planned it. */
+    function checkDecidedAtNow(moves: readonly Move[]): { hurriedApplied: number } {
+      const pool = new Map<string, { hurried: boolean }[]>();
+      for (const p of planned) pool.set(p.key, [...(pool.get(p.key) ?? []), p]);
+      let hurriedApplied = 0;
+      for (const m of moves) {
+        if (m.type === 'settle' || m.type === 'tick') continue;
+        if (m.seat === 0 || m.type === 'slam' || m.type === 'callBlitz') continue;
+        const match = pool.get(keyOf(m))?.shift();
+        expect(match).toBeDefined();
+        if (match?.hurried) hurriedApplied += 1;
+      }
+      return { hurriedApplied };
+    }
+
+    it('lit, passed, blown and a hurried holder: decided at view.now, identical moves', () => {
+      // A bot holding the bomb draws its think time first (planTurn), in both drivers alike.
+      expect(builtTwists().bomb).toBe(true);
+      const seed = Array.from({ length: 300 }, (_, k) => k + 1).find((k) => {
+        planned = [];
+        const run = arenaRun(k, 4, 'hard', lineup, true);
+        const types = new Set(run.events.map((e) => e.type));
+        return (
+          types.has('bombLit') &&
+          types.has('bombPassed') &&
+          types.has('bombExploded') &&
+          checkDecidedAtNow(run.moves).hurriedApplied > 0
+        );
+      });
+      expect(seed).toBeDefined();
+
+      planned = [];
+      const viaArena = arenaMoves(seed!, 4, 'hard', lineup, true);
+      expect(checkDecidedAtNow(viaArena).hurriedApplied).toBeGreaterThan(0);
+
+      planned = [];
+      const viaRunner = runnerMoves(seed!, 4, 'hard', lineup, true);
+      expect(checkDecidedAtNow(viaRunner).hurriedApplied).toBeGreaterThan(0);
+
+      expect(viaArena).toEqual(viaRunner);
+    });
   });
 
   it('also matches in Blitz with characters, on a match where a bot fires its power', () => {

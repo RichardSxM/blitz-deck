@@ -14,6 +14,7 @@ import { tapGesture } from '@/render/table/__tests__/support/tap';
 
 jest.mock('@/render/effects/TableBackground', () => ({ TableBackground: () => null }));
 jest.mock('@/render/effects/SlamFx', () => ({ SlamFx: () => null }));
+jest.mock('@/render/effects/BombBlast', () => ({ BombBlast: () => null }));
 jest.mock('@/render/effects/WinBurst', () => ({ WinBurst: () => null }));
 
 function makeRunner(seed: number, mode: MatchMode = 'classic'): MatchRunner {

@@ -175,6 +175,7 @@ describe('the result line (AC-14)', () => {
     powersFired: timeouts === null ? null : 0,
     slams: timeouts === null ? null : 0,
     timeouts,
+    blasts: timeouts === null ? null : 0,
     matchTimeMs: 1000,
     turnCount: 9,
     reason: 'out',

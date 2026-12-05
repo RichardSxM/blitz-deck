@@ -123,16 +123,22 @@ describe('meter fills (AC-20)', () => {
 
 describe('builtTwists (spec 0007 AC-3)', () => {
   it('switches on exactly the built twists, and a match accepts them', () => {
-    // #10 built Slam-In (spec 0009 AC-1) and #11 the Shot Clock (spec 0010 AC-1), so Blitz
-    // gains them on its own.
-    expect(builtTwists()).toEqual({ chains: true, meter: true, slamIn: true, shotClock: true });
+    // #10 built Slam-In (spec 0009 AC-1), #11 the Shot Clock (spec 0010 AC-1) and #12 the
+    // bomb (spec 0011 AC-1), so Blitz gains them on its own.
+    expect(builtTwists()).toEqual({
+      chains: true,
+      meter: true,
+      slamIn: true,
+      shotClock: true,
+      bomb: true,
+    });
     const rules = resolveRules('classic', { seats: 3, twists: builtTwists() });
     expect(rules.twists).toEqual({
       chains: true,
       meter: true,
       slamIn: true,
       shotClock: true,
-      bomb: false,
+      bomb: true,
     });
     expect(() => createMatch({ seed: 7, rules })).not.toThrow();
   });

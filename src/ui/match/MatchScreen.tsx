@@ -7,10 +7,12 @@
  */
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { MatchRunner } from '@/match/runner';
+import { BombBlast } from '@/render/effects/BombBlast';
+import { BombFlight } from '@/render/effects/BombFlight';
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { JankMonitor } from '@/render/effects/tier';
@@ -26,6 +28,7 @@ import { IceCrust } from '@/ui/PowerStatus';
 import { space, useScale, useTheme } from '@/ui/theme';
 
 import { BlitzButton } from './BlitzButton';
+import { BombHeat } from './BombToken';
 import { Callouts } from './Callouts';
 import { ChainFeedback } from './ChainFeedback';
 import { ColorPicker } from './ColorPicker';
@@ -84,6 +87,9 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   const canKeep = useMatchStore((s) => s.hints?.canKeep ?? false);
   const frozen = useMatchStore((s) => s.view?.frozen ?? false);
   const shielded = useMatchStore((s) => s.view?.shielded ?? false);
+  const bomb = useMatchStore((s) =>
+    s.status !== 'over' && s.view?.bomb?.holder === 0 ? s.view.bomb : null,
+  );
 
   return (
     <>
@@ -100,6 +106,7 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
           shielded={shielded}
           statusOnChip={false}
           clock={active}
+          bomb={bomb}
           testID="player-chip-0"
         />
       </View>
@@ -151,6 +158,9 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
   const fx = useEffects();
   /** The 4+ chain edge flash (spec 0007, AC-14): `ChainFeedback` drives it, the table draws it. */
   const edgeFlash = useSharedValue(0);
+  /** The bomb blast's table shake (spec 0011 AC-14), in design units: `BombBlast` drives it. */
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() * scale }] }));
 
   useMatchLifecycle(runner, onHome);
   useAimGuard();
@@ -164,11 +174,13 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
       <TableBackground theme={theme} gridShimmer={fx.gridShimmer} edgeFlash={edgeFlash} />
       <JankMonitor onStats={onJankStats} />
       <SafeAreaView style={styles.safe}>
-        <View
-          style={{ width: TABLE.width * scale, height: TABLE.height * scale }}
+        <Animated.View
+          style={[{ width: TABLE.width * scale, height: TABLE.height * scale }, shakeStyle]}
           testID="match-table"
         >
           <HudUnderlay />
+          {/* Spec 0011 AC-12: behind your cards. */}
+          <BombHeat runner={runner} />
           <SlamFx runner={runner} />
           <Table runner={runner} />
           <YourIce />
@@ -180,13 +192,16 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           <PowerBanner runner={runner} />
           <TurnBanner />
           <ActionRow runner={runner} />
+          {/* Spec 0011 AC-10, AC-14: above the chips, so the token lands on them. */}
+          <BombFlight runner={runner} />
+          <BombBlast runner={runner} shake={shake} />
           <MatchEnd />
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
           <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />
           <PauseOverlay runner={runner} onQuit={onHome} />
           <ErrorPanel onNewMatch={() => runner.restart()} onHome={onHome} />
-        </View>
+        </Animated.View>
       </SafeAreaView>
     </View>
   );

@@ -1,0 +1,52 @@
+# Hot Potato Bomb (spec 0011: AC-10, AC-11, AC-14, AC-16). Open a seeded 2 seat Blitz match by
+# deep link, wait for the bomb token on your chip, do nothing (your timeouts keep the bomb), see
+# the 5 4 3 2 1 digits, then "BOOM!", and check the token is gone and your card count went up.
+# Run it on an EAS development build (the same as clock.yaml, slam.yaml and powers.yaml).
+#
+# Seed 21 at 2 seats (Normal, random character): the rival lights the bomb on you about 3 s in
+# with a 20.2 s fuse, while you hold 7 cards (your first timeout draws one at about 10 s). The
+# digits show from about 19 s, the bomb blows on you at about 24 s, and your hand goes to 16 (a
+# taken stack came in at about 19 s, then the blast's 4). It stays 16 for about 4 s after.
+#
+# Dev build (default):
+#   maestro test e2e/bomb.yaml
+# Expo Go, after opening the project in Expo Go once:
+#   maestro test -e APP_ID=host.exp.Exponent \
+#     -e MATCH_URL='exp://<your Metro address>/--/match?seats=2&seed=21&mode=blitz' e2e/bomb.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - match
+  - bomb
+---
+- launchApp:
+    clearState: true
+
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=2&seed=21&mode=blitz'}
+
+# The rival lights it on you: the token lands on your chip (AC-10).
+- extendedWaitUntil:
+    visible:
+      id: bomb-token-0
+    timeout: 10000
+- assertVisible:
+    id: player-chip-0
+    text: '.* 7 cards.*'
+
+# Do nothing. In the last 5 s the digits show on the token (AC-11).
+- extendedWaitUntil:
+    visible:
+      id: bomb-digits
+    timeout: 25000
+
+# It blows on you: "BOOM! +4" pops (AC-14), the token goes, and the cards come in.
+- extendedWaitUntil:
+    visible:
+      id: callout-boom
+    timeout: 8000
+- assertNotVisible:
+    id: bomb-token
+- extendedWaitUntil:
+    visible:
+      id: player-chip-0
+      text: '.* 16 cards.*'
+    timeout: 3000

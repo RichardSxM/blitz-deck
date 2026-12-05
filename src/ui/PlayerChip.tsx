@@ -19,6 +19,9 @@
  * Shot Clock (spec 0010 AC-9): with `clock` set, a ring just outside the chip drains while this
  * seat's turn deadline runs (hidden while it is null). The stack alert ring sits one step past it,
  * so both can show at once.
+ *
+ * Hot Potato Bomb (spec 0011 AC-10): with `bomb` set, the bomb token sits above the chip's top
+ * right corner, clear of every ring and mark, and the label adds "holding the bomb".
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -36,12 +39,14 @@ import type { CharacterId } from '@/engine';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { Icon } from '@/ui/Icon';
+import { BombToken, type ChipBomb } from '@/ui/match/BombToken';
 import { CLOCK_RING_REACH, ClockRing } from '@/ui/match/ShotClock';
 import { HexRing, IceCrust } from '@/ui/PowerStatus';
 import {
   chain,
   characters,
   color,
+  names,
   powerFx,
   powerWords,
   radius,
@@ -67,6 +72,7 @@ export function chipLabel(
     characterId?: CharacterId | null;
     frozen?: boolean;
     shielded?: boolean;
+    bomb?: boolean;
   } = {},
 ): string {
   const cards = `${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`;
@@ -79,6 +85,7 @@ export function chipLabel(
   if (extra.meter) parts.push(`meter ${extra.meter.value} of ${extra.meter.max}`);
   if (extra.frozen) parts.push('frozen');
   if (extra.shielded) parts.push('shielded');
+  if (extra.bomb) parts.push(names.bomb.holding);
   if (active) parts.push('their turn');
   if (extra.winner) parts.push('winner');
   return parts.join(', ');
@@ -215,6 +222,7 @@ export function PlayerChip({
   shielded = false,
   statusOnChip = true,
   clock = false,
+  bomb = null,
   infoTestID,
   aim,
   onTarget,
@@ -242,6 +250,8 @@ export function PlayerChip({
   statusOnChip?: boolean;
   /** Spec 0010 AC-9: this seat is current, so the turn clock ring shows while its deadline runs. */
   clock?: boolean;
+  /** Spec 0011 AC-10: this seat holds the lit bomb. Independent of `statusOnChip` and `clock`. */
+  bomb?: ChipBomb | null;
   /** Spec 0008 AC-16: a rival with a character opens this info card on a long press. */
   infoTestID?: string;
   /** Aim mode is on: whether this chip is a valid target, and the power's color and name. */
@@ -269,7 +279,9 @@ export function PlayerChip({
     characterId,
     frozen,
     shielded,
+    bomb: bomb !== null,
   });
+  const seatId = /(\d+)$/.exec(testID)?.[1] ?? testID;
   const chipStyle = {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -290,8 +302,9 @@ export function PlayerChip({
 
   const content = (
     <>
-      {clock && <ClockRing testID={`clock-ring-${/(\d+)$/.exec(testID)?.[1] ?? testID}`} />}
+      {clock && <ClockRing testID={`clock-ring-${seatId}`} />}
       {alert && <AlertRing />}
+      {bomb && <BombToken bomb={bomb} seat={seatId} />}
       {/* Spec 0008 AC-15: drawn on the chip unless the seat shows them elsewhere (you). */}
       {statusOnChip && <IceCrust active={frozen} testID={`${testID}-frozen`} />}
       {statusOnChip && <HexRing active={shielded} testID={`${testID}-shielded`} />}

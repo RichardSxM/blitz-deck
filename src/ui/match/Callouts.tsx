@@ -15,6 +15,12 @@
  * for a drawn card kept at zero, above your hand when it is you. Screen readers hear one polite
  * line for it ("Time's up, you drew 1", "Kept", "Volt ran out of time"); nothing else announces
  * that batch's draw or stack, so nothing is said twice. A rival's "Kept" is shown, not spoken.
+ *
+ * Hot Potato Bomb (spec 0011 AC-13, AC-14): a light pops "Bomb lit!" at the receiver, or "Bomb on
+ * you!" above your hand when it is you, and a pass that lands on you pops "Bomb on you!" (a pass
+ * between rivals shows nothing: the token moving is the cue). A blast pops "BOOM! +n" at the
+ * holder. Screen readers hear one polite line for each light, each pass to or from you, and
+ * each blast; a pass between two rivals is not announced.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -28,11 +34,13 @@ import Animated, {
 
 import type { EventBatch, FilteredEvent } from '@/match/events';
 import type { MatchRunner } from '@/match/runner';
+import { activeLeft } from '@/render/activeClock';
 import { CALLOUT, PILES, seatAnchor, TABLE, type Point } from '@/render/table/layout';
 import { matchStore, type SlamCue } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
 import { animateTo, color, names, size, slamWords, space, useMotion, useScale } from '@/ui/theme';
 
+import { secondsWords } from './BombToken';
 import { chainTier, comboScale, comboText, comboTint, lastCardLeadMs } from './chainFx';
 
 export type CalloutKind =
@@ -49,7 +57,10 @@ export type CalloutKind =
   | 'slammed'
   | 'tooSlow'
   | 'timeUp'
-  | 'kept';
+  | 'kept'
+  | 'bombLit'
+  | 'bombOnYou'
+  | 'boom';
 
 export interface Callout {
   kind: CalloutKind;
@@ -112,6 +123,14 @@ function calloutOf(event: FilteredEvent): Omit<Callout, 'delayMs' | 'scale'> | n
       return event.stage === 'choose'
         ? { kind: 'timeUp', text: names.clock.timeUp, tint: color.ui.warn, seat: event.seat }
         : { kind: 'kept', text: names.clock.kept, tint: color.ui.ink, seat: event.seat };
+    case 'bombLit':
+      return event.holder === 0
+        ? { kind: 'bombLit', text: names.bomb.onYou, tint: color.ui.danger, seat: 0 }
+        : { kind: 'bombLit', text: names.bomb.lit, tint: color.ui.danger, seat: event.holder };
+    case 'bombPassed':
+      return event.to === 0
+        ? { kind: 'bombOnYou', text: names.bomb.onYou, tint: color.ui.danger, seat: 0 }
+        : null;
     default:
       return null;
   }
@@ -151,6 +170,15 @@ export function calloutsFor(batch: Pick<EventBatch, 'events' | 'durations'>): Ca
           scale: comboScale(tier, event.seat),
         });
       }
+    } else if (event.type === 'bombExploded') {
+      out.push({
+        kind: 'boom',
+        text: names.bomb.boom.replace('{n}', String(blastDraws(batch.events, event.holder))),
+        tint: color.ui.danger,
+        seat: event.holder,
+        delayMs: offset,
+        scale: 1,
+      });
     } else {
       const callout = calloutOf(event);
       if (callout) out.push({ ...callout, delayMs: offset, scale: 1 });
@@ -158,6 +186,62 @@ export function calloutsFor(batch: Pick<EventBatch, 'events' | 'durations'>): Ca
     offset += duration;
   });
   return out;
+}
+
+/** The cards a blast drew for its holder: the batch's `cardDrawn` with reason `bomb` (AC-14). */
+export function blastDraws(events: readonly FilteredEvent[], holder: number): number {
+  return events.filter((e) => e.type === 'cardDrawn' && e.reason === 'bomb' && e.seat === holder)
+    .length;
+}
+
+/**
+ * The polite lines a screen reader hears for a batch's bomb events (spec 0011 AC-13, AC-14), at
+ * each event's offset. `passLeftMs` is the fuse left when the batch publishes, for a pass to you.
+ * A pass between two rivals says nothing.
+ */
+export function bombLines(
+  batch: Pick<EventBatch, 'events' | 'durations'>,
+  seatNames: readonly string[],
+  passLeftMs: number,
+): { delayMs: number; text: string }[] {
+  const w = names.bomb;
+  const name = (seat: number) => seatNames[seat] ?? `Seat ${seat}`;
+  const out: { delayMs: number; text: string }[] = [];
+  let offset = 0;
+  batch.events.forEach((event, i) => {
+    let text: string | null = null;
+    if (event.type === 'bombLit') {
+      text =
+        event.holder === 0
+          ? w.litOnYou.replace('{time}', secondsWords(Math.round(event.fuseMs / 1000)))
+          : w.litOn.replace('{name}', name(event.holder));
+    } else if (event.type === 'bombPassed') {
+      if (event.to === 0) {
+        const s = Math.max(1, Math.ceil(passLeftMs / 1000));
+        text = w.passedToYou.replace('{time}', secondsWords(s));
+      } else if (event.from === 0) text = w.passedTo.replace('{name}', name(event.to));
+    } else if (event.type === 'bombExploded') {
+      const n = String(blastDraws(batch.events, event.holder));
+      text =
+        event.holder === 0
+          ? w.youBlew.replace('{n}', n)
+          : w.rivalBlew.replace('{name}', name(event.holder)).replace('{n}', n);
+    }
+    if (text !== null) out.push({ delayMs: offset, text });
+    offset += batch.durations[i] ?? 0;
+  });
+  return out;
+}
+
+/** The bomb's fuse left as a batch publishes, in active time (AC-13), or the full fuse if unlit. */
+function fuseLeftNow(view: EventBatch['view'], startAt: number): number {
+  const bomb = view.bomb;
+  if (!bomb) return 0;
+  if (bomb.explodesAt === null) return bomb.fuseMs;
+  const clock = matchStore.getState().clock;
+  if (!clock) return bomb.explodesAt - startAt;
+  // `activeLeft` takes a UI thread time: JS time less the calibrated offset.
+  return activeLeft(clock, performance.now() - clock.offsetMs, bomb.explodesAt);
 }
 
 /**
@@ -233,7 +317,7 @@ function CalloutText({ callout }: { callout: Shown }) {
   const scale = useScale();
   const motion = useMotion();
   const combo = callout.kind === 'combo';
-  const pops = combo || callout.kind === 'slam';
+  const pops = combo || callout.kind === 'slam' || callout.kind === 'boom';
   const rise = useSharedValue(0);
   const opacity = useSharedValue(0);
   const pop = useSharedValue(pops && !motion.reduced ? COMBO_POP_FROM : 1);
@@ -371,10 +455,13 @@ export function Callouts({ runner }: { runner: MatchRunner }) {
         setShown([]);
       }
       const seats = batch.view.seats.length;
-      const clockLine = timeoutLine(
-        batch.events,
-        matchStore.getState().seatMeta.map((m) => m.name),
-      );
+      const seatNames = matchStore.getState().seatMeta.map((m) => m.name);
+      const clockLine = timeoutLine(batch.events, seatNames);
+      // Spec 0011 AC-13, AC-14: read the fuse now, as the batch publishes.
+      const passLeft = fuseLeftNow(batch.view, batch.startAt);
+      for (const line of bombLines(batch, seatNames, passLeft)) {
+        later(line.delayMs, () => announcePolitely(line.text));
+      }
       for (const callout of calloutsFor(batch)) {
         later(callout.delayMs, () => {
           if ((callout.kind === 'timeUp' || callout.kind === 'kept') && clockLine) {

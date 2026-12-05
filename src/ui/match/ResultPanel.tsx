@@ -1,7 +1,8 @@
 /**
  * The result panel (spec 0004, AC-13, `result-panel`): every seat's place, name and cards left,
- * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17, and "Timeouts" when you had any,
- * spec 0010 AC-14), the match time and turn count,
+ * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17, "Timeouts" when you had any,
+ * spec 0010 AC-14, and "Blasts" when a bomb blew on you, spec 0011 AC-15), the match time and
+ * turn count,
  * with Rematch and Home. It rises over the table
  * about 1.5 s after the match ends (the runner opens the `result` overlay).
  */
@@ -161,6 +162,13 @@ function ResultBody({
                 label={names.clock.timeouts}
                 value={String(result.timeouts)}
                 testID="result-timeouts"
+              />
+            )}
+            {result.blasts !== null && result.blasts > 0 && (
+              <Stat
+                label={names.bomb.blasts}
+                value={String(result.blasts)}
+                testID="result-blasts"
               />
             )}
             <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />

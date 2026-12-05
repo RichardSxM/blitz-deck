@@ -3,6 +3,8 @@
 // `ARENA_SEEDS` overrides the seed counts (default 2000 win rate, 1000 fingerprint seeds).
 
 import {
+  blastRate,
+  bombReport,
   characterBalance,
   chainFingerprints,
   chainLead,
@@ -22,6 +24,8 @@ const blitz = process.env.ARENA_MEASURE === 'blitz';
 const powers = process.env.ARENA_MEASURE === 'powers';
 /** `ARENA_MEASURE=slam` runs only the Slam-In report (spec 0009 AC-10, AC-11). */
 const slam = process.env.ARENA_MEASURE === 'slam';
+/** `ARENA_MEASURE=bomb` runs only the bomb report (spec 0011 AC-5). */
+const bomb = process.env.ARENA_MEASURE === 'bomb';
 const seeds = Number(process.env.ARENA_SEEDS ?? 0);
 
 (enabled ? describe : describe.skip)('arena measuring sweep', () => {
@@ -93,5 +97,18 @@ const seeds = Number(process.env.ARENA_SEEDS ?? 0);
       );
     }
     console.log(lines.join('\n'));
+  });
+});
+
+(bomb ? describe : describe.skip)('Hot Potato Bomb report (spec 0011 AC-5)', () => {
+  it('prints blasts per bomb received, Easy against Hard', () => {
+    const r = bombReport(seeds || 1000);
+    const easy = blastRate(r, 'easy');
+    const hard = blastRate(r, 'hard');
+    console.log(
+      `easy ${easy.toFixed(3)} (${r.blasts.easy}/${r.received.easy}), ` +
+        `hard ${hard.toFixed(3)} (${r.blasts.hard}/${r.received.hard}), hard/easy ` +
+        (hard / easy).toFixed(2),
+    );
   });
 });

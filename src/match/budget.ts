@@ -45,6 +45,11 @@ export const BUDGET: Partial<Record<EngineEventType, number>> = {
   moveHeld: 0,
   // Spec 0010 AC-6: the "Time's up!" beat; the draw or the taken stack then uses its own budget.
   timeout: 400,
+  // Spec 0011 AC-6: the "Bomb lit!" beat runs before the fuse starts (the lighting play's settle
+  // sets `explodesAt`). A pass adds no beat, and a blast tick runs beside play.
+  bombLit: 500,
+  bombPassed: 0,
+  bombExploded: 0,
 };
 
 /** Spec 0010 AC-11: the clock turns urgent (warn color, pulse, 3 2 1) at or under this. */
@@ -52,6 +57,12 @@ export const CLOCK_URGENT_MS = 3000;
 /** Spec 0010 AC-7: the relaxed clock a screen reader user gets in Blitz, fixed for the match. */
 export const RELAXED_TURN_MS = 15_000;
 export const RELAXED_DRAW_MS = 8000;
+
+/** Spec 0011 AC-11: the bomb token shows its 5 to 1 digits at or under this. */
+export const BOMB_DIGITS_MS = 5000;
+/** Spec 0011 AC-8: the relaxed fuse a screen reader user gets in Blitz, fixed for the match. */
+export const RELAXED_FUSE_MIN_MS = 30_000;
+export const RELAXED_FUSE_MAX_MS = 50_000;
 
 /**
  * Spec 0009 AC-6: no human slam claim is faster than this after the window opens, so a tap on a

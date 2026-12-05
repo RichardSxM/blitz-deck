@@ -24,6 +24,11 @@
  * Aim mode (spec 0008 AC-12, AC-13, AC-17) owns the hand while it lasts: no slide or flick can
  * start. For Wildfire, cards in `powerCards` glow and a tap (or "Burn" / "Unburn") toggles one, up
  * to the limit; then unselected cards dim. A slide in progress blocks the meter (`sliding`).
+ *
+ * Drag hold (spec 0011 AC-7): while a slide or a flick is active, cards that only arrive (a bomb
+ * blast on you) are not laid out yet. The hand keeps its rows, card size and positions, and the
+ * slide goes on; on the finger lifting the new cards join at their sorted places and the hand
+ * reflows. A card leaving the hand still ends the hold at once.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
@@ -106,6 +111,9 @@ interface HandCardProps {
   onTap: (cardId: CardId, stampMs: number) => void;
   /** An upward flick's release; ignored while aiming. */
   onFlick: (cardId: CardId) => void;
+  /** A flick became active, and its touch ended (spec 0011 AC-7, the drag hold). */
+  onDragStart: () => void;
+  onDragEnd: () => void;
   /**
    * Bumped whenever whose turn it is changes: a flick that began under another value snaps back
    * and sends nothing (spec 0010 AC-6, your turn ended mid flick).
@@ -133,6 +141,8 @@ function HandCard({
   timeline,
   onTap,
   onFlick,
+  onDragStart,
+  onDragEnd,
   turnSV,
   slidRef,
   slam,
@@ -171,6 +181,7 @@ function HandCard({
     onActivate: () => {
       'worklet';
       dragged.set(1);
+      scheduleOnRN(onDragStart);
     },
     onUpdate: (e) => {
       'worklet';
@@ -183,6 +194,11 @@ function HandCard({
         scheduleOnRN(onFlick, cardId);
       }
       lift.set(animateTo(0, settleBack));
+    },
+    onFinalize: () => {
+      'worklet';
+      // Only a flick that became active took the hold.
+      if (dragged.get() === 1) scheduleOnRN(onDragEnd);
     },
   });
 
@@ -411,7 +427,27 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     [runner],
   );
 
-  const order = useMemo(() => sortHand(view?.hand ?? []), [view?.hand]);
+  // Spec 0011 AC-7: the hand as laid out. While a drag is active and cards only arrive, it stays
+  // the hand the drag began over; a card leaving ends the hold at once.
+  const [dragHold, setDragHold] = useState<readonly CardId[] | null>(null);
+  const live = view?.hand ?? EMPTY;
+  const holding = dragHold !== null && dragHold.every((id) => live.includes(id));
+  const shownHand = holding ? dragHold : live;
+  const shownRef = useRef(shownHand);
+  useEffect(() => {
+    shownRef.current = shownHand;
+  }, [shownHand]);
+  const drags = useRef(0);
+  const onDragStart = () => {
+    drags.current += 1;
+    if (drags.current === 1) setDragHold(shownRef.current);
+  };
+  const onDragEnd = () => {
+    drags.current = Math.max(0, drags.current - 1);
+    if (drags.current === 0) setDragHold(null);
+  };
+
+  const order = useMemo(() => sortHand(shownHand), [shownHand]);
   const slots = useMemo(() => handSlots(order.length), [order.length]);
   const current = view?.current ?? null;
   const stage = view?.turn.stage ?? null;
@@ -432,6 +468,8 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   const startCard = useSharedValue(NO_CARD);
   /** 1 once this slide was cancelled (or never started on a playable card): lift sends nothing. */
   const dead = useSharedValue(0);
+  /** 1 while the hand's pan is active, so its end releases the drag hold once. */
+  const slideActive = useSharedValue(0);
 
   useEffect(() => {
     mapSV.set(chainMap);
@@ -458,7 +496,7 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
   // cancel a slide in progress. A republish with the same hand and stage does not. Spec 0010
   // AC-6: so does the turn leaving you (a timeout), even with the same hand.
   const mapOn = chainMap !== null;
-  const resetKey = `${view?.hand.join(',') ?? ''}|${stage ?? ''}|${mapOn}|${paused}|${current}`;
+  const resetKey = `${shownHand.join(',')}|${stage ?? ''}|${mapOn}|${paused}|${current}`;
   const turnSV = useSharedValue(0);
   useEffect(() => {
     turnSV.set(turnSV.get() + 1);
@@ -510,6 +548,8 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
     onActivate: () => {
       'worklet';
       scheduleOnRN(markSlid);
+      slideActive.set(1);
+      scheduleOnRN(onDragStart);
       const first = startCard.get();
       // A press on a card that is not playable never starts a slide (AC-6).
       if (first === NO_CARD || mapSV.get() === null || !playableSV.get().includes(first)) {
@@ -546,6 +586,12 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
       if (!e.canceled && dead.get() === 0 && collected.length > 0) scheduleOnRN(onLift, collected);
       dead.set(1);
       scheduleOnRN(setChain, EMPTY, keySV.get());
+    },
+    onFinalize: () => {
+      'worklet';
+      if (slideActive.get() === 0) return;
+      slideActive.set(0);
+      scheduleOnRN(onDragEnd);
     },
   });
 
@@ -654,6 +700,8 @@ export function Hand({ runner, timeline }: { runner: MatchRunner; timeline: Time
               timeline={timeline}
               onTap={onTap}
               onFlick={onFlick}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
               turnSV={turnSV}
               slidRef={slidRef}
               slam={slam}

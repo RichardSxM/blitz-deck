@@ -350,6 +350,28 @@ Every Blitz turn runs a 6 s clock, and a playable drawn card gets 3 s. Values li
 - Urgency is never color alone: the stroke thickens and the digits show.
 - **Reduce Motion**: no pulse and no digit pop. The color, the thicker stroke and the digits stay.
 
+### Hot Potato Bomb (spec 0011)
+
+A lit bomb passes between players and blows on whoever holds it when its fuse runs out. Values live in `bombFx` and the words in `names.bomb`. Time left is read every frame on the UI thread from the runner's clock, so the fuse, the digits and the heat glow freeze on pause. Nothing is drawn at the discard.
+
+| Moment | Value (`bombFx`) | What you see |
+|---|---|---|
+| Token | `tokenSize` 30, `tokenLift` 14, `fuseStroke` 2.5, `sparkSize` 6 | A dark disc with the Bomb glyph in `bomb.core`, glowing `bomb.glow`, sits above the holder's chip at its top right corner (rivals across the top, yours bottom left). Its bottom is 14 above the chip, so it clears the clock ring, the stack alert ring, the ice and the shield. A fuse ring around it burns from full to empty over the fuse, with a flickering cream spark at its burning end. Full and still, with no spark, during the "Bomb lit!" beat. |
+| Flight | `flightMs` 350, `landPop` 1.3 | On a light the token arcs from the discard to the receiver once the Bomb card has landed; on a pass it arcs from the old holder's chip to the new one at once, beside play. The receiver's token stays hidden until the flight lands, then pops in from 1.3 and settles, so one token is ever on screen. |
+| Last 5 seconds | `digitsMs` 5000, `digitSize` 24, `glyphUnderDigits` 0.3, `pulseScale` 0.14, `urgentHalo` 0.1 to 0.65 | Big cream digits 5, 4, 3, 2, 1 show on the token over a dimmed glyph, and the token pulses once per second (it grows 14% as each second begins, with a red halo behind it), beating with the fuse. They never show by your hand, so they never meet the Shot Clock's 3, 2, 1. 0 never shows; at 0 the pulse stops too. |
+| Your hold | `heatOpacity` 0.28, `heatFloor` 0.45, `heatPulseMs` 1200 to 300 | A red pink heat glow rises from the bottom of your hand zone up to its top edge, behind your cards, below the clock bar. It breathes between 45% and full strength, quickening from a 1200 ms beat at a full fuse to 300 ms at 1 s left. Gone the frame the bomb leaves you. |
+| Blast | `burstShare` 0.5, `shockReach` 80, `shockMs` 450, `shockStroke` 4 | At the holder's token: sparks (half the tier's particle budget, capped like the win burst) and a `bomb.glow` shockwave ring that spreads 80 past the token and fades in 450 ms. The token goes with the burst. |
+| Flash and shake | `flashOpacity` 0.32, `flashMs` 120, `shakePx` 6, `shakeMs` 250 | A white flash over the table that peaks at 32% and is gone within 120 ms, once per blast (never more than 3 a second). The table shakes 6 side to side over 250 ms, only on the high effects tier. |
+| Bomb lit! | callout | Pops at the receiver in Danger red, or "Bomb on you!" above your hand. The lit beat is 500 ms; the fuse starts after it. |
+| Bomb on you! | callout | A pass that lands on you. A pass between rivals shows no callout. |
+| BOOM! +4 | callout | Pops at the holder in Danger red as the token goes, then the drawn cards fly to the holder. Runs beside play: nothing waits for it, nothing it closes. |
+
+- Words: "Bomb lit!", "Bomb on you!", "BOOM! +4", and "Blasts" on the result panel (Blitz only, only when above 0).
+- Screen readers, politely: "Bomb lit on you, 18 seconds", "Bomb on you, 7 seconds", "Bomb lit on Volt", "Bomb passed to Volt", "Bomb, 5 seconds" once per hold, "Boom, you drew 4" and "Volt's bomb blew, drew 4". A pass between two rivals is not announced. The holder's chip label adds "holding the bomb". A screen reader on at match start doubles the fuse to 30 to 50 s for that match.
+- Urgency is never color alone: the digits show and the ring empties.
+- **Reduce Motion**: no flight (the token simply shows on the new chip), no token pulse (a steady halo instead) and no spark flicker. The heat glow holds steady and grows stronger as the fuse burns (`heatFloor` to full), so the cue never relies on motion. The blast drops the shake, the flash, the sparks and the ring, and shows a still `bomb.glow` burst glyph (`burstGlyphSize` 64) that fades over `burstGlyphMs` 700, plus the callout.
+- Pause freezes every bomb look: the ring, spark, digits, pulse and heat beat all read the fuse's active time.
+
 ## Names
 
 Every color and action name a player sees or hears comes from the `names` tokens. The engine's internal face names never reach the screen.
@@ -372,6 +394,9 @@ Every color and action name a player sees or hears comes from the `names` tokens
 | callout `reshuffle` | Reshuffle! | not spoken |
 | `combo` (2 or 3 cards) | COMBO x2, COMBO x3 | announced politely, with the rival's name |
 | `blitzChain` (4 or more) | BLITZ CHAIN x4 | announced politely, with the rival's name |
+| `bomb.lit`, `bomb.onYou` | Bomb lit!, Bomb on you! | the spoken lines below the Hot Potato Bomb table |
+| `bomb.boom` | BOOM! and `+` the cards drawn, like BOOM! +4 | Boom, you drew 4 (or the rival's line) |
+| `bomb.blasts` | Blasts (result panel) | same |
 
 | characters | Frostbyte, Ember, Glitch, Aegis (and Random) | same |
 | powers | Freeze, Wildfire, Steal, Shield | same |

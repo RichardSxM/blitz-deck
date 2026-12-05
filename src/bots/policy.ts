@@ -23,15 +23,22 @@ import type {
   MoveIntent,
   PlayerView,
   PlayMove,
-  Policy,
   PowerArgs,
   RngState,
   Seat,
 } from '../engine';
 import { mostHeldColor } from './hand';
 import { botProfile } from './roster';
-import { AWARENESS, LATE_CALL_MIN_MS, LATE_CALL_SPAN_MS, SKILLS, STYLES, THINK } from './tuning';
-import type { BotId, Difficulty, Personality, SkillDials, StyleWeights } from './types';
+import {
+  AWARENESS,
+  BOMB,
+  LATE_CALL_MIN_MS,
+  LATE_CALL_SPAN_MS,
+  SKILLS,
+  STYLES,
+  THINK,
+} from './tuning';
+import type { BotId, BotPolicy, Difficulty, Personality, SkillDials, StyleWeights } from './types';
 
 export type Candidate =
   | { kind: 'play'; card: CardId }
@@ -222,7 +229,13 @@ interface Scorer {
  * A chain (AC-19) scores its last card's single card terms once, `attack` per attack card, the
  * awareness terms once on the seat it hits, then the chain terms.
  */
-function scorePlay(v: PlayerView, ids: readonly CardId[], sc: Scorer, count: number): number {
+function scorePlay(
+  v: PlayerView,
+  ids: readonly CardId[],
+  sc: Scorer,
+  count: number,
+  moveAt: number,
+): number {
   const { style, skill } = sc;
   const cards = ids.map(cardOf);
   const card = cards[cards.length - 1] as Card;
@@ -255,7 +268,7 @@ function scorePlay(v: PlayerView, ids: readonly CardId[], sc: Scorer, count: num
     if (isActionSet(ids)) score += style.actionSet * ids.length;
     if (rest.length === 0) score += style.goOut;
   }
-  return score;
+  return withBomb(score, v, cards, sc, moveAt);
 }
 
 /**
@@ -308,9 +321,67 @@ function withAwareness(
   return score;
 }
 
-function scoreOne(v: PlayerView, c: Candidate, sc: Scorer, count: number): number {
-  if (c.kind === 'play') return scorePlay(v, [c.card], sc, count);
-  if (c.kind === 'chain') return scorePlay(v, c.cards, sc, count);
+/**
+ * The seat that takes the next turn after `cards` are played by the current seat: skips and
+ * Flips as the engine counts them (spec 0007 AC-19), then past any frozen seat (spec 0008 AC-3).
+ * It is the current seat itself when the play gives it another turn. Built on `seatFrom`, the
+ * awareness terms' seat after helper.
+ */
+function receiverOf(v: PlayerView, cards: readonly Card[]): Seat {
+  const n = v.seats.length;
+  let flips = 0;
+  let skips = 0;
+  for (const c of cards) {
+    if (c.face === 'skip' || (c.face === 'reverse' && n === 2)) skips += 1;
+    else if (c.face === 'reverse') flips += 1;
+  }
+  const sign = flips % 2 === 1 ? -1 : 1;
+  let steps = sign * (Math.min(skips, n - 1) + 1);
+  for (let k = 0; k < n && v.seats[seatFrom(v, steps)]?.frozen; k++) steps += sign;
+  return seatFrom(v, steps);
+}
+
+/** The bomb is lit on this bot and its difficulty is aware of it (spec 0011 AC-4). */
+function awareHolder(v: PlayerView, sc: Scorer): boolean {
+  return sc.skill.awareness !== 'none' && v.bomb !== null && v.bomb.holder === v.seat;
+}
+
+/**
+ * `score` plus the bomb terms (spec 0011 AC-4), added after every other term so a play with
+ * no bomb in view and no Bomb card scores exactly as before. Draws no RNG.
+ */
+function withBomb(
+  start: number,
+  v: PlayerView,
+  cards: readonly Card[],
+  sc: Scorer,
+  moveAt: number,
+): number {
+  const awareness = sc.skill.awareness;
+  if (awareness === 'none') return start;
+  let score = start;
+  const bomb = v.bomb;
+  if (bomb === null) {
+    if (awareness === 'all' && cards.some((c) => c.face === 'bomb')) {
+      if (handCountOf(v, receiverOf(v, cards)) <= AWARENESS.lowHand) score += BOMB.lightToLow;
+    }
+    return score;
+  }
+  if (bomb.holder !== v.seat) return score;
+  score += BOMB.passBonus;
+  if (bomb.explodesAt !== null && bomb.explodesAt - moveAt <= BOMB.lowFuseMs) {
+    score += BOMB.lowFuseBonus;
+  }
+  if (awareness === 'all') {
+    const to = receiverOf(v, cards);
+    if (to !== v.seat && handCountOf(v, to) <= AWARENESS.lowHand) score += BOMB.passToLow;
+  }
+  return score;
+}
+
+function scoreOne(v: PlayerView, c: Candidate, sc: Scorer, count: number, moveAt: number): number {
+  if (c.kind === 'play') return scorePlay(v, [c.card], sc, count, moveAt);
+  if (c.kind === 'chain') return scorePlay(v, c.cards, sc, count, moveAt);
   if (c.kind === 'draw') return v.penalty ? -v.penalty.amount : sc.style.draw;
   return 0;
 }
@@ -320,11 +391,19 @@ function scorerFor(id: BotId, difficulty: Difficulty): Scorer {
   return { personality, style: STYLES[personality], skill: SKILLS[difficulty] };
 }
 
-/** The style score of each candidate, in candidate order, without noise (for tests and tuning). */
-export function scoreCandidates(id: BotId, difficulty: Difficulty, v: PlayerView): number[] {
+/**
+ * The style score of each candidate, in candidate order, without noise (for tests and tuning).
+ * `moveAt` is the move's planned time (spec 0011 AC-4), `v.now` by default.
+ */
+export function scoreCandidates(
+  id: BotId,
+  difficulty: Difficulty,
+  v: PlayerView,
+  moveAt: number = v.now,
+): number[] {
   const sc = scorerFor(id, difficulty);
   const list = candidates(v, sc.skill);
-  return list.map((c) => scoreOne(v, c, sc, list.length));
+  return list.map((c) => scoreOne(v, c, sc, list.length, moveAt));
 }
 
 // ---------------------------------------------------------------------------
@@ -432,9 +511,21 @@ function fireStep(v: PlayerView, sc: Scorer, rng: RngState): MoveIntent | null {
 // ---------------------------------------------------------------------------
 // The decision, in the fixed RNG order
 
-function decide(v: PlayerView, list: Candidate[], sc: Scorer, rng: RngState): Candidate {
+function decide(
+  v: PlayerView,
+  list: Candidate[],
+  sc: Scorer,
+  rng: RngState,
+  moveAt: number,
+): Candidate {
   // Step 0: one candidate, no draws at all.
   if (list.length === 1) return list[0] as Candidate;
+  // Spec 0011 AC-4: holding the bomb, Normal and Hard always play a playable drawn card (keeping
+  // it can never pass the bomb). No draws.
+  if (v.turn.stage === 'drawnDecision' && awareHolder(v, sc)) {
+    const drawn = list.find((c) => c.kind === 'play');
+    if (drawn) return drawn;
+  }
   // Steps 1 and 2: the slip roll, then a uniform pick when it slipped.
   if (nextFloat(rng) < sc.skill.slip) return list[randInt(rng, list.length)] as Candidate;
 
@@ -453,7 +544,7 @@ function decide(v: PlayerView, list: Candidate[], sc: Scorer, rng: RngState): Ca
   let best = list[0] as Candidate;
   let bestScore = -Infinity;
   for (const c of list) {
-    let score = scoreOne(v, c, sc, list.length);
+    let score = scoreOne(v, c, sc, list.length, moveAt);
     if (sc.style.noise > 0) score += sc.style.noise * nextFloat(rng);
     if (score > bestScore) {
       best = c;
@@ -485,22 +576,49 @@ function toIntent(v: PlayerView, c: Candidate, sc: Scorer, rng: RngState): MoveI
  * legal move; otherwise null. It never sends `callBlitz`: late calls are the runner's, through
  * `lateCallDelay` (AC-9).
  */
-export function makeBotPolicy(id: BotId, difficulty: Difficulty): Policy {
+export function makeBotPolicy(id: BotId, difficulty: Difficulty): BotPolicy {
   return policyWithSkill(id, SKILLS[difficulty]);
 }
 
 /** `makeBotPolicy` with explicit skill dials, for tests and tuning sweeps. */
-export function policyWithSkill(id: BotId, skill: SkillDials): Policy {
+export function policyWithSkill(id: BotId, skill: SkillDials): BotPolicy {
   const personality = botProfile(id).personality;
   const sc: Scorer = { personality, style: STYLES[personality], skill };
-  return (v, rng) => {
+  return (v, rng, moveAt = v.now) => {
     // Spec 0008 AC-19: the fire step comes first and keeps the turn; a hold goes on below.
     const fire = fireStep(v, sc, rng);
     if (fire) return fire;
     const list = candidates(v, skill);
     if (list.length === 0) return null;
-    return toIntent(v, decide(v, list, sc, rng), sc, rng);
+    return toIntent(v, decide(v, list, sc, rng, moveAt), sc, rng);
   };
+}
+
+/** This seat holds the lit bomb (spec 0011 AC-4). */
+export function holdsBomb(v: PlayerView): boolean {
+  return v.bomb !== null && v.bomb.holder === v.seat;
+}
+
+/**
+ * A seat's turn decision and its think time, from one stream, used by both the runner and the
+ * arena so they stay move for move alike. The think time is drawn right after the decision
+ * (AC-10), except while the seat holds the bomb: then it is drawn first and the decision scores
+ * against the move's planned time, `view.now` plus that think (spec 0011 AC-4). With no bomb on
+ * the seat the stream is used exactly as before. Null when the policy passes.
+ */
+export function planTurn(
+  policy: BotPolicy,
+  think: (v: PlayerView, rng: RngState) => number,
+  v: PlayerView,
+  rng: RngState,
+): { intent: MoveIntent; thinkMs: number } | null {
+  if (holdsBomb(v)) {
+    const thinkMs = think(v, rng);
+    const intent = policy(v, rng, v.now + thinkMs);
+    return intent ? { intent, thinkMs } : null;
+  }
+  const intent = policy(v, rng);
+  return intent ? { intent, thinkMs: think(v, rng) } : null;
 }
 
 /**
@@ -513,11 +631,26 @@ export function botThinkMs(
   v: PlayerView,
   rng: RngState,
 ): number {
+  const skill = SKILLS[difficulty];
   const [min, max] = STYLES[botProfile(id).personality].thinkMs;
   const base = min + randInt(rng, max - min + 1);
-  const count = candidates(v, SKILLS[difficulty]).length;
-  if (count <= 1) return Math.round(base * THINK.singleCandidateFactor);
-  return base + THINK.perExtraCandidateMs * Math.min(THINK.maxExtraCandidates, count - 1);
+  const count = candidates(v, skill).length;
+  const ms =
+    count <= 1
+      ? Math.round(base * THINK.singleCandidateFactor)
+      : base + THINK.perExtraCandidateMs * Math.min(THINK.maxExtraCandidates, count - 1);
+  // Spec 0011 AC-4: the roll is always drawn, so the hurry only caps it.
+  return hurries(v, skill) ? Math.min(ms, BOMB.hurryThinkMs) : ms;
+}
+
+/**
+ * Spec 0011 AC-4: an aware bot (Normal, Hard) holding a burning bomb with `BOMB.lowFuseMs` or
+ * less left at its view's now hurries its turn move. Easy never does.
+ */
+export function hurries(v: PlayerView, skill: Pick<SkillDials, 'awareness'>): boolean {
+  if (skill.awareness === 'none' || !holdsBomb(v)) return false;
+  const explodesAt = v.bomb?.explodesAt ?? null;
+  return explodesAt !== null && explodesAt - v.now <= BOMB.lowFuseMs;
 }
 
 /**

@@ -46,8 +46,15 @@ export interface Fingerprint {
  * Spec 0007 AC-21: the Blitz arena pins its twists, so later twists never move its numbers.
  * Spec 0009 AC-10 adds Slam-In; its tables pass `slamRoll` so the bots race. Spec 0010 AC-4
  * adds the Shot Clock: `playArena` throws on any timeout, so every table proves none happen.
+ * Spec 0011 AC-5 adds the bomb.
  */
-export const BLITZ_TWISTS = { chains: true, meter: true, slamIn: true, shotClock: true } as const;
+export const BLITZ_TWISTS = {
+  chains: true,
+  meter: true,
+  slamIn: true,
+  shotClock: true,
+  bomb: true,
+} as const;
 
 /** Spec 0009 AC-8: each seat's slam roll, for an arena table seated with `ids`. */
 export function slamRoll(ids: readonly BotId[], difficulty: Difficulty) {
@@ -255,4 +262,48 @@ export function slamReport(seeds: number, difficulty: Difficulty): SlamReport {
     }
   }
   return { seeds, claims, wins, winsBy, heldDropped };
+}
+
+export interface BombReport {
+  seeds: number;
+  /** Bombs received (`bombLit` and `bombPassed` naming the seat as holder), per difficulty. */
+  received: Record<'easy' | 'hard', number>;
+  /** `bombExploded` on the seat, per difficulty. */
+  blasts: Record<'easy' | 'hard', number>;
+}
+
+/** Blasts per bomb received. */
+export const blastRate = (r: BombReport, d: 'easy' | 'hard'): number =>
+  ratio(r.blasts[d], r.received[d]);
+
+/**
+ * Spec 0011 AC-5: 4 seat all bot Blitz tables, two Easy and two Hard seats, rotated by seed
+ * (seat i is Easy when `(i + seed) % 4 < 2`), bots and characters seated as `characterBalance`.
+ */
+export function bombReport(seeds: number): BombReport {
+  const received = { easy: 0, hard: 0 };
+  const blasts = { easy: 0, hard: 0 };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const ids = [0, 1, 2, 3].map(
+      (i) => (BOT_ROSTER[(i === 0 ? seed : i + seed) % 3] as { id: BotId }).id,
+    );
+    const levels = [0, 1, 2, 3].map((i): 'easy' | 'hard' => ((i + seed) % 4 < 2 ? 'easy' : 'hard'));
+    const level = (seat: number) => levels[seat] as 'easy' | 'hard';
+    const { events } = playArena({
+      seed,
+      seats: 4,
+      seatPolicies: ids.map((id, seat) => makeBotPolicy(id, level(seat))),
+      think: (seat, v, rng) => botThinkMs(ids[seat] as BotId, level(seat), v, rng),
+      lateCall: (seat, rng) => lateCallDelay(level(seat), rng),
+      twists: BLITZ_TWISTS,
+      slam: (seat, v, rng) => slamDelay(ids[seat] as BotId, level(seat), v, rng),
+      characters: rotateCharacters(seed, 4),
+    });
+    for (const e of events) {
+      if (e.type === 'bombLit') received[level(e.holder)] += 1;
+      else if (e.type === 'bombPassed') received[level(e.to)] += 1;
+      else if (e.type === 'bombExploded') blasts[level(e.holder)] += 1;
+    }
+  }
+  return { seeds, received, blasts };
 }
