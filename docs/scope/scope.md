@@ -26,7 +26,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 11 | Shot Clock | Release 2 | in-progress |
 | 12 | Hot Potato Bomb | Release 2 | in-progress |
 | 13 | Sound, music & haptics | Release 3 | in-progress |
-| 14 | Tutorial | Release 3 | planned |
+| 14 | Tutorial | Release 3 | in-progress |
 | 15 | Settings | Release 3 | planned |
 | 16 | Profile, XP & unlocks | Release 4 | planned |
 | 17 | Analytics & crash reporting | Release 5 | planned |
@@ -211,13 +211,22 @@ spec [0012](../specs/0012-sound-music-haptics/index.md) · code in `src/services
 - [ ] Verify it: `/check verify sound, music & haptics`
 - [ ] Test it: `/test sound, music & haptics`
 
-### 14. Tutorial · needs a decision
+### 14. Tutorial · in-progress
 A short guided first match that teaches the basics, then chains, Slam-In, the clock and the bomb, one at a time.
 **Done when:** a new player finishes the tutorial in under 3 minutes, can replay it from settings, and the first real match starts right after.
-- [ ] Design it (spec): `/architect tutorial`
+spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built by #15)
+- [x] Design it (spec): `/architect tutorial`
+- [ ] Build it: `/develop tutorial`
+  - [ ] Engine and runner: `deal`, scripted bots, `drill` sessions, `hold` (AC-1 to AC-3a)
+  - [ ] Basics on your iPhone, plain: director, gate, progress store, `/tutorial` route, bubble, Play routing, old tests kept green (AC-4 to AC-6, AC-9 to AC-12, AC-20)
+  - [ ] Spotlight, Skip and leave: tokens, dim cutout, skip confirm, pause variant, breadcrumbs (AC-8, AC-13, AC-14, AC-18)
+  - [ ] Twist drills, replay and the ending: chains, slam, clock, bomb, retries, screen reader, `tutorial.step` cue, How to play list, headless suite with the 160 s budget (AC-7, AC-12, AC-15 to AC-17, AC-19)
+  - [ ] Proof: Maestro flows, iPhone perf run, new player playtest, copy approval (AC-21 to AC-23)
+- [ ] Verify it: `/check verify tutorial`
+- [ ] Test it: `/test tutorial`
 
 ### 15. Settings
-Sound, music and haptics toggles, a replay tutorial option, and links to the privacy policy and terms.
+Sound, music and haptics toggles, a replay tutorial option (a row opening `/tutorial?replay=1`, from spec 0013), and links to the privacy policy and terms.
 **Done when:** every setting persists across app restarts and takes effect immediately.
 - [ ] Build it: `/develop settings`
 
