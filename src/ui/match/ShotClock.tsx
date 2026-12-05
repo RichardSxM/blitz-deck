@@ -14,12 +14,11 @@
  * and the digits' pop, and keeps the color, the thicker stroke and the digits. Nothing here is
  * drawn at the discard, and React state never drives a frame.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
-  useFrameCallback,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -27,12 +26,13 @@ import Svg, { Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { CLOCK_URGENT_MS } from '@/match/budget';
-import { activeLeft } from '@/render/activeClock';
 import { CLOCK_BAR } from '@/render/table/layout';
 import { screenReaderOn } from '@/services/screenReader';
 import { useMatchStore, type MatchClock, type MatchStoreState } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
 import { clockFx, color, names, useMotion, useScale } from '@/ui/theme';
+
+import { useTimeLeft } from './useTimeLeft';
 
 const CALM = color.ui.ink;
 const URGENT = color.ui.warn;
@@ -81,33 +81,6 @@ function spanOf(s: MatchStoreState): number {
   const v = s.view;
   if (!v) return 1;
   return v.turn.stage === 'drawnDecision' ? v.rules.drawDecisionMs : v.rules.turnMs;
-}
-
-/**
- * A shared value that holds the active ms left until `deadline` (starting at `span`), updated every frame on the UI
- * thread from the runner's clock. `onFrame` runs on the UI thread after each update.
- */
-function useTimeLeft(
-  deadline: number,
-  span: number,
-  clock: MatchClock,
-  onFrame?: (left: number) => void,
-): SharedValue<number> {
-  const clockSV = useSharedValue(clock);
-  // Full until the first frame reads the clock (the clock appears full at its settle).
-  const left = useSharedValue(span);
-
-  useEffect(() => {
-    clockSV.set(clock);
-  }, [clock, clockSV]);
-
-  useFrameCallback(() => {
-    'worklet';
-    const ms = activeLeft(clockSV.get(), performance.now(), deadline);
-    left.set(ms);
-    onFrame?.(ms);
-  });
-  return left;
 }
 
 // ---------------------------------------------------------------------------

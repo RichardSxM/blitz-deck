@@ -20,8 +20,43 @@ _Steps derived from spec 0011 acceptance criteria. `/check verify` runs these; `
 - [ ] Bot receiver hand: change only the receiver's hand count to `AWARENESS.lowHand` → Hard gains `passToLow` or `lightToLow`; the same low count on a non receiver gains nothing → AC-4
 - [ ] Arena rate: bombs received counted from `bombLit` and `bombPassed` naming the seat, blasts from `bombExploded` (`bombReport` in `src/bots/__tests__/support/arenaRuns.ts`) → AC-5
 
+## Play it, plain (build step 3) · added 2026-12-05
+
+### Commands
+
+- [ ] `npx jest src/match/__tests__/runnerBomb.test.ts` → all pass: budget `bombLit` 500, `bombPassed` 0, `bombExploded` 0; every blast publishes at once, adds no settle in `choose`, and leaves an already scheduled settle at its time → AC-6
+- [ ] Same file, pause block → a 10 s pause at 4 s left fires no blast and keeps `explodesAt`; the blast lands at `explodesAt`, 4 s of active time after resume → AC-9
+- [ ] Same file, relaxed fuse block → a screen reader on at session start gives `fuseMinMs` 30000 and `fuseMaxMs` 50000, a lit fuse inside them, and `rulesFor(replay.setup)` equal to the match's rules; Blitz without a reader and Classic keep 15000 and 25000 → AC-8
+- [ ] Same file, warning flag and armed BLITZ! blocks → `bombWarned` false at a long hold, set by `markBombWarned`, cleared when the bomb leaves you; a hold starting at 5000 ms or less starts warned; an armed BLITZ! survives a blast on you while your hand grows → AC-13, AC-7
+- [ ] Same file, result block → `result.blasts` equals your `bombExploded` count in Blitz, null in Classic → AC-15
+- [ ] `npx jest src/render/table/__tests__/bombLayout.test.ts` → the token box clears the clock ring, alert ring, ice, flake and shield and stays on screen at 2, 3 and 4 seats for narrow and wide chips; `BOMB_HEAT` runs from `HAND_EDGE.y` to the table bottom, below the clock bar → AC-10, AC-12
+- [ ] `npx jest src/render/table/__tests__/handBombHold.test.tsx` → blast cards published mid slide are not laid out until the finger lifts, then all show; a card leaving ends the hold at once → AC-7
+- [ ] `npx jest src/ui/match/__tests__/bombFeel.test.tsx` → digits 5 to 1 at 5000 ms or less, never 0; the token on the holder's chip (`bomb-token-<seat>`, `bomb-token`) with "holding the bomb" in the label, full and still while unlit; `bomb-heat` only while you hold it; the warning said once with a screen reader; "Bomb lit!", "Bomb on you!", "BOOM! +n"; every spoken line; aim mode kept when cards only arrive; the Blasts line only above 0 → AC-10 to AC-15, AC-7
+
+### UI / manual (development build, Blitz)
+
+- [ ] A rival lights the bomb on you → "Bomb on you!" above your hand, the token on your chip bottom left (full during the beat, then its ring burns), the heat glow behind your cards, under the clock bar → AC-10, AC-12, AC-13
+- [ ] Play a card while holding → the token moves to the next chip with no extra pause; a pass between rivals shows no callout → AC-6, AC-10, AC-13
+- [ ] Hold through timeouts → digits 5, 4, 3, 2, 1 on the token (never 0, never by your hand), then "BOOM! +4" at your chip, the token gone, your hand up 4 → AC-11, AC-14
+- [ ] Blast while your color picker is open and while you slide a chain → nothing closes, the slide goes on, the hand reflows after you lift → AC-7
+- [ ] Pause at about 4 s left for 10 s → the token and digits freeze, no blast; the blast lands about 4 s after resume → AC-9
+- [ ] VoiceOver on from match start → a 30 to 50 s fuse; hear "Bomb lit on you, N seconds", "Bomb on you, N seconds", "Bomb passed to Volt", "Bomb, 5 seconds" once, "Boom, you drew 4" → AC-8, AC-13
+- [ ] Finish a match with a blast on you → "Blasts 1" on the result panel; Classic shows no line → AC-15
+
+### Value sourcing checks
+
+- [ ] Token chip: the token sits on the chip `view.bomb.holder` names, moving with each `bombPassed` → AC-10
+- [ ] Fuse ring and digits: from `activeLeft` against `explodesAt` over `fuseMs`; pause freezes them (manual pause step) → AC-10, AC-11
+- [ ] Spoken light seconds: `round(fuseMs / 1000)` (17600 says 18); spoken pass seconds: `ceil(left / 1000)` at publish, at least 1 (900 ms says "1 second") → AC-13
+- [ ] 5 s warning once: `bombWarned` set by the warning, cleared when the holder stops being you, preset for a hold starting at 5 s or less (`warnedFor` boundary at exactly 5000) → AC-13
+- [ ] "BOOM! +n": `n` counts the batch's `cardDrawn` with reason `bomb` for the holder (2 when both piles run short) → AC-14
+- [ ] Relaxed fuse: `relaxedClock` on the session setup puts 30000 and 50000 in `state.rules` → AC-8
+- [ ] Result line: `matchOver` stats `bombBlasts` for seat 0 → AC-15
+
 ## Acceptance-criteria coverage
 
 - AC-4: covered by the bomb test steps and the value sourcing checks.
 - AC-5: covered by the parity, bomb report, arena suite and band table steps.
-- AC-1 to AC-3 (engine, committed in 8d52bc1) and AC-6 to AC-18 (later slices): steps to be added as those slices are verified or built.
+- AC-6 to AC-10, AC-13, AC-15: covered by the Play it, plain commands, manual steps and value sourcing checks.
+- AC-11, AC-12, AC-14: the readable part (digits, plain heat glow, "BOOM! +n") is covered above; the pulse, quickening glow, burst, flash, shake and Reduce Motion come with the feel slice.
+- AC-1 to AC-3 (engine, committed in 8d52bc1) and AC-16 to AC-18 (proof slice): steps to be added as those slices are verified or built.

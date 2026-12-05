@@ -114,6 +114,7 @@ describe('result line (AC-17)', () => {
     powersFired: 1,
     slams: 3,
     timeouts: 0,
+    blasts: 0,
     matchTimeMs: 60_000,
     turnCount: 20,
     reason: 'out',

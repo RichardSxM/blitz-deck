@@ -181,7 +181,19 @@ export function useAimGuard(): void {
 
   useEffect(() => {
     aimStore.getState().cancel();
-  }, [status, current, stage, handKey, canFire]);
+  }, [status, current, stage, canFire]);
+
+  // A card leaving your hand cancels aim. Cards only arriving (a bomb blast on you) close
+  // nothing (spec 0011 AC-7).
+  const lastHand = useRef(handKey);
+  useEffect(() => {
+    const before = lastHand.current;
+    lastHand.current = handKey;
+    const now = new Set(handKey.split(','));
+    if (before !== '' && before.split(',').some((id) => !now.has(id))) {
+      aimStore.getState().cancel();
+    }
+  }, [handKey]);
 
   // A new match screen never inherits an aim or a slide from the last one.
   useEffect(() => {

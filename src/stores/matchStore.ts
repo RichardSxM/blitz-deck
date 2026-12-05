@@ -32,6 +32,8 @@ export interface ResultSummary {
   slams: number | null;
   /** Your turn timeouts, from `matchOver` stats (spec 0010, AC-14). Null in Classic. */
   timeouts: number | null;
+  /** Bomb blasts you took, from `matchOver` stats (spec 0011, AC-15). Null in Classic. */
+  blasts: number | null;
   matchTimeMs: number;
   turnCount: number;
   reason: MatchEndReason;
@@ -108,6 +110,12 @@ export interface MatchStoreState {
   /** Spec 0009 AC-15: your queued move during a window. */
   held: HeldCue;
   clock: MatchClock | null;
+  /**
+   * Spec 0011 AC-13: "Bomb, 5 seconds" was said (or skipped) for this hold of yours. Cleared by
+   * the runner whenever the holder stops being you; set by the warning, or by a hold that
+   * starts at `BOMB_DIGITS_MS` or less.
+   */
+  bombWarned: boolean;
 }
 
 export const initialMatchState: MatchStoreState = {
@@ -127,6 +135,7 @@ export const initialMatchState: MatchStoreState = {
   slam: null,
   held: null,
   clock: null,
+  bombWarned: false,
 };
 
 export type MatchStoreApi = StoreApi<MatchStoreState>;

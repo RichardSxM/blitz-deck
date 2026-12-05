@@ -26,6 +26,7 @@ import { IceCrust } from '@/ui/PowerStatus';
 import { space, useScale, useTheme } from '@/ui/theme';
 
 import { BlitzButton } from './BlitzButton';
+import { BombHeat } from './BombToken';
 import { Callouts } from './Callouts';
 import { ChainFeedback } from './ChainFeedback';
 import { ColorPicker } from './ColorPicker';
@@ -84,6 +85,9 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   const canKeep = useMatchStore((s) => s.hints?.canKeep ?? false);
   const frozen = useMatchStore((s) => s.view?.frozen ?? false);
   const shielded = useMatchStore((s) => s.view?.shielded ?? false);
+  const bomb = useMatchStore((s) =>
+    s.status !== 'over' && s.view?.bomb?.holder === 0 ? s.view.bomb : null,
+  );
 
   return (
     <>
@@ -100,6 +104,7 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
           shielded={shielded}
           statusOnChip={false}
           clock={active}
+          bomb={bomb}
           testID="player-chip-0"
         />
       </View>
@@ -169,6 +174,8 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           testID="match-table"
         >
           <HudUnderlay />
+          {/* Spec 0011 AC-12: behind your cards. */}
+          <BombHeat runner={runner} />
           <SlamFx runner={runner} />
           <Table runner={runner} />
           <YourIce />

@@ -310,6 +310,25 @@ export const names = {
     rivalOut: '{name} ran out of time',
     warning: '3 seconds',
   },
+  /**
+   * Hot Potato Bomb words (spec 0011 AC-13 to AC-15). Screen reader lines are announced politely.
+   * `{time}` is "N seconds" (or "1 second"), `{name}` a rival's name, `{n}` the cards drawn.
+   */
+  bomb: {
+    lit: 'Bomb lit!',
+    onYou: 'Bomb on you!',
+    boom: 'BOOM! +{n}',
+    blasts: 'Blasts',
+    litOnYou: 'Bomb lit on you, {time}',
+    passedToYou: 'Bomb on you, {time}',
+    litOn: 'Bomb lit on {name}',
+    passedTo: 'Bomb passed to {name}',
+    warning: 'Bomb, 5 seconds',
+    youBlew: 'Boom, you drew {n}',
+    rivalBlew: "{name}'s bomb blew, drew {n}",
+    /** Added to the holder's chip label. */
+    holding: 'holding the bomb',
+  },
 } as const satisfies {
   color: Record<CardColor, string>;
   face: Record<ActionFace | WildFace, { label: string; spoken: string }>;
@@ -323,6 +342,21 @@ export const names = {
   blitzChain: string;
   clock: Record<
     'timeUp' | 'kept' | 'timeouts' | 'youDrew' | 'youTook' | 'rivalOut' | 'warning',
+    string
+  >;
+  bomb: Record<
+    | 'lit'
+    | 'onYou'
+    | 'boom'
+    | 'blasts'
+    | 'litOnYou'
+    | 'passedToYou'
+    | 'litOn'
+    | 'passedTo'
+    | 'warning'
+    | 'youBlew'
+    | 'rivalBlew'
+    | 'holding',
     string
   >;
 };
@@ -525,6 +559,27 @@ export const clockFx = {
   digitPopScale: 1.35,
 } as const;
 
+/**
+ * Hot Potato Bomb look (spec 0011 AC-10 to AC-12): the token on the holder's chip, its fuse ring
+ * and 5 to 1 digits, and the heat glow on your hand. `BOMB_DIGITS_MS` (budget.ts) mirrors
+ * `digitsMs`. Starting values, tuned on device.
+ */
+export const bombFx = {
+  /** The token's diameter, in design units. */
+  tokenSize: 30,
+  /** The token's bottom sits this far above the chip's top edge, clear of every chip mark. */
+  tokenLift: 14,
+  /** The fuse ring's stroke around the token. */
+  fuseStroke: 2.5,
+  /** The glyph's opacity while the digits show over it. */
+  glyphUnderDigits: 0.3,
+  /** The digits show at or under this much fuse left, in ms. */
+  digitsMs: 5000,
+  digitSize: 24,
+  /** The heat glow on your hand while you hold the bomb: its strongest opacity. */
+  heatOpacity: 0.28,
+} as const;
+
 /** Neutrals used for drawing (pure white sprites, transparent fills). Kept here so no other folder holds a color. */
 export const neutral = { white: '#ffffff', black: '#000000' } as const;
 
@@ -553,5 +608,6 @@ export const tokens = {
   slamWords,
   slamFx,
   clockFx,
+  bombFx,
   neutral,
 } as const;

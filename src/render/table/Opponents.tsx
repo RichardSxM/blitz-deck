@@ -143,6 +143,10 @@ function Seat({
   const characterId = useMatchStore((s) => s.view?.seats[seat]?.characterId ?? null);
   const frozen = useMatchStore((s) => s.view?.seats[seat]?.frozen ?? false);
   const shielded = useMatchStore((s) => s.view?.seats[seat]?.shielded ?? false);
+  // Spec 0011 AC-10: the lit bomb sits on its holder's chip.
+  const bomb = useMatchStore((s) =>
+    s.status !== 'over' && s.view?.bomb?.holder === seat ? s.view.bomb : null,
+  );
   const yourCharacter = useMatchStore((s) => s.view?.characterId ?? null);
   const isTarget = useMatchStore((s) => s.hints?.powerTargets.includes(seat) ?? false);
   const aimPower = useAimStore((s) => s.power);
@@ -187,6 +191,7 @@ function Seat({
             frozen={frozen}
             shielded={shielded}
             clock={active}
+            bomb={bomb}
             aim={aim}
             onTarget={aim?.target ? onTarget : undefined}
             testID={`opponent-chip-${seat}`}

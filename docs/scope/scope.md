@@ -185,12 +185,12 @@ spec [0010](../specs/0010-shot-clock/index.md) · code in `src/engine/rules/cloc
 ### 12. Hot Potato Bomb · in-progress
 A ticking bomb card enters play and passes between players. Whoever holds it when it blows draws 4.
 **Done when:** the bomb's timer and current holder are always obvious; passing works by the engine's rules; and the blast plays a big moment of feedback.
-spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules/bomb.ts`, `src/bots/policy.ts`, `src/bots/tuning.ts`, `src/match/runner.ts`, `src/ui/PlayerChip.tsx`, `src/render/table/Hand.tsx`
+spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules/bomb.ts`, `src/bots/policy.ts`, `src/bots/tuning.ts`, `src/match/runner.ts`, `src/ui/PlayerChip.tsx`, `src/ui/match/BombToken.tsx`, `src/ui/match/Callouts.tsx`, `src/render/table/Hand.tsx`
 - [x] Design it (spec): `/architect hot potato bomb`
 - [ ] Build it: `/develop hot potato bomb`
   - [x] Engine: light, pass, keep, blast, view fuse, rule tests, simulation (AC-1 to AC-3)
   - [x] Bots: bomb terms, think first while holding, hurry at a low fuse, arenas with the bomb pinned, bomb arena target (AC-4, AC-5)
-  - [ ] Play it, plain: beats, blast beside play, drag hold, relaxed fuse, pause, plain token and digits, callouts and spoken lines, Blasts line (AC-6 to AC-10, AC-13, AC-15)
+  - [x] Play it, plain: beats, blast beside play, drag hold, relaxed fuse, pause, plain token and digits, callouts and spoken lines, Blasts line (AC-6 to AC-10, AC-13, AC-15)
   - [ ] Feel: burning fuse and flight, urgent pulse, heat glow, blast burst, flash and shake, Reduce Motion, tokens (AC-11, AC-12, AC-14)
   - [ ] Proof: Maestro flow, iPhone perf run, playtest with VoiceOver (AC-16 to AC-18)
 - [ ] Verify it: `/check verify hot potato bomb`

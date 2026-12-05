@@ -312,6 +312,7 @@ describe('Longest chain result line (AC-17)', () => {
       powersFired: null,
       slams: null,
       timeouts: null,
+      blasts: null,
       matchTimeMs: 60_000,
       turnCount: 20,
       reason: 'out',
