@@ -109,3 +109,42 @@ describe('onScreenReaderChange (spec 0012 AC-13)', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('announce (spec 0013 AC-16)', () => {
+  it('speaks the line while a screen reader is on', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+    answer(true);
+    await flush();
+
+    service.announce('Tap the deck.');
+
+    expect(speak).toHaveBeenCalledWith('Tap the deck.');
+  });
+
+  it('stays quiet before the first answer and with the screen reader off', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+
+    service.announce('Too early.');
+    answer(false);
+    await flush();
+    service.announce('Nobody hears this.');
+
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('skips empty text even with the screen reader on', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+    answer(true);
+    await flush();
+
+    service.announce('');
+
+    expect(speak).not.toHaveBeenCalled();
+  });
+});

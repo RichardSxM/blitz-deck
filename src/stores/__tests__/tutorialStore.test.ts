@@ -70,6 +70,18 @@ describe('sanitizeProgress (spec 0013 AC-10)', () => {
 describe('tutorialStore writes (spec 0013 AC-10)', () => {
   beforeEach(() => tutorialStore.getState().reset());
 
+  it('reset sets a done record back to new, so the next Play opens the tutorial (dev button)', () => {
+    tutorialStore.getState().skip();
+
+    tutorialStore.getState().reset();
+
+    expect(tutorialStore.getState()).toMatchObject({
+      status: 'new',
+      nextDrill: null,
+      outcome: null,
+    });
+  });
+
   it('starts, moves on drill by drill, and ends done finished after the bomb', () => {
     const s = () => tutorialStore.getState();
     s().startDrill('basics');

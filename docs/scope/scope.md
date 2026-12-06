@@ -223,7 +223,7 @@ spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built b
   - [x] Twist drills, replay and the ending: chains, slam, clock, bomb, retries, screen reader, `tutorial.step` cue, How to play list, headless suite with the 160 s budget (AC-7, AC-12, AC-15 to AC-17, AC-19) · 2026-12-06: built and proven headless and in Jest; all five drills total about 148 s nominal. Checked on your iPhone in Expo Go (the Freeze aim fix and the How to play replay included)
   - [x] Proof: Maestro flows, iPhone perf run, new player playtest, copy approval (AC-21 to AC-23) · 2026-12-06: `e2e/tutorial.yaml` and `e2e/tutorial-replay.yaml` written; the iPhone perf run, playtest and coach copy confirmed by you in Expo Go. The Impeccable critique waits for the new Mac's iOS simulator, and both Maestro flows run once a dev build exists
 - [ ] Verify it: `/check verify tutorial`
-- [ ] Test it: `/test tutorial`
+- [x] Test it: `/test tutorial` · 2026-12-06: 1415 of 1415 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the gate (AC-6), the first run ending and resume in the route (AC-12, AC-14), `announce` (AC-16) and the dev reset (AC-10)
 
 ### 15. Settings
 Sound, music and haptics toggles, a replay tutorial option (a row opening `/tutorial?replay=1`, from spec 0013), and links to the privacy policy and terms.

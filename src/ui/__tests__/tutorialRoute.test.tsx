@@ -6,6 +6,7 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import TutorialRoute from '@/app/tutorial';
 import type { TutorialEnd } from '@/match/tutorial/director';
+import { initialSetupState, setupStore } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 
 const mockParams: { current: Record<string, string> } = { current: {} };
@@ -39,6 +40,7 @@ beforeEach(() => {
   mockRuns.length = 0;
   mockParams.current = {};
   mockRouter.canGoBack.mockReturnValue(true);
+  setupStore.setState(initialSetupState);
   tutorialStore.setState({ status: 'new', nextDrill: null, outcome: null });
 });
 
@@ -47,6 +49,60 @@ describe('/tutorial route (spec 0013 AC-15)', () => {
     await render(<TutorialRoute />);
     expect(screen.queryByTestId('drill-list')).toBeNull();
     expect(lastRun()).toMatchObject({ mode: 'first', drill: 'basics' });
+  });
+
+  it('resumes a first run at the saved drill', async () => {
+    tutorialStore.setState({ status: 'inProgress', nextDrill: 'clock', outcome: null });
+    await render(<TutorialRoute />);
+    expect(lastRun()).toMatchObject({ mode: 'first', drill: 'clock' });
+  });
+
+  it.each(['finished', 'skipped'] as const)(
+    'starts the real match against 2 Easy bots once the first run ends %s (AC-12)',
+    async (end) => {
+      setupStore.setState({ mode: 'classic', rivals: 3, difficulty: 'hard', character: 'ember' });
+      await render(<TutorialRoute />);
+
+      await act(async () => lastRun()?.onEnd(end));
+
+      expect(setupStore.getState()).toMatchObject({
+        mode: 'blitz',
+        rivals: 2,
+        difficulty: 'easy',
+        character: 'ember',
+      });
+      expect(mockRouter.replace).toHaveBeenCalledWith({
+        pathname: '/match',
+        params: { seats: '3', difficulty: 'easy', mode: 'blitz', character: 'ember' },
+      });
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    },
+  );
+
+  it('goes Home when you leave a first run, with no match (AC-14)', async () => {
+    await render(<TutorialRoute />);
+
+    await act(async () => lastRun()?.onEnd('left'));
+
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first run on screen when the director writes progress mid run', async () => {
+    await render(<TutorialRoute />);
+
+    await act(async () =>
+      tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'finished' }),
+    );
+
+    expect(screen.queryByTestId('drill-list')).toBeNull();
+    expect(screen.getByTestId('tutorial-screen')).toBeTruthy();
+  });
+
+  it('titles the drill list as a header', async () => {
+    mockParams.current = { replay: '1' };
+    await render(<TutorialRoute />);
+    expect(screen.getByRole('header', { name: 'How to play' })).toBeTruthy();
   });
 
   it.each([
