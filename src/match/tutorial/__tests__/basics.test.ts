@@ -93,4 +93,23 @@ describe('basics drill (spec 0013)', () => {
     expect(h.progress).toEqual(['start:basics', 'skip']);
     expect(h.ends).toEqual(['skipped']);
   });
+
+  it('leave ends left with a breadcrumb, and keeps the saved drill', () => {
+    const h = makeHeadless([basics]);
+    h.director.start('basics');
+    h.sched.advance(2000);
+    h.director.leave();
+    expect(h.ends).toEqual(['left']);
+    expect(h.progress).toEqual(['start:basics']);
+    expect(h.crumbs.map((c) => c.message)).toContain('leave');
+  });
+
+  it('Skip this drill after an error ends the drill as if finished', () => {
+    const h = makeHeadless([basics]);
+    h.director.start('basics');
+    h.sched.advance(2000);
+    h.director.skipDrill();
+    expect(h.progress).toEqual(['start:basics', 'finish:basics']);
+    expect(h.crumbs.at(-1)?.data).toMatchObject({ drill: 'basics', mode: 'first' });
+  });
 });

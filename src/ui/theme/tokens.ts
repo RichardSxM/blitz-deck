@@ -223,6 +223,17 @@ export const motion = {
   };
 };
 
+/**
+ * The tutorial spotlight (spec 0013 AC-8): the dim over the table (its background at 70%), and
+ * the rounded cutout around the spotlit control, padded by `space[2]`. The cutout's outline is
+ * `color.ui.focus`, pulsing like `playablePulse`.
+ */
+export const tutorial = {
+  scrim: '#0b0820b3',
+  cutoutRadius: 14,
+  cutoutPad: space[2],
+} as const;
+
 export const effects = {
   high: { particleBudget: 300, gridShimmer: true, screenShake: true },
   low: { particleBudget: 120, gridShimmer: false, screenShake: false },

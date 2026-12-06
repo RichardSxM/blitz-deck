@@ -21,6 +21,7 @@ import type { MatchRunner } from '@/match/runner';
 import { matchStore, useMatchStore } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { color, radius, useMotion, useScale } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 export interface BlitzState {
   lit: boolean;
@@ -133,6 +134,7 @@ function CountdownRing({ width, height }: { width: number; height: number }) {
 }
 
 export function BlitzButton({ runner }: { runner: MatchRunner }) {
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget('blitz-button');
   const { lit, late, armed } = useBlitzState();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const enabled = lit || late || armed;
@@ -146,7 +148,14 @@ export function BlitzButton({ runner }: { runner: MatchRunner }) {
   else if (late) label = 'BLITZ!, call it now';
 
   return (
-    <View onLayout={onLayout} testID="blitz-slot">
+    <View
+      ref={spotRef}
+      onLayout={(e) => {
+        onLayout(e);
+        spotLayout();
+      }}
+      testID="blitz-slot"
+    >
       <Button
         variant="blitz"
         label="BLITZ!"

@@ -23,6 +23,7 @@ import type { MatchRunner } from '@/match/runner';
 import { Card } from '@/render/cards/Card';
 import { useMatchStore } from '@/stores/matchStore';
 import { color, radius, size, slamFx, useMotion, useScale, useStore } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 import { PILES, type Point } from './layout';
 import type { Timeline } from './timeline';
@@ -31,12 +32,26 @@ const MD = size.card.md;
 /** Cards drawn under the top of each pile, for depth. */
 const DEPTH = 3;
 
-function At({ point, children, testID }: { point: Point; children: ReactNode; testID?: string }) {
+function At({
+  point,
+  children,
+  testID,
+  spot,
+}: {
+  point: Point;
+  children: ReactNode;
+  testID?: string;
+  /** Spec 0013 AC-8: the tutorial spotlight key. */
+  spot?: string;
+}) {
   const scale = useScale();
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget(spot ?? null);
   const w = MD.width * scale;
   const h = MD.height * scale;
   return (
     <View
+      ref={spotRef}
+      onLayout={spotLayout}
       testID={testID}
       pointerEvents="box-none"
       style={[
@@ -128,7 +143,7 @@ function DrawPile({ runner }: { runner: MatchRunner }) {
 
   const under = Math.min(DEPTH, Math.max(0, drawCount - 1));
   return (
-    <At point={PILES.draw}>
+    <At point={PILES.draw} spot="draw-pile">
       <GestureDetector gesture={tap}>
         <View
           testID="draw-pile"
@@ -183,7 +198,7 @@ function Discard({ timeline }: { timeline: Timeline }) {
   const { shown } = useStore(timeline.store);
   const chosen = shown.topColor ?? undefined;
   return (
-    <At point={PILES.discard} testID="discard-pile">
+    <At point={PILES.discard} testID="discard-pile" spot="discard-pile">
       {shown.topCard === null ? (
         <EmptySlot />
       ) : (

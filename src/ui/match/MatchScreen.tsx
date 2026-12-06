@@ -5,7 +5,7 @@
  * effects run first). `JankMonitor` always runs (it drives the effects tier); its readout feeds
  * the pause overlay outside production.
  */
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ import { Button } from '@/ui/Button';
 import { PlayerChip } from '@/ui/PlayerChip';
 import { IceCrust } from '@/ui/PowerStatus';
 import { space, useScale, useTheme } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 import { BlitzButton } from './BlitzButton';
 import { BombHeat } from './BombToken';
@@ -37,7 +38,7 @@ import { ErrorPanel } from './ErrorPanel';
 import { AimBar, FireControl, useAimGuard } from './FireControl';
 import { HudOverlay, HudUnderlay } from './Hud';
 import { MatchEnd } from './MatchEnd';
-import { matchJankStats, PauseButton, PauseOverlay } from './PauseOverlay';
+import { matchJankStats, PauseButton, PauseOverlay, type PauseVariant } from './PauseOverlay';
 import { PowerBanner } from './PowerBanner';
 import { ResultPanel } from './ResultPanel';
 import { HandClock } from './ShotClock';
@@ -91,10 +92,16 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   const bomb = useMatchStore((s) =>
     s.status !== 'over' && s.view?.bomb?.holder === 0 ? s.view.bomb : null,
   );
+  // Spec 0013 AC-8: your chip carries your shot clock.
+  const { setNode: chipRef, onLayout: chipLayout } = useSpotlightTarget('shot-clock:0');
+  const { setNode: keepRef, onLayout: keepLayout } = useSpotlightTarget('keep-button');
 
   return (
     <>
       <View
+        ref={chipRef}
+        onLayout={chipLayout}
+        collapsable={false}
         style={[styles.abs, { left: ACTION_ROW.side * scale, top: (ACTION_ROW.top + 16) * scale }]}
       >
         <PlayerChip
@@ -114,6 +121,9 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
 
       {canKeep && (
         <View
+          ref={keepRef}
+          onLayout={keepLayout}
+          collapsable={false}
           style={[
             styles.abs,
             {
@@ -161,11 +171,22 @@ export interface MatchScreenProps {
    * drill done card shows instead).
    */
   hideResult?: boolean;
-  /** Extra layers over the table (the tutorial's bubble and panels), inside the design space. */
-  children?: ReactNode;
+  /** Spec 0013 AC-14: the pause overlay's variant (the tutorial's has Leave, no Restart). */
+  pauseVariant?: PauseVariant;
+  /** The tutorial pause overlay's Skip tutorial (first run only). */
+  onSkipTutorial?: () => void;
+  /** Spec 0013 AC-18: the tutorial error panel's Skip this drill. */
+  onSkipDrill?: () => void;
 }
 
-export function MatchScreen({ runner, onHome, hideResult = false, children }: MatchScreenProps) {
+export function MatchScreen({
+  runner,
+  onHome,
+  hideResult = false,
+  pauseVariant = 'match',
+  onSkipTutorial,
+  onSkipDrill,
+}: MatchScreenProps) {
   const scale = useScale();
   const theme = useTheme();
   const fx = useEffects();
@@ -215,9 +236,17 @@ export function MatchScreen({ runner, onHome, hideResult = false, children }: Ma
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
           {!hideResult && <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />}
-          {children}
-          <PauseOverlay runner={runner} onQuit={onHome} />
-          <ErrorPanel onNewMatch={() => runner.restart()} onHome={onHome} />
+          <PauseOverlay
+            runner={runner}
+            onQuit={onHome}
+            variant={pauseVariant}
+            onSkipTutorial={onSkipTutorial}
+          />
+          <ErrorPanel
+            onNewMatch={() => runner.restart()}
+            onHome={onHome}
+            onSkipDrill={onSkipDrill}
+          />
         </Animated.View>
       </SafeAreaView>
     </View>

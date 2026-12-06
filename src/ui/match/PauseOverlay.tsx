@@ -86,16 +86,31 @@ function DevTools({ runner }: { runner: MatchRunner }) {
   );
 }
 
-export function PauseOverlay({ runner, onQuit }: { runner: MatchRunner; onQuit: () => void }) {
-  const open = useMatchStore((s) => s.overlay === 'pause');
-  if (!open) return null;
-  return <PauseBody runner={runner} onQuit={onQuit} />;
+export type PauseVariant = 'match' | 'tutorial';
+
+export interface PauseOverlayProps {
+  runner: MatchRunner;
+  /** Quit in a match; Leave in the tutorial. */
+  onQuit: () => void;
+  /**
+   * Spec 0013 AC-14: the tutorial variant shows Resume, Skip tutorial (first run only, when
+   * `onSkipTutorial` is set) and Leave, with no Restart, table line or dev tools.
+   */
+  variant?: PauseVariant;
+  onSkipTutorial?: () => void;
 }
 
-function PauseBody({ runner, onQuit }: { runner: MatchRunner; onQuit: () => void }) {
+export function PauseOverlay(props: PauseOverlayProps) {
+  const open = useMatchStore((s) => s.overlay === 'pause');
+  if (!open) return null;
+  return <PauseBody {...props} />;
+}
+
+function PauseBody({ runner, onQuit, variant = 'match', onSkipTutorial }: PauseOverlayProps) {
   const scale = useScale();
   const theme = useTheme();
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const tutorial = variant === 'tutorial';
 
   return (
     <View
@@ -108,10 +123,30 @@ function PauseBody({ runner, onQuit }: { runner: MatchRunner; onQuit: () => void
     >
       <View style={styles.full}>
         <Panel title="Paused" testID="pause-panel">
-          <View style={{ marginBottom: space[3] * scale }}>
-            <TableLine />
-          </View>
-          {confirm === null ? (
+          {!tutorial && (
+            <View style={{ marginBottom: space[3] * scale }}>
+              <TableLine />
+            </View>
+          )}
+          {tutorial ? (
+            <View style={{ gap: space[3] * scale }}>
+              <Button
+                variant="primary"
+                label="Resume"
+                testID="resume-button"
+                onPress={() => runner.resume()}
+              />
+              {onSkipTutorial && (
+                <Button
+                  variant="secondary"
+                  label="Skip tutorial"
+                  testID="pause-skip-tutorial"
+                  onPress={onSkipTutorial}
+                />
+              )}
+              <Button variant="secondary" label="Leave" testID="tutorial-leave" onPress={onQuit} />
+            </View>
+          ) : confirm === null ? (
             <View style={{ gap: space[3] * scale }}>
               <Button
                 variant="primary"
@@ -154,7 +189,7 @@ function PauseBody({ runner, onQuit }: { runner: MatchRunner; onQuit: () => void
               />
             </View>
           )}
-          {!isProduction && confirm === null && <DevTools runner={runner} />}
+          {!isProduction && !tutorial && confirm === null && <DevTools runner={runner} />}
         </Panel>
       </View>
     </View>

@@ -42,6 +42,7 @@ colors:
   theme.galleryAlt.cardBack.logo: "#5cffb0"
   neutral.white: "#ffffff"
   neutral.black: "#000000"
+  tutorial.scrim: "#0b0820b3"
 typography:
   families:
     display: "Chakra Petch"
@@ -371,6 +372,20 @@ A lit bomb passes between players and blows on whoever holds it when its fuse ru
 - Urgency is never color alone: the digits show and the ring empties.
 - **Reduce Motion**: no flight (the token simply shows on the new chip), no token pulse (a steady halo instead) and no spark flicker. The heat glow holds steady and grows stronger as the fuse burns (`heatFloor` to full), so the cue never relies on motion. The blast drops the shake, the flash, the sparks and the ring, and shows a still `bomb.glow` burst glyph (`burstGlyphSize` 64) that fades over `burstGlyphMs` 700, plus the callout.
 - Pause freezes every bomb look: the ring, spark, digits, pulse and heat beat all read the fuse's active time.
+
+### Tutorial (spec 0013)
+
+Nova coaches five short drills on the real table. Values live in `tutorial`.
+
+| Piece | Value (`tutorial`) | What you see |
+|---|---|---|
+| Dim | `tutorial.scrim` (the table background at 70%) | Covers the whole screen except the spotlit control. It never takes a touch: the tutorial decides what passes. Hidden from screen readers, so the table's own labels stay. |
+| Cutout | `cutoutRadius` 14, `cutoutPad` 8 | A rounded hole around the control, 8 past its edges, with a `ui.focus` outline that pulses like a playable card (`playablePulse`). It glides to the next control over `base`. When the color picker opens, it moves onto the picker. |
+| Coach bubble | `ui.surface`, `ui.surfaceEdge`, `panel` radius | Nova's name, the line, and Next when the step waits for it. It sits at the top or the bottom of the screen, whichever is farther from the spotlit control. A watch step keeps the last line in `ui.inkDim`; a nudge shows under it in `ui.warn`. |
+| Skip | secondary text button | Top right, inside the safe area, on a first run only. Asks once: "Skip the tutorial? You can replay it from Home anytime." |
+
+- **Reduce Motion**: the cutout cross fades to the next control instead of gliding, and the outline holds steady instead of pulsing.
+- Pause hides the dim, the bubble and Skip; the pause panel offers Resume, Skip tutorial and Leave.
 
 ## Names
 

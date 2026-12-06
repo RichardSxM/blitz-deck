@@ -45,6 +45,7 @@ import { screenReaderOn } from '@/services/screenReader';
 import { matchStore, useMatchStore, type MatchClock } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
 import { animateTo, bombFx, color, names, useMotion, useScale } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 import { useTimeLeft } from './useTimeLeft';
 
@@ -359,6 +360,8 @@ export function BombToken({ bomb, seat }: { bomb: ChipBomb; seat: string }) {
   const seatNo = Number.parseInt(seat, 10);
   const landing = useLanding(seatNo);
   const d = BOMB_TOKEN.size * scale;
+  // Spec 0013 AC-8: one bomb at a time, so one key.
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget('bomb-token');
   // The chip's own size, so the flight and the blast aim at this token's real spot.
   const onChipLayout = (e: LayoutChangeEvent) => {
     if (Number.isNaN(seatNo)) return;
@@ -369,6 +372,9 @@ export function BombToken({ bomb, seat }: { bomb: ChipBomb; seat: string }) {
     <>
       <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={onChipLayout} />
       <View
+        ref={spotRef}
+        onLayout={spotLayout}
+        collapsable={false}
         pointerEvents="none"
         testID={`bomb-token-${seat}`}
         accessibilityElementsHidden

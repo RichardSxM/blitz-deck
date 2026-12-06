@@ -12,6 +12,7 @@ import { useMatchStore } from '@/stores/matchStore';
 import { meterGlow } from '@/ui/match/chainFx';
 import { PlayerChip } from '@/ui/PlayerChip';
 import { chain, characters, opponent, size, space, useScale, useStore } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 import { END_Z, opponentAnchors, SEAT_CHIP, TABLE, type Point } from './layout';
 import type { Timeline } from './timeline';
@@ -119,6 +120,11 @@ function Seat({
   runner: MatchRunner;
 }) {
   const scale = useScale();
+  // Spec 0013 AC-8: the chip is also its shot clock's spotlight (the ring hugs it).
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget([
+    `rival-chip:${seat}`,
+    `shot-clock:${seat}`,
+  ]);
   const name = useMatchStore((s) => s.seatMeta[seat]?.name ?? `Seat ${seat}`);
   const tag = useMatchStore((s) => s.seatMeta[seat]?.tag ?? undefined);
   const count = useMatchStore((s) => s.view?.seats[seat]?.handCount ?? 0);
@@ -177,26 +183,28 @@ function Seat({
       >
         {/* The chip aligns itself to the start; this wrapper centers it under the fan. */}
         <View style={styles.chipInner}>
-          <PlayerChip
-            name={name}
-            tag={tag}
-            cardCount={count}
-            active={active}
-            alert={alert}
-            winner={winner}
-            meter={blitz ? meter : undefined}
-            meterMax={blitz ? meterMax : undefined}
-            meterGlowKey={glowKey}
-            characterId={blitz ? characterId : null}
-            frozen={frozen}
-            shielded={shielded}
-            clock={active}
-            bomb={bomb}
-            aim={aim}
-            onTarget={aim?.target ? onTarget : undefined}
-            testID={`opponent-chip-${seat}`}
-            infoTestID={`rival-info-${seat}`}
-          />
+          <View ref={spotRef} onLayout={spotLayout} collapsable={false}>
+            <PlayerChip
+              name={name}
+              tag={tag}
+              cardCount={count}
+              active={active}
+              alert={alert}
+              winner={winner}
+              meter={blitz ? meter : undefined}
+              meterMax={blitz ? meterMax : undefined}
+              meterGlowKey={glowKey}
+              characterId={blitz ? characterId : null}
+              frozen={frozen}
+              shielded={shielded}
+              clock={active}
+              bomb={bomb}
+              aim={aim}
+              onTarget={aim?.target ? onTarget : undefined}
+              testID={`opponent-chip-${seat}`}
+              infoTestID={`rival-info-${seat}`}
+            />
+          </View>
         </View>
       </View>
       {peek && (
