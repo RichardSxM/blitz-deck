@@ -4,7 +4,6 @@
  * redirects home in production. Use it to tune tokens on device and to take the screenshots
  * for the Impeccable critique (AC-14).
  */
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,8 +23,10 @@ import { ChoiceChips } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
 import { Icon, ICON_NAMES } from '@/ui/Icon';
+import { goHome } from '@/ui/navigation';
 import { Panel } from '@/ui/Panel';
 import { PlayerChip } from '@/ui/PlayerChip';
+import { Toggle } from '@/ui/Toggle';
 import {
   cardState,
   color,
@@ -332,7 +333,20 @@ function Choices() {
           testID: `gallery-difficulty-${d}`,
         }))}
       />
+      <Toggles />
     </>
+  );
+}
+
+/** Spec 0014 AC-3: the neon Toggle, one on and one off, both live. */
+function Toggles() {
+  const [on, setOn] = useState(true);
+  const [off, setOff] = useState(false);
+  return (
+    <View>
+      <Toggle label="Toggle (on)" value={on} onChange={setOn} testID="gallery-toggle-on" />
+      <Toggle label="Toggle (off)" value={off} onChange={setOff} testID="gallery-toggle-off" />
+    </View>
   );
 }
 
@@ -367,7 +381,7 @@ function GalleryBody({
               icon={<Icon name="ArrowLeft" />}
               accessibilityLabel="Back"
               testID="gallery-back"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              onPress={goHome}
             />
             <GameText variant="title" accessibilityRole="header">
               Design Gallery

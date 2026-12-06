@@ -69,5 +69,24 @@ export default function Home() {
     }
   }, []);
 
-  return <HomeScreen onPlay={onPlay} onPickCharacter={onPickCharacter} onHowToPlay={onHowToPlay} />;
+  // Spec 0014 AC-1: the Settings sheet. Shares the Play guard too.
+  const onOpenSettings = useCallback(() => {
+    if (pressed.current) return;
+    pressed.current = true;
+    try {
+      router.push('/settings');
+    } catch (error) {
+      pressed.current = false;
+      reportError(error, { area: 'home', action: 'settings' });
+    }
+  }, []);
+
+  return (
+    <HomeScreen
+      onPlay={onPlay}
+      onPickCharacter={onPickCharacter}
+      onHowToPlay={onHowToPlay}
+      onOpenSettings={onOpenSettings}
+    />
+  );
 }

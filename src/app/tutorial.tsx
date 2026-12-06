@@ -10,15 +10,10 @@ import type { CoachMode } from '@/stores/coachStore';
 import { setupStore } from '@/stores/setupStore';
 import { firstRunDrill, tutorialStore } from '@/stores/tutorialStore';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
+import { goHome } from '@/ui/navigation';
 import { DrillList } from '@/ui/tutorial/DrillList';
 import { TutorialScreen } from '@/ui/tutorial/TutorialScreen';
 import { useMusicScene } from '@/ui/useMusicScene';
-
-/** The same rule as `/match`: back when there is history, else Home (spec 0013 AC-15). */
-function goHome() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 /**
  * Spec 0013 AC-12: the first run ends in a real Blitz match against 2 Easy bots. The setup

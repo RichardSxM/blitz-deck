@@ -1,15 +1,11 @@
-import { router, useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router';
+import { useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router';
 
 import { parseMatchParams } from '@/match/params';
 import { useMatchRunner } from '@/match/useMatchRunner';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
 import { MatchScreen } from '@/ui/match/MatchScreen';
+import { goHome } from '@/ui/navigation';
 import { useMusicScene } from '@/ui/useMusicScene';
-
-function goHome() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 /**
  * `/match?seats=2|3|4&difficulty=easy|normal|hard&mode=classic|blitz&character=random|<id>&seed=<u32>`

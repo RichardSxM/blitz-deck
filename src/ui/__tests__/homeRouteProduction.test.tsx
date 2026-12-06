@@ -31,7 +31,14 @@ describe('Home route in production', () => {
     for (const id of ['play-easy', 'play-normal', 'play-hard', 'open-design-gallery']) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
-    for (const id of ['rivals-3', 'difficulty-normal', 'difficulty-hint', 'play-button']) {
+    // Spec 0014 AC-1: the Settings gear ships on every variant.
+    for (const id of [
+      'rivals-3',
+      'difficulty-normal',
+      'difficulty-hint',
+      'play-button',
+      'settings-button',
+    ]) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
   });

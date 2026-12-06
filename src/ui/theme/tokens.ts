@@ -234,6 +234,20 @@ export const tutorial = {
   cutoutPad: space[2],
 } as const;
 
+/**
+ * The neon `Toggle` (spec 0014 AC-3): a tube with a sliding thumb, sizes in design units. On,
+ * the tube and thumb light in `onColor` with glow; off, the tube is `ui.inkDim` at `offOpacity`
+ * with no glow and the thumb sits left, so the state never reads by color alone. Starting
+ * values, tuned in the gallery.
+ */
+export const toggle = {
+  trackWidth: 52,
+  trackHeight: 30,
+  thumbSize: 22,
+  onColor: color.ui.surfaceEdge,
+  offOpacity: 0.6,
+} as const;
+
 export const effects = {
   high: { particleBudget: 300, gridShimmer: true, screenShake: true },
   low: { particleBudget: 120, gridShimmer: false, screenShake: false },
@@ -651,5 +665,6 @@ export const tokens = {
   slamFx,
   clockFx,
   bombFx,
+  toggle,
   neutral,
 } as const;

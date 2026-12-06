@@ -31,6 +31,7 @@ import { Button } from '@/ui/Button';
 import { ChoiceChips, type ChoiceOption } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyHint, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
+import { Icon } from '@/ui/Icon';
 import { playPressCue } from '@/ui/pressCue';
 import { color, size, space, type as typeTokens, useScale, useTheme } from '@/ui/theme';
 
@@ -73,6 +74,8 @@ export interface HomeScreenProps {
   onPickCharacter?: () => void;
   /** Opens the drill list, `/tutorial?replay=1` (spec 0013 AC-15). */
   onHowToPlay?: () => void;
+  /** Opens the `/settings` sheet (spec 0014 AC-1). */
+  onOpenSettings?: () => void;
 }
 
 const NOOP = () => undefined;
@@ -81,6 +84,7 @@ export function HomeScreen({
   onPlay,
   onPickCharacter = NOOP,
   onHowToPlay = NOOP,
+  onOpenSettings = NOOP,
 }: HomeScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
@@ -115,7 +119,42 @@ export function HomeScreen({
           </ScrollView>
         )}
       </SafeAreaView>
+      {/* Spec 0014 AC-1: over the hero's empty top right corner, inside the safe area. */}
+      <SettingsGear
+        onPress={onOpenSettings}
+        style={{ top: insets.top + space[2] * scale, right: insets.right + space[2] * scale }}
+      />
     </View>
+  );
+}
+
+/** The Settings entry (spec 0014 AC-1): a quiet Ink Dim gear, 44 square, no intro animation. */
+function SettingsGear({
+  onPress,
+  style,
+}: {
+  onPress: () => void;
+  style: { top: number; right: number };
+}) {
+  const scale = useScale();
+  const hit = Math.max(size.hit.min, size.hit.min * scale);
+  return (
+    <Pressable
+      testID="settings-button"
+      accessibilityRole="button"
+      accessibilityLabel="Settings"
+      onPress={() => {
+        playPressCue('tap');
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.gear,
+        style,
+        { width: hit, height: hit, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Icon name="GearSix" color={color.ui.inkDim} />
+    </Pressable>
   );
 }
 
@@ -123,7 +162,11 @@ function FirstScreenFrame({ height, children }: { height: number; children: Reac
   return <View style={height > 0 ? { height } : styles.fill}>{children}</View>;
 }
 
-function FirstScreen({ onPlay, onPickCharacter, onHowToPlay }: Required<HomeScreenProps>) {
+function FirstScreen({
+  onPlay,
+  onPickCharacter,
+  onHowToPlay,
+}: Required<Omit<HomeScreenProps, 'onOpenSettings'>>) {
   const scale = useScale();
   const mode = useSetupStore((s) => s.mode);
   const rivals = useSetupStore((s) => s.rivals);
@@ -225,4 +268,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   link: { alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space[4] },
   grow: { flexGrow: 1 },
+  gear: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });

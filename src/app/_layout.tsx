@@ -75,6 +75,17 @@ function RootLayout() {
               animation: 'default',
             }}
           />
+          {/* Settings (spec 0014 AC-2): the same sheet as the character picker. */}
+          <Stack.Screen
+            name="settings"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              animation: 'default',
+            }}
+          />
         </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
