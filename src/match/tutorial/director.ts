@@ -159,6 +159,7 @@ export function createDirector(deps: DirectorDeps): Director {
       line: s.line ?? prev.line,
       lineDim: s.line === null,
       target: s.target,
+      aimTarget: s.aimTarget ?? null,
       showNext: s.goal === 'next',
       nudge: null,
     });
@@ -215,7 +216,14 @@ export function createDirector(deps: DirectorDeps): Director {
     clearDisplay();
     setHold(true);
     shown = -1;
-    coach.setState({ panel: 'fail', line, lineDim: false, target: null, showNext: false });
+    coach.setState({
+      panel: 'fail',
+      line,
+      lineDim: false,
+      target: null,
+      aimTarget: null,
+      showNext: false,
+    });
     deps.announce?.(line);
     crumb('scene retry');
     failTimer = deps.setTimer(() => {
@@ -276,6 +284,7 @@ export function createDirector(deps: DirectorDeps): Director {
       step: 0,
       stepId: null,
       target: null,
+      aimTarget: null,
       showNext: false,
       panel: 'none',
       nudge: null,
@@ -327,6 +336,7 @@ export function createDirector(deps: DirectorDeps): Director {
     coach.setState({
       panel: 'drillDone',
       target: null,
+      aimTarget: null,
       showNext: false,
       nudge: null,
       lastDrill: next === null,

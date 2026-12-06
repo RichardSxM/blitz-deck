@@ -24,6 +24,7 @@ import { useStore } from 'zustand';
 
 import { sumDurations } from '@/match/budget';
 import type { MatchRunner } from '@/match/runner';
+import { useAimStore } from '@/stores/aimStore';
 import { useCoach } from '@/stores/coachStore';
 import { useMatchStore } from '@/stores/matchStore';
 import { color, playablePulse, tutorial, useMotion, useScale } from '@/ui/theme';
@@ -45,8 +46,11 @@ const FOCUS_DELAY_MS = 700;
 /** The spotlit key: the color picker while open, else the coach step's target. */
 export function useSpotlightKey(): string | null {
   const target = useCoach((s) => s.target);
+  const aimTarget = useCoach((s) => s.aimTarget);
   const picker = useMatchStore((s) => s.overlay === 'colorPicker');
-  return picker ? 'color-picker' : target;
+  const aiming = useAimStore((s) => s.power !== null);
+  if (picker) return 'color-picker';
+  return aiming && aimTarget !== null ? aimTarget : target;
 }
 
 export function Spotlight({ runner }: { runner: MatchRunner }) {

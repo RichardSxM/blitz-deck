@@ -58,6 +58,8 @@ export interface Step {
   /** The coach line (12 words or fewer), or null for a watch step that keeps the last line. */
   line: string | null;
   target: SpotlightKey | null;
+  /** Where the spotlight moves while you aim a power, so the bubble clears the rival. */
+  aimTarget?: SpotlightKey;
   allow: Allow;
   goal: Goal;
   /** Holds the runner while this step is current; released by Next or the first passing input. */

@@ -71,6 +71,7 @@ export const chains: Drill = {
           id: 'fire',
           line: 'Fire your power. Freeze me!',
           target: 'fire-power',
+          aimTarget: 'rival-chip:1',
           allow: { fire: { target: 1 } },
           goal: { type: 'powerFired', where: bySeat(0) },
           hold: false,

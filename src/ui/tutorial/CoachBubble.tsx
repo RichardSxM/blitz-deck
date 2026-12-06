@@ -49,6 +49,9 @@ export function CoachBubble({ onNext }: { onNext: () => void }) {
     >
       <View
         testID="coach-bubble"
+        // With no Next to press, taps go through to the table under it, so the bubble never
+        // blocks a target (a rival's chip while you aim a power).
+        pointerEvents={showNext && !failing ? 'auto' : 'none'}
         style={{
           backgroundColor: color.ui.surface,
           borderColor: failing ? color.ui.warn : color.ui.surfaceEdge,

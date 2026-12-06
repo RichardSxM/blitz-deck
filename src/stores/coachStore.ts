@@ -23,6 +23,8 @@ export interface CoachState {
   /** True while a watch step keeps the previous line (shown dimmed). */
   lineDim: boolean;
   target: string | null;
+  /** The spotlight key while you aim a power (a rival's chip), or null to keep `target`. */
+  aimTarget: string | null;
   /** The bubble's Next shows (a `'next'` goal). */
   showNext: boolean;
   panel: CoachPanel;
@@ -45,6 +47,7 @@ export const initialCoachState: CoachState = {
   line: null,
   lineDim: false,
   target: null,
+  aimTarget: null,
   showNext: false,
   panel: 'none',
   nudge: null,

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { StyleSheet, type HostInstance } from 'react-native';
 
 import type { MatchRunner } from '@/match/runner';
+import { aimStore, initialAimState } from '@/stores/aimStore';
 import { coachStore, initialCoachState } from '@/stores/coachStore';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
 import { ErrorPanel } from '@/ui/match/ErrorPanel';
@@ -44,6 +45,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   coachStore.setState(initialCoachState, true);
   matchStore.setState(initialMatchState, true);
+  aimStore.setState(initialAimState);
   spotlightStore.setState({ key: null, layoutTick: 0, place: 'top' });
 });
 afterEach(() => jest.useRealTimers());
@@ -95,6 +97,16 @@ describe('spotlight targets (AC-8)', () => {
     await act(async () => matchStore.setState({ overlay: 'colorPicker' }));
     expect(result.current).toBe('color-picker');
   });
+
+  it('moves to the aim target while you aim a power, and back after', async () => {
+    await act(async () => coachStore.setState({ target: 'fire-power', aimTarget: 'rival-chip:1' }));
+    const { result } = await renderHook(() => useSpotlightKey());
+    expect(result.current).toBe('fire-power');
+    await act(async () => aimStore.getState().start('freeze'));
+    expect(result.current).toBe('rival-chip:1');
+    await act(async () => aimStore.setState(initialAimState));
+    expect(result.current).toBe('fire-power');
+  });
 });
 
 describe('bubble placement (AC-9)', () => {
@@ -114,6 +126,14 @@ describe('bubble placement (AC-9)', () => {
     expect(style.top).toBeUndefined();
     await act(async () => matchStore.setState({ overlay: 'pause' }));
     expect(screen.queryByTestId('coach-bubble')).toBeNull();
+  });
+
+  it('lets taps through to the table unless it shows Next', async () => {
+    await act(async () => coachStore.setState({ line: 'Fire your power.', showNext: false }));
+    await render(<CoachBubble onNext={jest.fn()} />);
+    expect(screen.getByTestId('coach-bubble').props.pointerEvents).toBe('none');
+    await act(async () => coachStore.setState({ showNext: true }));
+    expect(screen.getByTestId('coach-bubble').props.pointerEvents).toBe('auto');
   });
 });
 
