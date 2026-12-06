@@ -39,11 +39,24 @@ function targetedIds(node: unknown, out: Set<string> = new Set()): Set<string> {
   return out;
 }
 
+/** Template testIDs such as `confirm-${confirm}-button`, as patterns (`confirm-.+-button`). */
+function templateIds(source: string): RegExp[] {
+  const found = source.matchAll(/testID(?:=\{|: )`([^`]*\$\{[^`]*)`/g);
+  return [...found].map(([, body = '']) => {
+    const pattern = body
+      .split(/\$\{[^}]*\}/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.+');
+    return new RegExp(`^${pattern}$`);
+  });
+}
+
 function definedIn(source: string, id: string): boolean {
   if (source.includes(`testID="${id}"`) || source.includes(`testID: '${id}'`)) return true;
   // A template testID like `opponent-chip-${seat}` covers `opponent-chip-1`.
   const prefix = /^(.*-)\d+$/.exec(id)?.[1];
-  return prefix !== undefined && source.includes(`\`${prefix}\${`);
+  if (prefix !== undefined && source.includes(`\`${prefix}\${`)) return true;
+  return templateIds(source).some((pattern) => pattern.test(id));
 }
 
 describe('e2e/match.yaml', () => {
@@ -64,6 +77,27 @@ describe('e2e/match.yaml', () => {
       .join('\n');
     const ids = [...targetedIds(commands)];
     expect(ids.length).toBeGreaterThan(5);
+    expect(ids.filter((id) => !definedIn(source, id))).toEqual([]);
+  });
+});
+
+// Spec 0014 AC-9: the Settings flow and the shared skip subflow, held to the same rules.
+describe.each(['e2e/settings.yaml', 'e2e/subflows/skip-tutorial.yaml'])('%s', (path) => {
+  const docs = parseAllDocuments(readFileSync(`${ROOT}/${path}`, 'utf8'));
+  const [header, commands] = docs.map((d) => d.toJS() as unknown);
+
+  it('parses as a Maestro flow: a header with appId, then a list of commands', () => {
+    for (const doc of docs) expect(doc.errors).toEqual([]);
+    expect(docs).toHaveLength(2);
+    expect(header).toMatchObject({ appId: expect.any(String) });
+    expect(Array.isArray(commands)).toBe(true);
+  });
+
+  it('targets only testIDs that exist in the app', () => {
+    const source = sourceFiles(`${ROOT}/src`)
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n');
+    const ids = [...targetedIds(commands)];
     expect(ids.filter((id) => !definedIn(source, id))).toEqual([]);
   });
 });
