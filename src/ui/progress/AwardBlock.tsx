@@ -1,32 +1,43 @@
 /**
- * What a match earned (spec 0015 AC-8), shown on the result panel below the stats: the XP lines,
- * the difficulty multiplier, **+N XP**, the XP bar at the new total with "Level N!" when you
- * leveled up, then the unlock cards one at a time. Plain for now: the ticks, the bar fill, the
- * burst, the cues and the announcement come with the reveal's feel (build plan task 7).
+ * What a match earned (spec 0015 AC-8, AC-9), shown on the result panel below the stats. The
+ * reveal: the XP lines tick in one by one (then the multiplier line), **+N XP** lands, the bar
+ * fills from the old total to the new one (one fill per level gained, each ending in a burst,
+ * "Level N!", the level up cue and the success haptic), then the unlock cards come one at a
+ * time. Rematch and Home stay live and close it at any step. Under Reduce Motion it opens in
+ * its final state. A screen reader hears one announcement for the whole award.
  */
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import type { AwardResult } from '@/stores/profileStore';
 import type { Difficulty } from '@/stores/setupStore';
 import { GameText } from '@/ui/GameText';
-import { color, progressWords, space, useScale } from '@/ui/theme';
+import { animateTo, color, progressWords, space, useMotion, useScale } from '@/ui/theme';
 
+import { restFill } from './reveal';
 import { UnlockCard } from './UnlockCard';
+import { useAwardReveal } from './useAwardReveal';
 import { fill, lineLabel, multiplierLabel } from './words';
 import { XpBar } from './XpBar';
 
 export function AwardBlock({ award, difficulty }: { award: AwardResult; difficulty: Difficulty }) {
   const scale = useScale();
-  const [shown, setShown] = useState(0);
   const multiplier = multiplierLabel(award.multiplier, difficulty);
-  const card = award.unlocked[shown];
-  const leveled = award.levelAfter > award.levelBefore;
+  const lineCount = award.lines.length + (multiplier !== null ? 1 : 0);
+  const reveal = useAwardReveal(award, lineCount);
+  const [shown, setShown] = useState(0);
+  const card = reveal.cards ? award.unlocked[shown] : undefined;
 
   return (
     <View testID="award-block" style={{ gap: space[2] * scale }}>
       <View style={[styles.lines, { columnGap: space[3] * scale }]}>
-        {award.lines.map((line) => (
+        {award.lines.slice(0, reveal.lines).map((line) => (
           <XpRow
             key={line.key}
             label={lineLabel(line)}
@@ -34,29 +45,28 @@ export function AwardBlock({ award, difficulty }: { award: AwardResult; difficul
             testID={`xp-line-${line.key}`}
           />
         ))}
-        {multiplier !== null && <XpRow label={multiplier} value="" testID="xp-line-multiplier" />}
+        {multiplier !== null && reveal.lines > award.lines.length && (
+          <XpRow label={multiplier} value="" testID="xp-line-multiplier" />
+        )}
       </View>
-      <GameText
-        variant="heading"
-        family="display"
-        align="center"
-        color={color.card.b.base}
-        testID="xp-total"
-      >
-        {fill(progressWords.total, { n: award.total })}
-      </GameText>
-      {leveled && (
+      <Pop show={reveal.total} popKey={0}>
         <GameText
           variant="heading"
           family="display"
           align="center"
-          color={color.ui.success}
-          testID="xp-level-up"
+          color={color.card.b.base}
+          testID="xp-total"
         >
-          {fill(progressWords.levelUp, { l: award.levelAfter })}
+          {fill(progressWords.total, { n: award.total })}
         </GameText>
-      )}
-      <XpBar xp={award.xpAfter} testID="result-xp-bar" />
+      </Pop>
+      <LevelUp level={reveal.levelUp} testID="xp-level-up" />
+      <XpBar
+        xp={award.xpAfter}
+        fill={reveal.fill ?? restFill(award.levelBefore, award.xpBefore)}
+        fillKey={reveal.fillKey}
+        testID="result-xp-bar"
+      />
       {card !== undefined && (
         // Next on the last card closes the cards; Rematch and Home stay live throughout.
         <UnlockCard key={card} id={card} onNext={() => setShown((n) => n + 1)} />
@@ -65,13 +75,70 @@ export function AwardBlock({ award, difficulty }: { award: AwardResult; difficul
   );
 }
 
-function XpRow({ label, value, testID }: { label: string; value: string; testID: string }) {
+/** "Level N!", popping in again for each level the reveal reaches. */
+export function LevelUp({ level, testID }: { level: number | null; testID: string }) {
+  if (level === null) return null;
   return (
-    <View
+    <Pop show popKey={level}>
+      <GameText
+        variant="heading"
+        family="display"
+        align="center"
+        color={color.ui.success}
+        testID={testID}
+      >
+        {fill(progressWords.levelUp, { l: level })}
+      </GameText>
+    </Pop>
+  );
+}
+
+/**
+ * Shows its child with a small spring swell when `show` turns true or `popKey` changes. Takes
+ * no space before it shows, so the panel grows as the reveal lands, like a ticker.
+ */
+function Pop({ show, popKey, children }: { show: boolean; popKey: number; children: ReactNode }) {
+  const motion = useMotion();
+  const grow = useSharedValue(motion.reduced ? 1 : 0);
+
+  useEffect(() => {
+    if (!show) return;
+    if (motion.reduced) {
+      grow.set(1);
+      return;
+    }
+    grow.set(0);
+    grow.set(animateTo(1, motion.spring('bouncy')));
+    return () => cancelAnimation(grow);
+  }, [show, popKey, motion, grow]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.min(1, grow.get() * 2),
+    transform: [{ scale: 0.7 + 0.3 * grow.get() }],
+  }));
+
+  if (!show) return null;
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+function XpRow({ label, value, testID }: { label: string; value: string; testID: string }) {
+  const motion = useMotion();
+  const enter = useSharedValue(motion.reduced ? 1 : 0);
+  useEffect(() => {
+    if (motion.reduced) return;
+    enter.set(withTiming(1, motion.timing('quick')));
+    return () => cancelAnimation(enter);
+  }, [motion, enter]);
+  const style = useAnimatedStyle(() => ({
+    opacity: enter.get(),
+    transform: [{ translateY: (1 - enter.get()) * 6 }],
+  }));
+  return (
+    <Animated.View
       accessible
       accessibilityLabel={value ? `${label}, ${value} XP` : label}
       testID={testID}
-      style={styles.row}
+      style={[styles.row, style]}
     >
       <GameText variant="caption" color={color.ui.inkDim}>
         {label}
@@ -81,7 +148,7 @@ function XpRow({ label, value, testID }: { label: string; value: string; testID:
           {` ${value}`}
         </GameText>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

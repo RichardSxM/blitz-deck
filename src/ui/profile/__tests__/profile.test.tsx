@@ -48,15 +48,15 @@ describe('profile model (AC-11)', () => {
 describe('profile screen (AC-11)', () => {
   it('shows the level, the track, the locker and the stats, top to bottom', async () => {
     profileStore.setState({
-      xp: 150,
+      xp: 300,
       owned: [...STARTERS, 'character:glitch', 'cardBack:circuit'],
     });
     await render(<ProfileScreen onClose={jest.fn()} />);
     expect(screen.getByTestId('profile-level')).toHaveTextContent('3');
     const bar = screen.getByTestId('profile-xp-bar');
     expect(bar.props.accessibilityRole).toBe('progressbar');
-    expect(bar.props.accessibilityValue).toMatchObject({ min: 0, max: 140, now: 10 });
-    expect(screen.getByTestId('profile-xp-bar-to-next')).toHaveTextContent('130 XP to level 4');
+    expect(bar.props.accessibilityValue).toMatchObject({ min: 0, max: 320, now: 60 });
+    expect(screen.getByTestId('profile-xp-bar-to-next')).toHaveTextContent('260 XP to level 4');
     expect(screen.getByTestId('track-level-4-mark')).toHaveTextContent('Next');
     expect(screen.queryByTestId('profile-track-maxed')).toBeNull();
     expect(screen.getByTestId('profile-locker')).toBeTruthy();

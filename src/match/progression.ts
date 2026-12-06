@@ -34,12 +34,19 @@ function wholeAtLeast(value: number, min: number): number {
   return Number.isFinite(value) ? Math.max(min, Math.floor(value)) : min;
 }
 
-/** Total XP to reach `level`: 0 for level 1, then 40, 140, 280, 460, … (no cap). */
+/**
+ * The curve's shape: level 2 sits at the smallest award, then each step grows by `growth`.
+ * Retuned 2026-12-06 from 100 and 20 after the AC-17 simulation unlocked everything in about
+ * half an hour; with these, an hour of play lands level 7 to 9.
+ */
+export const CURVE = { base: 40, firstStep: 200, growth: 60 } as const;
+
+/** Total XP to reach `level`: 0 for level 1, then 40, 240, 560, 1000, … (no cap). */
 export function xpToReach(level: number): number {
   const n = wholeAtLeast(level, 1);
   if (n === 1) return 0;
   const k = n - 2;
-  return 40 + 100 * k + 20 * k * (k - 1);
+  return CURVE.base + CURVE.firstStep * k + CURVE.growth * k * (k - 1);
 }
 
 /** The highest level whose threshold is at or under `xp`. */

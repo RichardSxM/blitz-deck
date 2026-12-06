@@ -33,14 +33,14 @@ function input(over: Partial<MatchXpInput> = {}): MatchXpInput {
 }
 
 describe('level curve (AC-2)', () => {
-  it('matches the spec thresholds for levels 1 to 9', () => {
+  it('matches the retuned thresholds for levels 1 to 9 (AC-17 retune, 2026-12-06)', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map(xpToReach)).toEqual([
-      0, 40, 140, 280, 460, 680, 940, 1240, 1580,
+      0, 40, 240, 560, 1000, 1560, 2240, 3040, 3960,
     ]);
   });
 
   it('keeps going past level 9 with the same formula', () => {
-    expect(xpToReach(10)).toBe(40 + 100 * 8 + 20 * 8 * 7);
+    expect(xpToReach(10)).toBe(40 + 200 * 8 + 60 * 8 * 7);
     expect(levelOf(xpToReach(12))).toBe(12);
   });
 
@@ -48,8 +48,8 @@ describe('level curve (AC-2)', () => {
     expect(levelOf(0)).toBe(1);
     expect(levelOf(39)).toBe(1);
     expect(levelOf(40)).toBe(2);
-    expect(levelOf(139)).toBe(2);
-    expect(levelOf(1580)).toBe(9);
+    expect(levelOf(239)).toBe(2);
+    expect(levelOf(3960)).toBe(9);
   });
 
   it('clamps bad inputs to level 1 and xp 0', () => {

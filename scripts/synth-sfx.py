@@ -582,6 +582,31 @@ def cue_tutorial_step(rng):
     return reverb(body, 0.12), "hit", -8
 
 
+def cue_progress_level_up(rng):
+    # Spec 0015 AC-9: a quick rising A major run into a bright chord, brighter than a chain
+    # stinger and gentler than the match win, since it can play twice in one reveal.
+    run = [(pluck(0.28, s, 2.0, 2.2, 0.09), 0.05 * k, 0.45) for k, s in enumerate([A5, Cs6, E6, A6])]
+    chord = supersaw(1.1, [A4, Cs5, E5, A5], 1200, 8000, 0.06, 0.45)
+    top = bell(0.9, A6 + 4, 0.35)
+    body = mix(
+        1.4,
+        *run,
+        (chord, 0.2, 0.55),
+        (top, 0.22, 0.3),
+        (sub(0.3, 130, 55, 0.06, 0.12), 0.2, 0.6),
+    )
+    return reverb(body, 0.28, 0.82), "stinger", -1
+
+
+def cue_progress_unlock(rng):
+    # Spec 0015 AC-9: a sparkle as an unlock card lands, a soft air swell under two bells.
+    air = whoosh(rng, 0.35, 1200, 7000, 1.0, 0.12, 0.15)
+    a = bell(0.4, E6, 0.18)
+    b = bell(0.55, A6 + 2, 0.25)
+    body = mix(0.7, (air, 0, 0.35), (a, 0.08, 0.55), (b, 0.16, 0.5))
+    return reverb(body, 0.25, 0.75), "hit", -5
+
+
 CUES = {
     "deal": cue_deal,
     "card.play": cue_card_play,
@@ -621,6 +646,8 @@ CUES = {
     "ui.tap": cue_ui_tap,
     "ui.go": cue_ui_go,
     "tutorial.step": cue_tutorial_step,
+    "progress.levelUp": cue_progress_level_up,
+    "progress.unlock": cue_progress_unlock,
 }
 
 CAPS = {"hit": 1.0, "stinger": 2.5, "loop": 2.0}

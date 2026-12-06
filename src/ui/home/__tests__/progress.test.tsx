@@ -1,4 +1,4 @@
-// Spec 0015 AC-8 (plain), AC-10, AC-13, AC-19: the Home level badge, locked characters in the
+// Spec 0015 AC-8, AC-10, AC-13, AC-19: the Home level badge, locked characters in the
 // picker and on Home, the dev reset, and the result panel's XP block with its unlock cards.
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 
@@ -36,12 +36,12 @@ describe('Home level badge (AC-10)', () => {
   it('shows the level inside the ring and opens the profile', async () => {
     const user = userEvent.setup();
     const onOpenProfile = jest.fn();
-    profileStore.setState({ xp: 150 });
+    profileStore.setState({ xp: 300 });
     await render(<HomeScreen onPlay={jest.fn()} onOpenProfile={onOpenProfile} />);
     const badge = screen.getByTestId('profile-button');
     expect(badge.props.accessibilityRole).toBe('button');
     expect(badge.props.accessibilityLabel).toBe(
-      'Level 3, 10 of 140 XP to the next level, open profile',
+      'Level 3, 60 of 320 XP to the next level, open profile',
     );
     expect(screen.getByTestId('profile-level')).toHaveTextContent('3');
     expect(screen.queryByTestId('profile-new-dot')).toBeNull();
@@ -122,10 +122,11 @@ function award(over: Partial<AwardResult> = {}): AwardResult {
       { key: 'slams', xp: 10 },
       { key: 'powers', xp: 10 },
     ],
-    multiplier: 1.25,
-    total: 200,
+    // Hard: 160 × 1.5 = 240, which lands exactly on level 3 (Glitch, then Circuit).
+    multiplier: 1.5,
+    total: 240,
     xpBefore: 0,
-    xpAfter: 200,
+    xpAfter: 240,
     levelBefore: 1,
     levelAfter: 3,
     unlocked: ['character:glitch', 'cardBack:circuit'],
@@ -157,22 +158,29 @@ async function showResult(a: AwardResult | null, owned: UnlockId[] = [...STARTER
   const fresh = a ? a.unlocked : [];
   profileStore.setState({ xp: a?.xpAfter ?? 0, owned: [...owned, ...fresh], fresh });
   await act(async () =>
-    matchStore.setState({ overlay: 'result', result: summary(a), difficulty: 'normal' }),
+    matchStore.setState({ overlay: 'result', result: summary(a), difficulty: 'hard' }),
   );
   await render(<ResultPanel onRematch={jest.fn()} onHome={jest.fn()} />);
+  // Run the reveal to its end (spec 0015 AC-8): the cards come last.
+  await act(async () => {
+    jest.runOnlyPendingTimers();
+  });
 }
 
-describe('result panel XP (AC-8, plain)', () => {
+describe('result panel XP (AC-8, at the end of the reveal)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
   it('lists the lines, the multiplier, the total and the bar at the new level', async () => {
     await showResult(award());
     expect(screen.getByTestId('xp-line-finished').props.accessibilityLabel).toBe(
       'Finished, +40 XP',
     );
-    expect(screen.getByTestId('xp-line-multiplier')).toHaveTextContent('Normal ×1.25');
-    expect(screen.getByTestId('xp-total')).toHaveTextContent('+200 XP');
+    expect(screen.getByTestId('xp-line-multiplier')).toHaveTextContent('Hard ×1.5');
+    expect(screen.getByTestId('xp-total')).toHaveTextContent('+240 XP');
     expect(screen.getByTestId('xp-level-up')).toHaveTextContent('Level 3!');
     expect(screen.getByTestId('result-xp-bar-level')).toHaveTextContent('Level 3');
-    expect(screen.getByTestId('result-xp-bar-to-next')).toHaveTextContent('80 XP to level 4');
+    expect(screen.getByTestId('result-xp-bar-to-next')).toHaveTextContent('320 XP to level 4');
     expect(screen.getByTestId('result-xp-bar').props.accessibilityRole).toBe('progressbar');
   });
 
@@ -182,7 +190,7 @@ describe('result panel XP (AC-8, plain)', () => {
   });
 
   it('shows the unlock cards one at a time, and Use and Equip work', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     await showResult(award());
     expect(screen.getAllByTestId('unlock-card')).toHaveLength(1);
     expect(screen.getByTestId('unlock-card')).toHaveTextContent(/Glitch/);

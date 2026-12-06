@@ -65,8 +65,8 @@ describe('sound credits', () => {
 });
 
 describe('the SFX files', () => {
-  it('has one file per cue, 38 in all', () => {
-    expect(CUE_IDS).toHaveLength(38);
+  it('has one file per cue, 40 in all', () => {
+    expect(CUE_IDS).toHaveLength(40);
     const sfx = filesOnDisk().filter((f) => f.startsWith('sfx/'));
     expect(sfx.sort()).toEqual(CUE_IDS.map((id) => `sfx/${id}.wav`).sort());
   });

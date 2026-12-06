@@ -95,7 +95,7 @@ describe('sanitizeProfile (AC-1)', () => {
   });
 
   it('adds any item the level has reached but owned is missing', () => {
-    const out = sanitizeProfile({ xp: 300, owned: [] });
+    const out = sanitizeProfile({ xp: 600, owned: [] });
     expect(out.owned).toEqual([
       ...STARTERS,
       'character:glitch',
@@ -120,22 +120,24 @@ describe('sanitizeProfile (AC-1)', () => {
 });
 
 describe('awards (AC-3, AC-5, AC-6)', () => {
-  it('crosses levels 2 and 3 on the spec happy path, in one write', () => {
+  it('crosses levels 2 and 3 in one write (the spec happy path, after the tutorial)', () => {
     const kv = fakeKv();
     const { profileStore: store } = load(kv);
+    store.getState().awardTutorial();
+    store.getState().markSeen(['character:glitch']);
     const award = store.getState().awardMatch(win());
     expect(award).toMatchObject({
       total: 200,
-      xpBefore: 0,
-      xpAfter: 200,
-      levelBefore: 1,
+      xpBefore: 40,
+      xpAfter: 240,
+      levelBefore: 2,
       levelAfter: 3,
-      unlocked: ['character:glitch', 'cardBack:circuit'],
+      unlocked: ['cardBack:circuit'],
     });
     const saved = JSON.parse(kv.map.get(PROFILE_KEY) ?? '{}') as { state: Record<string, unknown> };
     expect(saved.state).toMatchObject({
-      xp: 200,
-      fresh: ['character:glitch', 'cardBack:circuit'],
+      xp: 240,
+      fresh: ['cardBack:circuit'],
       stats: {
         matches: 1,
         wins: 1,
@@ -179,8 +181,8 @@ describe('awards (AC-3, AC-5, AC-6)', () => {
     expect(crumbs[0]?.[2]).toEqual({
       total: 200,
       levelBefore: 1,
-      levelAfter: 3,
-      unlocked: ['character:glitch', 'cardBack:circuit'],
+      levelAfter: 2,
+      unlocked: ['character:glitch'],
     });
     spy.mockRestore();
   });
@@ -201,11 +203,13 @@ describe('equip, markSeen and reset', () => {
     profileStore.getState().equip('cardBack', 'circuit');
     expect(profileStore.getState().equipped.cardBack).toBe('blitz');
     profileStore.getState().awardMatch(win());
+    profileStore.getState().awardMatch(win());
     profileStore.getState().equip('cardBack', 'circuit');
     expect(profileStore.getState().equipped.cardBack).toBe('circuit');
   });
 
   it('removes seen ids from fresh', () => {
+    profileStore.getState().awardMatch(win());
     profileStore.getState().awardMatch(win());
     profileStore.getState().markSeen(['character:glitch']);
     expect(profileStore.getState().fresh).toEqual(['cardBack:circuit']);
@@ -231,9 +235,10 @@ describe('restart (AC-1)', () => {
     const kv = fakeKv();
     const first = load(kv).profileStore;
     first.getState().awardMatch(win());
+    first.getState().awardMatch(win());
     first.getState().equip('cardBack', 'circuit');
     const second = load(kv).profileStore.getState();
-    expect(second.xp).toBe(200);
+    expect(second.xp).toBe(400);
     expect(second.owned).toEqual([...STARTERS, 'character:glitch', 'cardBack:circuit']);
     expect(second.equipped.cardBack).toBe('circuit');
   });

@@ -2,7 +2,7 @@
 // built here from `progressWords`, `lookNames` and `characters`, never from the ids.
 
 import type { CharacterId } from '@/engine';
-import { progressOf, type UnlockId, type XpLine } from '@/match/progression';
+import { progressOf, xpToReach, type UnlockId, type XpLine } from '@/match/progression';
 import type { AwardResult } from '@/stores/profileStore';
 import type { Difficulty } from '@/stores/setupStore';
 import { difficultyLabel } from '@/ui/difficulty';
@@ -51,6 +51,12 @@ export function levelLabel(level: number): string {
 export function toNextLabel(xp: number): string {
   const p = progressOf(xp);
   return fill(W.toNext, { n: p.needed - p.into, l: p.level + 1 });
+}
+
+/** "N XP to level L + 1" for `xp` counted inside `level` (a fill can end on the next threshold). */
+export function toNextIn(level: number, xp: number): string {
+  const left = Math.max(0, xpToReach(level + 1) - xp);
+  return fill(W.toNext, { n: left, l: level + 1 });
 }
 
 /** The Home badge's label (AC-10). */

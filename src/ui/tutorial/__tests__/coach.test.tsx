@@ -111,7 +111,15 @@ describe('DrillDoneCard', () => {
         tutorialAward: award,
       }),
     );
+    jest.useFakeTimers();
     await render(<DrillDoneCard onNext={onNext} />);
+    // The reveal (spec 0015 AC-8): the bar fills, bursts, then the card comes.
+    expect(screen.queryByTestId('unlock-card')).toBeNull();
+    await act(async () => {
+      jest.runOnlyPendingTimers();
+    });
+    jest.useRealTimers();
+    expect(screen.getByTestId('tutorial-xp-bar-to-next')).toHaveTextContent('200 XP to level 3');
     expect(screen.getByTestId('tutorial-xp-total')).toHaveTextContent('+40 XP');
     expect(screen.getByTestId('tutorial-level-up')).toHaveTextContent('Level 2!');
     expect(screen.getByTestId('tutorial-xp-bar-level')).toHaveTextContent('Level 2');

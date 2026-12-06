@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { CharacterId } from '@/engine';
 import type { CardBackId, TableThemeId, UnlockId } from '@/match/progression';
+import { playCue } from '@/services/audio';
 import { profileStore, useProfile } from '@/stores/profileStore';
 import { useSetupStore } from '@/stores/setupStore';
 import { Button } from '@/ui/Button';
@@ -24,6 +25,8 @@ export function UnlockCard({ id, onNext }: { id: UnlockId; onNext?: () => void }
 
   useEffect(() => {
     profileStore.getState().markSeen([id]);
+    // AC-9: each unlock card lands with its cue (it follows the sound setting).
+    playCue('progress.unlock');
   }, [id]);
 
   return (
