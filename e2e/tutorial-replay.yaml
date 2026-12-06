@@ -1,0 +1,79 @@
+# Replay one drill (spec 0013 AC-15, AC-21). How to play on Home opens the drill list; the
+# Slams row plays that drill alone with no Skip, and it ends back on the list.
+#
+# Scene A holds the table while you claim, so its tap is never rushed. Scene B is at real
+# speed: Nova plays her Amber 7 about 0.7 s in and your twin (card-67) glows for the 1200 ms
+# window, so the tap goes in the moment the glow shows. A miss shows "Too slow! Let's go
+# again." and the scene replays; the flow then waits for the glow again. Your Lime 5 twin in
+# scene A is card-45. Card ids: number n of color c is c*18 + (n-1)*2 + copy.
+#
+# Dev build only. Written in build task 7; run it once a dev build can be installed.
+#
+#   maestro test e2e/tutorial-replay.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - tutorial
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: how-to-play-link
+    timeout: 10000
+- tapOn:
+    id: how-to-play-link
+- extendedWaitUntil:
+    visible:
+      id: drill-list
+    timeout: 5000
+- tapOn:
+    id: drill-row-slam
+- extendedWaitUntil:
+    visible:
+      id: coach-bubble
+    timeout: 10000
+# A replay has no Skip.
+- assertNotVisible:
+    id: tutorial-skip
+
+# Scene A: the table holds while you claim the twin.
+- extendedWaitUntil:
+    visible:
+      text: 'You hold its twin! Tap it now, even off turn.'
+    timeout: 8000
+- tapOn:
+    id: card-45
+- extendedWaitUntil:
+    visible:
+      text: 'Slams steal the turn. Fastest tap wins.'
+    timeout: 5000
+- tapOn:
+    id: coach-next
+
+# Scene B: real speed.
+- extendedWaitUntil:
+    visible:
+      text: 'Now at real speed. Watch for the twin.'
+    timeout: 8000
+- tapOn:
+    id: coach-next
+- extendedWaitUntil:
+    visible:
+      id: twin-glow-67
+    timeout: 8000
+- tapOn:
+    id: card-67
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 200
+
+# The drill ends back on the list; Done goes Home.
+- extendedWaitUntil:
+    visible:
+      id: drill-list
+    timeout: 8000
+- tapOn:
+    id: drill-list-done
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
