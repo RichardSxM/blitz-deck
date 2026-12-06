@@ -236,7 +236,7 @@ spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hi
   - [x] About group: hidden legal rows with the in app browser, version line (AC-6, AC-7)
   - [x] Proof: Jest, `e2e/settings.yaml`, iPhone check in Expo Go; the on device restart check waits for the dev build (AC-9) · 2026-12-06: Jest written (1481 of 1482 passing outside the arena, 1 skipped), `e2e/settings.yaml` passes `maestro check-syntax`; the skip tutorial subflow now taps the setup back to its defaults; the iPhone check in Expo Go confirmed by you. The on device restart check and the Maestro run wait for the dev build (spec 0014 Follow-up)
 - [ ] Verify it: `/check verify settings`
-- [ ] Test it: `/test settings`
+- [x] Test it: `/test settings` · 2026-12-06: 1484 of 1485 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the shared `goHome` close rule (AC-2). Every other automatable AC was already locked in by the Proof slice
 
 ## Release 4: Progression
 
