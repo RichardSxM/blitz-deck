@@ -45,6 +45,8 @@ Project scripts: `pnpm check` runs lint (zero warnings allowed), the Prettier ch
 
 Tests: `pnpm test` runs Jest (jest-expo, RNTL, fast-check; tests in `__tests__/` beside the source, helpers in `__tests__/support/`). The bot arena suites (`arena.test`, `arenaMeasure`) take about a minute; skip them while iterating with `npx jest src --testPathIgnorePatterns /__tests__/support/ /bots/__tests__/arena`. Maestro flows live in `e2e/` and need a dev build. `jest.setup.js` swaps in the worklets mock, and a worklet captures `scheduleOnRN` when the component renders, so spy on it (`jest.spyOn(Worklets, 'scheduleOnRN')`) before the first render, never after.
 
+Sounds: the sound effects and music loops are synthesized from code, not downloaded. `python3 scripts/synth-sfx.py` writes `assets/sounds/sfx/`, and `python3 scripts/synth-music.py` writes `assets/sounds/music/` (standard library only, deterministic). To change a sound, edit its function and render it again; credits live in `assets/sounds/CREDITS.md`.
+
 ## Git
 
 - integration: on
@@ -75,6 +77,8 @@ Docs: https://docs.expo.dev/eas/index.md
 - Match state and moves are plain JSON (no classes, Maps or functions).
 - Per frame motion, particles and gestures run in worklets on the UI thread. React state and Zustand never drive frames.
 - Routes in `src/app/` stay thin; native SDKs are wrapped in `src/services/`. Import with the `@/` alias (`@/*` → `src/*`). Dev only screens redirect away in the production variant.
+- Local Expo modules live in `modules/` (today `other-audio`, iOS only) and are wrapped in `src/services/` like any native SDK. A change there needs a new dev build.
+- Persisted stores save through `kvStorage` in `src/stores/persist.ts`: MMKV on dev and production builds, memory in Expo Go (values reset on reload). Each store sanitizes its record field by field from both `migrate` and `merge`, and a storage fault never throws to the UI.
 - Every interactive control gets a `testID` and an accessibility role (Maestro targets `testID`). Never commit `SENTRY_AUTH_TOKEN`.
 - Design system: build all UI to [`docs/DESIGN.md`](docs/DESIGN.md) (art direction and the product bar); token values live in `src/ui/theme/tokens.ts`, and a drift test keeps the two in step.
 
@@ -92,6 +96,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - [impeccable](.agents/skills/impeccable/): `pbakaus/impeccable` (community), design critique, audit and polish (used for the DESIGN.md sign off)
 - [game-ui-ux](.agents/skills/game-ui-ux/): `gamedev-skills/awesome-gamedev-agent-skills` (community), game HUD and menu layout, safe areas, accessibility minimums
 - [mobile-app-ui-design](.agents/skills/mobile-app-ui-design/): `ceorkm/mobile-app-ui-design` (community), mobile screen and flow design conventions
+- [audio](.agents/skills/audio/): `software-mansion-labs/skills`, react-native-audio-api playback, effects and audio sessions
+- [web-audio-api](.agents/skills/web-audio-api/): `software-mansion/react-native-audio-api`, Web Audio spec reference for that library
+- [add-haptics](.agents/skills/add-haptics/): `khadinakbarlabs/expo-mobile-app-builder` (community), expo-haptics feedback
+- [react-native-mmkv](.agents/skills/react-native-mmkv/): `margelo/react-native-skills`, MMKV 4 instances, storage and the zustand integration
+- [zustand-persist-state](.agents/skills/zustand-persist-state/): `bkjain655/agent-skills` (community), Zustand `persist`, rehydration and migrations. Written for the web (localStorage): use only the parts that fit `kvStorage`
 
 Declined: limrun-maestro-testing
 MCP servers: expo (connected), sentry (connected), maestro (connected)
