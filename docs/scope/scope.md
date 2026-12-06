@@ -27,7 +27,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 12 | Hot Potato Bomb | Release 2 | in-progress |
 | 13 | Sound, music & haptics | Release 3 | in-progress |
 | 14 | Tutorial | Release 3 | in-progress |
-| 15 | Settings | Release 3 | planned |
+| 15 | Settings | Release 3 | in-progress |
 | 16 | Profile, XP & unlocks | Release 4 | planned |
 | 17 | Analytics & crash reporting | Release 5 | planned |
 | 18 | Ads & remove ads purchase | Release 5 | planned |
@@ -225,10 +225,18 @@ spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built b
 - [ ] Verify it: `/check verify tutorial`
 - [x] Test it: `/test tutorial` · 2026-12-06: 1415 of 1415 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the gate (AC-6), the first run ending and resume in the route (AC-12, AC-14), `announce` (AC-16) and the dev reset (AC-10)
 
-### 15. Settings
+### 15. Settings · in-progress
 Sound, music and haptics toggles, a replay tutorial option (a row opening `/tutorial?replay=1`, from spec 0013), and links to the privacy policy and terms.
 **Done when:** every setting persists across app restarts and takes effect immediately.
+spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hidden until #19 sets their URLs) · code in `src/app/settings.tsx`, `src/ui/settings/`, `src/ui/Toggle.tsx`, `src/services/legal.ts`, `src/services/appInfo.ts`, `src/stores/setupStore.ts`
+- [x] Design it (spec): `/architect settings`
 - [ ] Build it: `/develop settings`
+  - [ ] Settings you can use: Home gear, `/settings` sheet, neon Toggle, audio rows, How to play, shared `goHome` (AC-1 to AC-5)
+  - [ ] Remembered setup: persist `setupStore` with per field sanitize, test reset helper, restart tests (AC-8)
+  - [ ] About group: hidden legal rows with the in app browser, version line (AC-6, AC-7)
+  - [ ] Proof: Jest, `e2e/settings.yaml`, iPhone check in Expo Go; the on device restart check waits for the dev build (AC-9)
+- [ ] Verify it: `/check verify settings`
+- [ ] Test it: `/test settings`
 
 ## Release 4: Progression
 
