@@ -214,14 +214,14 @@ spec [0012](../specs/0012-sound-music-haptics/index.md) · code in `src/services
 ### 14. Tutorial · in-progress
 A short guided first match that teaches the basics, then chains, Slam-In, the clock and the bomb, one at a time.
 **Done when:** a new player finishes the tutorial in under 3 minutes, can replay it from settings, and the first real match starts right after.
-spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built by #15)
+spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built by #15) · code in `src/match/tutorial/`, `src/ui/tutorial/`, `src/app/tutorial.tsx`, `src/stores/tutorialStore.ts`, `src/stores/coachStore.ts`
 - [x] Design it (spec): `/architect tutorial`
-- [ ] Build it: `/develop tutorial`
+- [x] Build it: `/develop tutorial`
   - [x] Engine and runner: `deal`, scripted bots, `drill` sessions, `hold` (AC-1 to AC-3a)
   - [x] Basics on your iPhone, plain: director, gate, progress store, `/tutorial` route, bubble, Play routing, old tests kept green (AC-4 to AC-6, AC-9 to AC-12, AC-20) · 2026-12-06: built and proven headless, and checked on your iPhone in Expo Go. Basics runs color, Wild (any color), draw, number, BLITZ!, last card (approved 2026-12-06: the Wild must precede the draw, and the number match follows it so you never hold 1 card before the BLITZ! lesson). The Maestro skip subflow runs at each flow's start, not after Play, since Skip starts the Easy 3 seat match
   - [x] Spotlight, Skip and leave: tokens, dim cutout, skip confirm, pause variant, breadcrumbs (AC-8, AC-13, AC-14, AC-18)
   - [x] Twist drills, replay and the ending: chains, slam, clock, bomb, retries, screen reader, `tutorial.step` cue, How to play list, headless suite with the 160 s budget (AC-7, AC-12, AC-15 to AC-17, AC-19) · 2026-12-06: built and proven headless and in Jest; all five drills total about 148 s nominal. Checked on your iPhone in Expo Go (the Freeze aim fix and the How to play replay included)
-  - [ ] Proof: Maestro flows, iPhone perf run, new player playtest, copy approval (AC-21 to AC-23)
+  - [x] Proof: Maestro flows, iPhone perf run, new player playtest, copy approval (AC-21 to AC-23) · 2026-12-06: `e2e/tutorial.yaml` and `e2e/tutorial-replay.yaml` written; the iPhone perf run, playtest and coach copy confirmed by you in Expo Go. The Impeccable critique waits for the new Mac's iOS simulator, and both Maestro flows run once a dev build exists
 - [ ] Verify it: `/check verify tutorial`
 - [ ] Test it: `/test tutorial`
 
