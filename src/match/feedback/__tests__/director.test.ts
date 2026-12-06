@@ -140,6 +140,23 @@ describe('on the beat (AC-3)', () => {
     expect(playedIds()).toEqual(['card.play']);
   });
 
+  it('plays every cue of the batch that started a hold (spec 0013 AC-17)', () => {
+    // The tutorial director subscribes first and holds inside its listener, so the store is
+    // already held when this director sees the same batch.
+    store.setState({ clock: { ...CLOCK, pausedAtMs: 0 }, onHold: true });
+    publish([chain(0)]);
+    advance(500);
+    expect(playedIds()).toEqual(['card.play', 'card.play', 'card.play', 'chain.3']);
+  });
+
+  it('a hold drops cues still pending from an earlier batch, like a pause', () => {
+    publish([chain(0)]);
+    advance(0);
+    store.setState({ clock: { ...CLOCK, pausedAtMs: 10 }, onHold: true });
+    advance(500);
+    expect(playedIds()).toEqual(['card.play']);
+  });
+
   it(`drops a cue that would fire more than ${LATE_DROP_MS} ms late`, () => {
     publish([chain(0)]);
     // The JS thread stalls: the wall jumps before the timers can run.

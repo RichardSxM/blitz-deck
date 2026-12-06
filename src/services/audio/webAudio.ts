@@ -100,13 +100,23 @@ export function createWebAudioEngine(): AudioEngine {
       // AC-11: the session is set before the context exists. Ambient obeys the silent switch;
       // mixWithOthers never stops or ducks the player's own music. Android takes no focus.
       AudioManager.setSystemOptions({ ios: { category: 'ambient', options: ['mixWithOthers'] } });
-      ctx = new AudioContext();
-      sfxBus = ctx.createGain();
-      sfxBus.connect(ctx.destination);
-      musicBus = ctx.createGain();
-      musicBus.gain.value = MUSIC_BUS_GAIN;
-      musicBus.connect(ctx.destination);
-      if (ctx.state === 'suspended') await ctx.resume();
+      const context = new AudioContext();
+      ctx = context;
+      try {
+        sfxBus = context.createGain();
+        sfxBus.connect(context.destination);
+        musicBus = context.createGain();
+        musicBus.gain.value = MUSIC_BUS_GAIN;
+        musicBus.connect(context.destination);
+        if (context.state === 'suspended') await context.resume();
+      } catch (error) {
+        // The service falls back to expo-audio: close this context so it never competes.
+        ctx = null;
+        sfxBus = null;
+        musicBus = null;
+        await context.close().catch(() => undefined);
+        throw error;
+      }
       // AC-14: iOS only. On Android a focus type would request audio focus, which AC-11 forbids.
       if (Platform.OS === 'ios') AudioManager.observeAudioInterruptions(true);
     },

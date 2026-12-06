@@ -8,7 +8,11 @@ import type { BotPolicy } from './types';
 /** One scripted turn decision. Plain JSON. */
 export type ScriptedTurn =
   | { play: CardId[]; color?: Color; blitz?: true }
-  /** Draws. With `keep`, a playable drawn card is kept in the same entry. */
+  /**
+   * Draws. With `keep`, a playable drawn card is kept in the same entry. If the drawn card is
+   * not playable there is no keep decision: the keep is dropped and the next entry plays as
+   * written (nothing shifts). Only script `keep` after a draw the deal makes playable.
+   */
   | { draw: true; keep?: true }
   /** Fires the power; the same turn's next decision takes the following entry. */
   | { fire: PowerArgs | null }

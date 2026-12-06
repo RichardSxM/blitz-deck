@@ -71,6 +71,18 @@ describe('basics drill (spec 0013)', () => {
     expect(h.match.getState().view?.hand).toContain(a7);
   });
 
+  it('ends once for a double tap on the last drill done card', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(h.coach.getState()).toMatchObject({ panel: 'drillDone', lastDrill: true });
+
+    h.director.next();
+    h.director.next();
+    h.director.leave();
+
+    expect(h.ends).toEqual(['finished']);
+  });
+
   it('a replay never writes progress and ends back at the list', () => {
     const h = makeHeadless([basics], { mode: 'replay' });
     playDrill(h, 'basics', { reactMs: 300 });

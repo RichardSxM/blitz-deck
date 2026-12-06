@@ -150,7 +150,11 @@ function loadMusic(id: MusicId) {
   target
     .loadMusic(id, musicAsset(id))
     .then(() => apply(CROSSFADE_MS))
-    .catch((error: unknown) => fail(id, error));
+    .catch((error: unknown) => {
+      // Forget the failed load, so the next scene change tries this loop again.
+      loading.delete(id);
+      fail(id, error);
+    });
 }
 
 /** Decodes what the scene needs: the menu loop first, and the match loop once setup is open. */

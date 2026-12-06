@@ -89,6 +89,8 @@ export function createDirector(deps: DirectorDeps): Director {
   /** The scene ended (its last step done): nothing else advances. */
   let sceneOver = false;
   let disposed = false;
+  /** `onEnd` already ran: a second Next on the last done card, or a late leave, does nothing. */
+  let ended = false;
 
   const scene = (): Scene | null => drill?.scenes[sceneIndex] ?? null;
   const step = (): Step | null => scene()?.steps[stepIndex] ?? null;
@@ -300,6 +302,9 @@ export function createDirector(deps: DirectorDeps): Director {
     };
     const runner = deps.makeRunner(setup);
     raw = runner;
+    // Subscribe before the screen gets the runner: a hold started in `onBatch` then lands before
+    // the feedback director sees the same batch, so that batch's cues are scheduled after the
+    // hold's clear and still play (spec 0013 AC-17). Keep this order.
     unsubscribe = runner.subscribe(onBatch);
     const gated = gateRunner(runner, { allow, passed, blocked });
     runnerKey += 1;
@@ -357,6 +362,8 @@ export function createDirector(deps: DirectorDeps): Director {
   }
 
   function finish(end: TutorialEnd): void {
+    if (ended) return;
+    ended = true;
     clearDisplay();
     clearFail();
     teardownRunner();
@@ -372,6 +379,7 @@ export function createDirector(deps: DirectorDeps): Director {
 
   return {
     start(id) {
+      ended = false;
       coach.setState({ ...initialCoachState, mode: deps.mode }, true);
       startDrill(id);
     },

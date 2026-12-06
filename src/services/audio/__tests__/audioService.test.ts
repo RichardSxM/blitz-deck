@@ -82,6 +82,12 @@ beforeEach(() => {
   setEnvironment(ExecutionEnvironment.Bare);
 });
 
+// The music lifecycle arms a real idle timer and an AppState listener; reset after the last
+// test too, so nothing outlives the suite.
+afterEach(() => {
+  resetAudioForTests();
+});
+
 describe('the backend pick', () => {
   it('uses Web Audio in a dev or production build and decodes every cue', async () => {
     const web = fakeEngine('webaudio');

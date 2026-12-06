@@ -153,6 +153,26 @@ describe('scenes (AC-9)', () => {
     expect(engine.currentMusic()).toBe('music.match');
   });
 
+  it('tries a loop again on the next scene change after its decode failed', async () => {
+    engine = fakeEngine();
+    const realLoad = engine.loadMusic.getMockImplementation()!;
+    engine.loadMusic.mockImplementationOnce(() => Promise.reject(new Error('decode failed')));
+    attachMusic(engine);
+    openMusicLoads();
+    setMusicScene('menu');
+    await flush();
+    expect(engine.isMusicLoaded('music.menu')).toBe(false);
+
+    engine.loadMusic.mockImplementation(realLoad);
+    setMusicScene('match');
+    setMusicScene('menu');
+    await flush();
+
+    const menuLoads = engine.loadMusic.mock.calls.filter(([id]) => id === 'music.menu');
+    expect(menuLoads).toHaveLength(2);
+    expect(engine.currentMusic()).toBe('music.menu');
+  });
+
   it('fades the match loop at matchOver and brings it back for the next match', async () => {
     await boot();
     setMusicScene('match');

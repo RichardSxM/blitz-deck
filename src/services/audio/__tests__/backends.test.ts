@@ -152,15 +152,23 @@ describe.each<[string, () => AudioEngine]>([
     await engine.loadMusic('music.menu', ASSET);
     await engine.loadMusic('music.match', ASSET);
     expect(engine.isMusicLoaded('music.menu')).toBe(true);
-    engine.playMusic('music.menu', 800);
-    expect(engine.currentMusic()).toBe('music.menu');
-    engine.playMusic('music.menu', 800);
-    expect(engine.currentMusic()).toBe('music.menu');
-    engine.playMusic('music.match', 800);
-    expect(engine.currentMusic()).toBe('music.match');
-    engine.playMusic(null, 300);
-    expect(engine.currentMusic()).toBeNull();
-    expect(() => engine.setMusicGain(0.2, 30)).not.toThrow();
+    // The fades step on timers: keep them fake and run them out, so none outlives the suite.
+    jest.useFakeTimers();
+    try {
+      engine.playMusic('music.menu', 800);
+      expect(engine.currentMusic()).toBe('music.menu');
+      engine.playMusic('music.menu', 800);
+      expect(engine.currentMusic()).toBe('music.menu');
+      engine.playMusic('music.match', 800);
+      expect(engine.currentMusic()).toBe('music.match');
+      engine.playMusic(null, 300);
+      expect(engine.currentMusic()).toBeNull();
+      expect(() => engine.setMusicGain(0.2, 30)).not.toThrow();
+      jest.runOnlyPendingTimers();
+      jest.advanceTimersByTime(1000);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('gives an interruption subscription that unsubscribes', () => {
@@ -180,6 +188,21 @@ describe('the webaudio backend', () => {
     expect(AudioManager.setSystemOptions).toHaveBeenCalledWith({
       ios: { category: 'ambient', options: ['mixWithOthers'] },
     });
+  });
+
+  it('closes its context and rethrows when start fails, so the fallback never competes', async () => {
+    jest.spyOn(AudioContext.prototype, 'state', 'get').mockReturnValue('suspended');
+    jest.spyOn(AudioContext.prototype, 'resume').mockRejectedValueOnce(new Error('no session'));
+    const close = jest.spyOn(AudioContext.prototype, 'close');
+    const engine = createWebAudioEngine();
+    try {
+      await expect(engine.start()).rejects.toThrow('no session');
+
+      expect(close).toHaveBeenCalledTimes(1);
+      await expect(engine.load('deal', ASSET)).rejects.toThrow('audio context not started');
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('follows iOS interruptions (AC-14)', async () => {

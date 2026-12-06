@@ -144,6 +144,14 @@ export function Spotlight({ runner }: { runner: MatchRunner }) {
     });
   }, [key, hidden, tick, batchTick, pad, screenReader, motion, x, y, w, h, opacity]);
 
+  // On unmount, move the sequence on so a pending measure, cross fade or focus timer does nothing.
+  useEffect(
+    () => () => {
+      seq.current += 1;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (motion.reduced) {
       outline.set(1);
