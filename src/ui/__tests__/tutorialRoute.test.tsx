@@ -6,7 +6,8 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import TutorialRoute from '@/app/tutorial';
 import type { TutorialEnd } from '@/match/tutorial/director';
-import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { kvStorage } from '@/stores/persist';
+import { resetSetupForTests, SETUP_KEY, setupStore } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 
 const mockParams: { current: Record<string, string> } = { current: {} };
@@ -40,7 +41,7 @@ beforeEach(() => {
   mockRuns.length = 0;
   mockParams.current = {};
   mockRouter.canGoBack.mockReturnValue(true);
-  setupStore.setState(initialSetupState);
+  resetSetupForTests();
   tutorialStore.setState({ status: 'new', nextDrill: null, outcome: null });
 });
 
@@ -78,6 +79,21 @@ describe('/tutorial route (spec 0013 AC-15)', () => {
       expect(mockRouter.back).not.toHaveBeenCalled();
     },
   );
+
+  it('remembers the first match setup, so Home reopens on it (spec 0014 AC-8)', async () => {
+    setupStore.setState({ mode: 'classic', rivals: 3, difficulty: 'hard', character: 'ember' });
+    await render(<TutorialRoute />);
+
+    await act(async () => lastRun()?.onEnd('finished'));
+
+    const saved = JSON.parse(kvStorage.getItem(SETUP_KEY) as string);
+    expect(saved.state).toEqual({
+      mode: 'blitz',
+      rivals: 2,
+      difficulty: 'easy',
+      character: 'ember',
+    });
+  });
 
   it('goes Home when you leave a first run, with no match (AC-14)', async () => {
     await render(<TutorialRoute />);

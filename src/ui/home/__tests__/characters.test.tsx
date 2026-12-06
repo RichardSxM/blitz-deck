@@ -4,7 +4,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { resetSetupForTests, setupStore } from '@/stores/setupStore';
 import { powerWords, size } from '@/ui/theme';
 
 import { CharacterPicker } from '../CharacterPicker';
@@ -25,7 +25,7 @@ jest.mock('@/services/sentry', () => ({
 }));
 
 beforeEach(() => {
-  setupStore.setState(initialSetupState);
+  resetSetupForTests();
   resetIntroForTests();
 });
 

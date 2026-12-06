@@ -7,7 +7,7 @@ import { StyleSheet } from 'react-native';
 
 import Home from '@/app/index';
 import { reportError } from '@/services/sentry';
-import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { resetSetupForTests } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 import { size } from '@/ui/theme';
 
@@ -43,7 +43,7 @@ jest.mock('@/services/sentry', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  setupStore.setState(initialSetupState);
+  resetSetupForTests();
   // Spec 0013 AC-20: these tests are about the match; the tutorial is already done.
   tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'finished' });
 });
