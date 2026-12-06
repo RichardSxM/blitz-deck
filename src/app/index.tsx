@@ -57,5 +57,17 @@ export default function Home() {
     }
   }, []);
 
-  return <HomeScreen onPlay={onPlay} onPickCharacter={onPickCharacter} />;
+  // Spec 0013 AC-15: the drill list. Shares the Play guard too.
+  const onHowToPlay = useCallback(() => {
+    if (pressed.current) return;
+    pressed.current = true;
+    try {
+      router.push({ pathname: '/tutorial', params: { replay: '1' } });
+    } catch (error) {
+      pressed.current = false;
+      reportError(error, { area: 'home', action: 'howToPlay' });
+    }
+  }, []);
+
+  return <HomeScreen onPlay={onPlay} onPickCharacter={onPickCharacter} onHowToPlay={onHowToPlay} />;
 }

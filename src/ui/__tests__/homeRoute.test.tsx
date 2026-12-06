@@ -122,6 +122,25 @@ describe('Home route', () => {
     expect(mockPush).toHaveBeenCalledTimes(2);
   });
 
+  it.each(['new', 'done'] as const)(
+    'opens the drill list from How to play while the tutorial is %s (spec 0013 AC-15)',
+    async (status) => {
+      tutorialStore.setState(
+        status === 'done'
+          ? { status, nextDrill: null, outcome: 'finished' }
+          : { status, nextDrill: null, outcome: null },
+      );
+      await render(<Home />);
+      const link = screen.getByTestId('how-to-play-link');
+      expect(link.props.accessibilityRole).toBe('link');
+
+      await userEvent.setup().press(link);
+
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/tutorial', params: { replay: '1' } });
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('keeps the dev tools below Play and drops the old difficulty buttons', async () => {
     await render(<Home />);
 

@@ -8,6 +8,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -30,7 +31,8 @@ import { Button } from '@/ui/Button';
 import { ChoiceChips, type ChoiceOption } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyHint, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
-import { color, space, type as typeTokens, useScale, useTheme } from '@/ui/theme';
+import { playPressCue } from '@/ui/pressCue';
+import { color, size, space, type as typeTokens, useScale, useTheme } from '@/ui/theme';
 
 import { CharacterTile, characterHint } from './CharacterTile';
 import { HomeDevTools } from './HomeDevTools';
@@ -69,11 +71,17 @@ export interface HomeScreenProps {
   ) => void;
   /** Opens the `/characters` picker sheet (spec 0008 AC-9). */
   onPickCharacter?: () => void;
+  /** Opens the drill list, `/tutorial?replay=1` (spec 0013 AC-15). */
+  onHowToPlay?: () => void;
 }
 
 const NOOP = () => undefined;
 
-export function HomeScreen({ onPlay, onPickCharacter = NOOP }: HomeScreenProps) {
+export function HomeScreen({
+  onPlay,
+  onPickCharacter = NOOP,
+  onHowToPlay = NOOP,
+}: HomeScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
   const scale = useScale();
@@ -83,7 +91,9 @@ export function HomeScreen({ onPlay, onPickCharacter = NOOP }: HomeScreenProps) 
   // onLayout then corrects it if the real viewport differs (no relayout under the entrance).
   const [viewport, setViewport] = useState(() => windowHeight - insets.top - insets.bottom);
 
-  const firstScreen = <FirstScreen onPlay={onPlay} onPickCharacter={onPickCharacter} />;
+  const firstScreen = (
+    <FirstScreen onPlay={onPlay} onPickCharacter={onPickCharacter} onHowToPlay={onHowToPlay} />
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.table.bg }]} testID="home-screen">
@@ -113,7 +123,7 @@ function FirstScreenFrame({ height, children }: { height: number; children: Reac
   return <View style={height > 0 ? { height } : styles.fill}>{children}</View>;
 }
 
-function FirstScreen({ onPlay, onPickCharacter }: Required<HomeScreenProps>) {
+function FirstScreen({ onPlay, onPickCharacter, onHowToPlay }: Required<HomeScreenProps>) {
   const scale = useScale();
   const mode = useSetupStore((s) => s.mode);
   const rivals = useSetupStore((s) => s.rivals);
@@ -181,12 +191,38 @@ function FirstScreen({ onPlay, onPickCharacter }: Required<HomeScreenProps>) {
           testID="play-button"
           onPress={() => onPlay(rivals + 1, difficulty, mode, character)}
         />
+        <HowToPlayLink onPress={onHowToPlay} />
       </View>
     </View>
   );
 }
 
+/** A secondary text button under Play (spec 0013 AC-15): no tube, Dusk Ink, 44 pt tall. */
+function HowToPlayLink({ onPress }: { onPress: () => void }) {
+  const scale = useScale();
+  return (
+    <Pressable
+      testID="how-to-play-link"
+      accessibilityRole="link"
+      accessibilityLabel="How to play"
+      onPress={() => {
+        playPressCue('tap');
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.link,
+        { minHeight: Math.max(size.hit.min, size.hit.min * scale), opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <GameText variant="label" color={color.ui.inkDim}>
+        How to play
+      </GameText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  link: { alignSelf: 'center', justifyContent: 'center', paddingHorizontal: space[4] },
   grow: { flexGrow: 1 },
 });
