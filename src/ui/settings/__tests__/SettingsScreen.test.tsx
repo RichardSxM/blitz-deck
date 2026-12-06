@@ -1,16 +1,33 @@
-// Spec 0014 AC-2, AC-4, AC-5: the sheet's title, close, groups and rows; each toggle writes
+// Spec 0014 AC-2, AC-4 to AC-7: the sheet's title, close, groups and rows; each toggle writes
 // `settingsStore` and only then plays the tap cue (so the cue reads the new prefs); How to play
-// and close hand off to the route.
-import { render, screen, userEvent } from '@testing-library/react-native';
+// and close hand off to the route; the legal rows show only for an `https` URL and share one
+// guard; the version line reads the app info.
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 
+import { getAppInfo } from '@/services/appInfo';
+import { LEGAL_URLS, openLegalPage } from '@/services/legal';
 import { defaultAudioPrefs, settingsStore } from '@/stores/settingsStore';
 import * as pressCue from '@/ui/pressCue';
 
 import { SettingsScreen } from '../SettingsScreen';
 
+jest.mock('@/services/appInfo', () => ({ getAppInfo: jest.fn() }));
+jest.mock('@/services/legal', () => ({
+  ...jest.requireActual<typeof import('@/services/legal')>('@/services/legal'),
+  openLegalPage: jest.fn(),
+}));
+
+const appInfo = jest.mocked(getAppInfo);
+const openPage = jest.mocked(openLegalPage);
+
 beforeEach(() => {
   settingsStore.setState(defaultAudioPrefs);
   jest.restoreAllMocks();
+  jest.clearAllMocks();
+  appInfo.mockReturnValue({ version: '1.0.0', build: '7', isExpoGo: false });
+  openPage.mockResolvedValue(undefined);
+  LEGAL_URLS.privacy = null;
+  LEGAL_URLS.terms = null;
 });
 
 function renderSheet() {
@@ -83,5 +100,66 @@ describe('SettingsScreen', () => {
     const { onClose } = await renderSheet();
     await userEvent.setup().press(screen.getByTestId('settings-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SettingsScreen About group (AC-6, AC-7)', () => {
+  it('shows only the version line while both legal URLs are null', async () => {
+    await renderSheet();
+    expect(screen.getByRole('header', { name: 'About' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('setting-privacy')).toBeNull();
+    expect(screen.queryByTestId('setting-terms')).toBeNull();
+    expect(screen.getByTestId('settings-version')).toHaveTextContent('Blitz Deck 1.0.0 (build 7)');
+  });
+
+  it('hides a row whose URL is not https', async () => {
+    LEGAL_URLS.privacy = 'http://example.com/privacy';
+    await renderSheet();
+    expect(screen.queryByTestId('setting-privacy')).toBeNull();
+  });
+
+  it('shows each https row as a link that plays tap and opens its page', async () => {
+    const cue = jest.spyOn(pressCue, 'playPressCue').mockImplementation(() => undefined);
+    LEGAL_URLS.privacy = 'https://example.com/privacy';
+    LEGAL_URLS.terms = 'https://example.com/terms';
+    await renderSheet();
+    const user = userEvent.setup();
+
+    const privacy = screen.getByRole('link', { name: 'Privacy policy' });
+    expect(privacy.props.testID).toBe('setting-privacy');
+    await user.press(privacy);
+    expect(cue).toHaveBeenCalledWith('tap');
+    expect(openPage).toHaveBeenLastCalledWith('privacy');
+
+    const terms = screen.getByRole('link', { name: 'Terms of use' });
+    expect(terms.props.testID).toBe('setting-terms');
+    await user.press(terms);
+    expect(openPage).toHaveBeenLastCalledWith('terms');
+    expect(openPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens one browser for a tap burst, and reopens once the page settles', async () => {
+    let settle!: () => void;
+    openPage.mockImplementationOnce(() => new Promise<void>((resolve) => (settle = resolve)));
+    LEGAL_URLS.privacy = 'https://example.com/privacy';
+    LEGAL_URLS.terms = 'https://example.com/terms';
+    await renderSheet();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByTestId('setting-privacy'));
+    await user.press(screen.getByTestId('setting-privacy'));
+    await user.press(screen.getByTestId('setting-terms'));
+    expect(openPage).toHaveBeenCalledTimes(1);
+
+    await act(async () => settle());
+    await user.press(screen.getByTestId('setting-terms'));
+    expect(openPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the version without a build in Expo Go', async () => {
+    appInfo.mockReturnValue({ version: '1.0.0', build: '310', isExpoGo: true });
+    await renderSheet();
+    expect(screen.getByTestId('settings-version')).toHaveTextContent('Blitz Deck 1.0.0');
+    expect(screen.getByTestId('settings-version')).not.toHaveTextContent(/build/);
   });
 });

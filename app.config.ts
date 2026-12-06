@@ -71,6 +71,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    // Spec 0014 AC-6: the in app browser for the legal pages. With no options it changes nothing
+    // native; listed as its install asks.
+    'expo-web-browser',
     [
       'expo-splash-screen',
       {
