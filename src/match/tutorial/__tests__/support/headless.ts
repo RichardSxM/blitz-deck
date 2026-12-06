@@ -5,6 +5,7 @@ import { createCoachStore, type CoachStoreApi } from '@/stores/coachStore';
 import { createMatchStore, type MatchStoreApi } from '@/stores/matchStore';
 
 import { FakeScheduler } from '../../../__tests__/support/harness';
+import type { FilteredEvent } from '../../../events';
 import { createMatchRunner, type MatchErrorContext, type MatchRunner } from '../../../runner';
 import type { DrillId } from '../../constants';
 import {
@@ -31,6 +32,8 @@ export interface Headless {
   /** Steps shown, as `drill/scene/stepId`. */
   shownSteps: string[];
   stepsDone: number;
+  /** Every event of every scene, in order. */
+  events: FilteredEvent[];
 }
 
 export function makeHeadless(
@@ -54,6 +57,7 @@ export function makeHeadless(
     announced: [],
     shownSteps: [],
     stepsDone: 0,
+    events: [],
   };
   const progress: ProgressWriter = {
     startDrill: (id) => h.progress.push(`start:${id}`),
@@ -67,8 +71,8 @@ export function makeHeadless(
     coach,
     matchStore: match,
     progress: mode === 'first' ? progress : null,
-    makeRunner: (setup) =>
-      createMatchRunner(setup, {
+    makeRunner: (setup) => {
+      const runner = createMatchRunner(setup, {
         clock: sched.clock,
         setTimer: sched.setTimer,
         clearTimer: sched.clearTimer,
@@ -77,7 +81,10 @@ export function makeHeadless(
         report: (error, context) => h.reports.push({ error, context }),
         breadcrumb: (message, data) => h.crumbs.push({ message, data }),
         screenReaderOn: () => opts.screenReaderOn === true,
-      }),
+      });
+      runner.subscribe((b) => h.events.push(...b.events));
+      return runner;
+    },
     setTimer: sched.setTimer,
     clearTimer: sched.clearTimer,
     onRunner: (runner) => {

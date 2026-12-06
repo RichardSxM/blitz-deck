@@ -18,6 +18,33 @@ describe('basics drill (spec 0013)', () => {
     expect(h.match.getState().result?.youWon).toBe(true);
   });
 
+  it.each(['a', 'b', 'c', 'd'] as const)('finishes whichever color you pick (%s)', (color) => {
+    const steps = basics.scenes[0]?.steps.map((s) =>
+      s.id === 'wild' ? { ...s, do: s.do.map((d) => ('color' in d ? { color } : d)) } : s,
+    );
+    const drill = { ...basics, scenes: [{ ...basics.scenes[0]!, steps: steps! }] };
+    const h = makeHeadless([drill]);
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(h.reports).toEqual([]);
+    expect(h.coach.getState().panel).toBe('drillDone');
+  });
+
+  it('never misses a BLITZ! or takes a penalty, even waiting 30 s at every step', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 30_000, maxMs: 1_000_000 });
+    expect(h.events.some((e) => e.type === 'blitzMissed')).toBe(false);
+    expect(h.events.some((e) => e.type === 'cardDrawn' && e.reason !== 'draw')).toBe(false);
+  });
+
+  it('nothing moves on while you wait at any step (no hidden timers)', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 30_000, maxMs: 1_000_000 });
+    expect(h.reports).toEqual([]);
+    expect(h.shownSteps).toEqual(basics.scenes[0]?.steps.map((s) => `basics/0/${s.id}`));
+    expect(h.coach.getState().panel).toBe('drillDone');
+    expect(h.match.getState().view?.seats[0]?.handCount).toBe(0);
+  });
+
   it('blocks an input the step does not allow, with a nudge and no move', () => {
     const h = makeHeadless([basics]);
     h.director.start('basics');
@@ -26,7 +53,7 @@ describe('basics drill (spec 0013)', () => {
     while (h.coach.getState().stepId !== 'color') h.sched.advance(10);
     const hand = h.match.getState().view?.hand;
     // The Wild is playable too, but this step only allows the color match.
-    const wild = basics.scenes[0]?.setup.deal.hands[0]?.[2] as number;
+    const wild = basics.scenes[0]?.setup.deal.hands[0]?.[1] as number;
     perform(h, { tap: wild });
     expect(h.match.getState().view?.hand).toEqual(hand);
     expect(h.coach.getState().nudge).toBe('Not that one. Try the glowing one.');

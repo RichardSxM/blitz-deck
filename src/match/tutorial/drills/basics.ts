@@ -1,26 +1,33 @@
-// Basics (spec 0013 AC-4, Drill table): match by color, by number, a Wild with its color, draw
-// when nothing matches, then BLITZ! and going out. Classic, 2 seats, you first, no timers, so
-// no step holds. The Wild comes before the draw so "nothing matches" is true when it shows
-// (an engineer approved swap of the Drill table's steps 6 and 8, same lines).
+// Basics (spec 0013 AC-4, Drill table): match by color, a Wild with its color, draw when nothing
+// matches, match by number, then BLITZ! and going out. Classic, 2 seats, you first, no timers, so
+// no step holds.
+//
+// Order (engineer approved, 2026-12-06, differs from the Drill table): the Wild comes before the
+// draw, so "nothing matches" is true when it shows, and the number match comes after the draw,
+// so your hand goes 4, 3, 2, 3, 2 and never reaches 1 card (which opens a real BLITZ! window)
+// before the BLITZ! lesson. You pick any color for your Wild; Nova answers with her own Wild
+// and sets the color, so the rest of the drill is the same whichever you picked.
+
+import { COLORS } from '@/engine';
 
 import { cardId } from '../cards';
 import { DRILL_THINK_MS } from '../constants';
 import type { Drill, Step } from '../types';
 
-// Your hand: a color match, a number match, the Wild, and the card you keep for BLITZ!.
 const A3 = cardId(3, 'a');
+// Your hand: a color match, the Wild, a number match, and the card you keep for BLITZ!.
 const A7 = cardId(7, 'a');
-const B5 = cardId(5, 'b');
 const WILD = cardId('wild', null);
-const D4 = cardId(4, 'd');
+const B6 = cardId(6, 'b');
+const D8 = cardId(8, 'd');
 // The card you draw: it matches nothing, so the turn passes.
 const D9 = cardId(9, 'd');
 // Nova's plays, in order, plus two she keeps.
 const A5 = cardId(5, 'a');
+const NOVA_WILD = cardId('wild', null, 1);
+const C6 = cardId(6, 'c');
 const B8 = cardId(8, 'b');
-const C2 = cardId(2, 'c');
-const C4 = cardId(4, 'c');
-const D6 = cardId(6, 'd');
+const D2 = cardId(2, 'd');
 const B1 = cardId(1, 'b');
 const A9 = cardId(9, 'a');
 
@@ -48,15 +55,21 @@ export const basics: Drill = {
       setup: {
         deal: {
           hands: [
-            [A7, B5, WILD, D4],
-            [A5, B8, C2, C4, D6, B1, A9],
+            [A7, WILD, B6, D8],
+            [A5, NOVA_WILD, C6, B8, D2, B1, A9],
           ],
           start: A3,
           drawTop: [D9],
           first: 0,
         },
         script: {
-          1: [{ play: [A5] }, { play: [B8] }, { play: [C2] }, { play: [C4] }, { play: [D6] }],
+          1: [
+            { play: [A5] },
+            { play: [NOVA_WILD], color: 'c' },
+            { play: [C6] },
+            { play: [B8] },
+            { play: [D2] },
+          ],
         },
         twists: {},
         thinkMs: DRILL_THINK_MS,
@@ -82,33 +95,37 @@ export const basics: Drill = {
         },
         novaPlays('nova-1'),
         {
-          id: 'number',
-          line: 'Same number works too, any color.',
-          target: `hand-card:${B5}`,
-          allow: { cards: [B5] },
-          goal: { type: 'cardsPlayed', where: yourPlay },
-          hold: false,
-          do: [{ tap: B5 }],
-        },
-        novaPlays('nova-2'),
-        {
           id: 'wild',
           line: 'Wilds go on anything. Then pick a color.',
           target: `hand-card:${WILD}`,
-          allow: { cards: [WILD], colors: ['c'], cancel: true },
+          allow: { cards: [WILD], colors: [...COLORS], cancel: true },
           goal: { type: 'cardsPlayed', where: yourPlay },
           hold: false,
-          do: [{ tap: WILD }, { color: 'c' }],
+          do: [{ tap: WILD }, { color: 'b' }],
         },
-        novaPlays('nova-3'),
+        novaPlays('nova-2'),
         {
           id: 'draw',
           line: 'Nothing matches? Tap the deck to draw.',
           target: 'draw-pile',
           allow: { draw: true },
-          goal: { type: 'cardDrawn', where: (e) => e.type === 'cardDrawn' && e.seat === 0 },
+          // Only your own draw counts, never a penalty.
+          goal: {
+            type: 'cardDrawn',
+            where: (e) => e.type === 'cardDrawn' && e.seat === 0 && e.reason === 'draw',
+          },
           hold: false,
           do: [{ draw: true }],
+        },
+        novaPlays('nova-3'),
+        {
+          id: 'number',
+          line: 'Same number works too, any color.',
+          target: `hand-card:${B6}`,
+          allow: { cards: [B6] },
+          goal: { type: 'cardsPlayed', where: yourPlay },
+          hold: false,
+          do: [{ tap: B6 }],
         },
         novaPlays('nova-4'),
         {
@@ -123,11 +140,11 @@ export const basics: Drill = {
         {
           id: 'second-last',
           line: 'Now play this one.',
-          target: `hand-card:${D4}`,
-          allow: { cards: [D4] },
+          target: `hand-card:${D8}`,
+          allow: { cards: [D8] },
           goal: { type: 'blitzCalled', where: (e) => e.type === 'blitzCalled' && e.seat === 0 },
           hold: false,
-          do: [{ tap: D4 }],
+          do: [{ tap: D8 }],
         },
         novaPlays('nova-5'),
         {
