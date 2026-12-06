@@ -47,12 +47,19 @@ export function TableBackground({
   theme,
   gridShimmer,
   edgeFlash,
+  width: boxWidth,
+  height: boxHeight,
 }: {
   theme: Theme;
   gridShimmer: boolean;
   edgeFlash?: SharedValue<number>;
+  /** A smaller box than the screen (the locker's mini table, spec 0015 AC-12). */
+  width?: number;
+  height?: number;
 }) {
-  const { width, height } = useWindowDimensions();
+  const screen = useWindowDimensions();
+  const width = boxWidth ?? screen.width;
+  const height = boxHeight ?? screen.height;
   const scale = useScale();
   const motion = useMotion();
   const grid = useMemo(() => gridPath(width, height, GRID_STEP * scale), [width, height, scale]);

@@ -267,27 +267,59 @@ export const jank = {
   badWindows: 3,
 } as const;
 
+export interface TableLook {
+  bg: string;
+  bgCenter: string;
+  grid: string;
+  vignette: string;
+}
+
+export interface CardBackLook {
+  body: string;
+  frame: string;
+  logo: string;
+}
+
+/** The active look: one card back and one table, composed by `composeTheme` (spec 0015). */
 export interface Theme {
-  table: { bg: string; bgCenter: string; grid: string; vignette: string };
-  cardBack: { body: string; frame: string; logo: string };
+  table: TableLook;
+  cardBack: CardBackLook;
 }
 
 /**
- * Swappable themes. `neonGrid` is the default. `galleryAlt` is the Design Gallery's
- * throwaway second theme that proves the theme seam (AC-12); it never ships to players.
+ * The card backs and tables you can equip (spec 0015 AC-14). `blitz` and `neonGrid` are the
+ * defaults, drawn in code. The six others hold placeholder colors taken from the concept sheet
+ * until their art lands (spec 0015 build plan task 6).
  */
-export const themes = {
-  neonGrid: {
-    table: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
-    cardBack: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
+export const looks = {
+  cardBack: {
+    blitz: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
+    circuit: { body: '#062530', frame: '#22e4ff', logo: '#22e4ff' },
+    afterglow: { body: '#1c0628', frame: '#ff2bd6', logo: '#ff2bd6' },
+    arcadeToken: { body: '#0b1306', frame: '#b6ff2e', logo: '#b6ff2e' },
   },
-  galleryAlt: {
-    table: { bg: '#04161a', bgCenter: '#0a2e33', grid: '#22e4ff1f', vignette: '#0000009e' },
-    cardBack: { body: '#061417', frame: '#5cffb0', logo: '#5cffb0' },
+  table: {
+    neonGrid: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
+    rooftop: { bg: '#0b0820', bgCenter: '#2e0a42', grid: '#ff2bd61f', vignette: '#0000008c' },
+    deepTide: { bg: '#020f14', bgCenter: '#07363f', grid: '#22e4ff1f', vignette: '#0000009e' },
+    copperLounge: { bg: '#120603', bgCenter: '#36180a', grid: '#ffb0201a', vignette: '#0000008c' },
   },
-} as const satisfies Record<string, Theme>;
+} as const satisfies {
+  cardBack: Record<string, CardBackLook>;
+  table: Record<string, TableLook>;
+};
 
-export type ThemeName = keyof typeof themes;
+export type CardBackLookId = keyof typeof looks.cardBack;
+export type TableLookId = keyof typeof looks.table;
+
+/**
+ * The Design Gallery's throwaway second look that proves the theme seam (spec 0003 AC-12). It
+ * never ships to players.
+ */
+export const galleryAlt = {
+  table: { bg: '#04161a', bgCenter: '#0a2e33', grid: '#22e4ff1f', vignette: '#0000009e' },
+  cardBack: { body: '#061417', frame: '#5cffb0', logo: '#5cffb0' },
+} as const satisfies Theme;
 
 /**
  * Player facing names. Every user visible color and action name comes from here (AC-15).
@@ -527,6 +559,31 @@ export const progressWords = {
   announceUnlock: 'Unlocked {name}.',
   locked: 'Level {l}',
   maxed: 'Everything unlocked. Your level keeps counting.',
+  /** The profile screen (AC-11, AC-12). */
+  profile: {
+    title: 'Profile',
+    back: 'Back',
+    sections: { level: 'Level', track: 'Unlock track', locker: 'Locker', stats: 'Stats' },
+    /** A track row's mark, never color alone: the word carries it. */
+    track: { got: 'Got', next: 'Next', later: 'Later' },
+    /** A track row's label: `{l}` level, `{mark}`, `{items}` the item names. */
+    trackRow: 'Level {l}, {mark}: {items}',
+    lockerRows: { cardBack: 'Card backs', table: 'Tables' },
+    previewing: 'Previewing',
+    /** The mini table's label: `{back}` and `{table}` are the previewed names. */
+    preview: 'Preview: {back} card back on the {table} table',
+    stats: {
+      matches: 'Matches',
+      wins: 'Wins',
+      winRate: 'Win rate',
+      bestChain: 'Best chain',
+      slams: 'Slams',
+      powersFired: 'Powers fired',
+      byCharacter: 'Wins by character',
+      none: 'None yet',
+      percent: '{n}%',
+    },
+  },
 } as const;
 
 /** Player facing names of the card backs and tables (spec 0015). Colors join in task 6. */
@@ -710,7 +767,8 @@ export const tokens = {
   motion,
   effects,
   jank,
-  themes,
+  looks,
+  galleryAlt,
   names,
   characters,
   powerWords,

@@ -248,7 +248,7 @@ spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in 
 - [ ] Build it: `/develop profile, XP & unlocks`
   - [x] Progression loop, plain: progression module, profile store, runner award with the saved pool, plain result XP and unlock cards, Home level badge, locked characters, dev reset (AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19)
   - [x] Tutorial reward: first run grant, the bar and the Glitch card on the last done card (AC-7)
-  - [ ] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14)
+  - [x] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14) · 2026-12-06: built and proven in Jest (`src/ui/profile/__tests__/profile.test.tsx`); `looks.cardBack` and `looks.table` replace `themes`, with placeholder colors from the concept sheet for the six new items (tokens, DESIGN.md, drift and contrast tests updated now). The iPhone check in Expo Go is yours
   - [ ] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15)
   - [ ] Feel and proof: animated reveal, cues and haptic, Reduce Motion, curve simulation, Deep Tide perf run, Maestro flow, Impeccable critique (AC-8, AC-9, AC-16, AC-17, AC-20)
 - [ ] Verify it: `/check verify profile, XP & unlocks`

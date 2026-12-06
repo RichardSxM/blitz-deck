@@ -5,6 +5,7 @@ import { useMatchRunner } from '@/match/useMatchRunner';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
 import { MatchScreen } from '@/ui/match/MatchScreen';
 import { goHome } from '@/ui/navigation';
+import { EquippedTableProvider } from '@/ui/progress/EquippedLook';
 import { useMusicScene } from '@/ui/useMusicScene';
 
 /**
@@ -27,7 +28,11 @@ export default function MatchRoute() {
 
   if (!runner) return null;
   const key = `${seats}:${difficulty}:${mode}:${character}:${String(seed)}`;
-  return <MatchScreen key={key} runner={runner} onHome={goHome} />;
+  return (
+    <EquippedTableProvider>
+      <MatchScreen key={key} runner={runner} onHome={goHome} />
+    </EquippedTableProvider>
+  );
 }
 
 /** A render crash on `/match` shows the same glitch panel (spec 0004, AC-14). */

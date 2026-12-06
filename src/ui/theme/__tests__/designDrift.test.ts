@@ -3,7 +3,17 @@
 // radius and spacing drift. Change `tokens.ts` and `docs/DESIGN.md` in the same commit.
 import { parse } from 'yaml';
 
-import { color, neutral, radius, space, themes, toggle, tutorial, type } from '../tokens';
+import {
+  color,
+  galleryAlt,
+  looks,
+  neutral,
+  radius,
+  space,
+  toggle,
+  tutorial,
+  type,
+} from '../tokens';
 
 // Node types are kept out of the app typecheck (they change timer types), so this test
 // declares the two Node pieces it uses locally.
@@ -52,7 +62,8 @@ function tokenColors(): Map<string, string> {
       prism: color.prism,
       bomb: color.bomb,
       ui: color.ui,
-      theme: themes,
+      looks,
+      galleryAlt,
       neutral,
       tutorial,
       toggle,

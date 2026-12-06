@@ -10,7 +10,8 @@ import { glowSpriteStore } from '@/render/effects/glowStore';
 import { startAudio } from '@/services/audio';
 import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
-import { ThemeProvider, themes, useStore } from '@/ui/theme';
+import { EquippedBackProvider } from '@/ui/progress/EquippedLook';
+import { looks, useStore } from '@/ui/theme';
 import { useAppFonts } from '@/ui/theme/fonts';
 
 initSentry();
@@ -20,7 +21,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** The splash never waits longer than this, even if fonts hang (AC-11). */
 const SPLASH_MAX_MS = 3000;
-const BACKGROUND = themes.neonGrid.table.bg;
+const BACKGROUND = looks.table.neonGrid.bg;
 
 function RootLayout() {
   const fonts = useAppFonts();
@@ -51,7 +52,8 @@ function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <ThemeProvider>
+      {/* Spec 0015 AC-14: the equipped card back everywhere, on the Neon Grid table. */}
+      <EquippedBackProvider>
         <StatusBar style="light" />
         <Stack
           screenOptions={{
@@ -87,7 +89,7 @@ function RootLayout() {
             }}
           />
         </Stack>
-      </ThemeProvider>
+      </EquippedBackProvider>
     </GestureHandlerRootView>
   );
 }

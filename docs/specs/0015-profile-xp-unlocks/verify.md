@@ -1,5 +1,5 @@
 # Verify: Profile, XP and unlocks · spec 0015 · updated 2026-12-06
-_Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the plain progression loop) and 2 (the tutorial reward) so far; later milestones add their steps here._
+_Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the plain progression loop), 2 (the tutorial reward) and 3 (the profile screen and locker) so far; later milestones add their steps here._
 
 ## UI / manual
 - [ ] Fresh install (or Home dev tools → **Reset profile**) → the Home badge (top left) shows `1`, no NEW dot; VoiceOver reads "Level 1, 0 of 40 XP to the next level, open profile" → AC-10, AC-19
@@ -19,6 +19,15 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] Skip the tutorial from a fresh profile → no XP, the badge stays at `1` → AC-7
 - [ ] Replay the bomb drill from the drill list after a first run → no XP block on its end, XP unchanged → AC-7
 - [ ] Run the first run again after it was rewarded (the design gallery's **Reset tutorial** only, profile kept) → the last done card shows no XP block and XP stays the same → AC-7
+- [ ] Tap the Home level badge → `/profile` fades in: Level (big ring badge with your level, the XP bar, "N XP to level L + 1"), Unlock track, Locker, Stats, top to bottom; the back button returns Home → AC-11
+- [ ] At level 3, the track shows levels 1 to 3 as "Got", level 4 as "Next" (outlined) with "Rooftop", 5 to 9 as "Later" with their item names; VoiceOver reads a row as "Level 4, Next: Rooftop" → AC-11
+- [ ] Reach level 9 or more (dev tools, or play) → every track row reads "Got" and "Everything unlocked. Your level keeps counting." shows under it → AC-11
+- [ ] With 0 matches, Win rate reads "None yet"; after 3 matches with 1 win it reads "33%"; Wins by character lists Frostbyte, Ember, Glitch and Aegis, locked ones too → AC-11
+- [ ] In the locker at level 1, Equip reads "Equipped" and is disabled; Circuit, Afterglow, Arcade Token, Rooftop, Deep Tide and Copper Lounge are dimmed with a lock and their level, and tapping them changes nothing → AC-12
+- [ ] Own Circuit and Rooftop (level 4) → tap Circuit, then Rooftop → the mini table turns Rooftop with a fan of Circuit backs and one face card; Equip lights up; tap it → it reads "Equipped" again and both tiles show "Equipped" → AC-12
+- [ ] Right after unlocking a back or table, its tile shows NEW; leave `/profile` and open it again → the NEW is gone, and a NEW character is still NEW in the picker → AC-12
+- [ ] With Circuit and Rooftop equipped → Home's card backs and the result panel's brand badges use Circuit, Home stays Neon Grid; a match and a tutorial drill play on Rooftop with Circuit backs; Settings, the picker and Profile stay Neon Grid → AC-14
+- [ ] Equip BLITZ! and Neon Grid again → the match table and card backs look exactly as before this feature → AC-14
 
 ## Value sourcing
 - [ ] Your place, rivals beaten and win come from `matchOver.result` at seat 0: finish 2nd with a tie for 3rd → Place is 20 per rival strictly below you → AC-3
@@ -29,12 +38,18 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] The owned pool comes from `profile.owned` at each session start and travels in `setup.pool`: a replay after later unlocks deals the same characters → AC-13
 - [ ] Badge ring and "N XP to level L + 1" come from `progressOf(profile.xp)`; NEW dot from `fresh.length > 0` → AC-10
 - [ ] The tutorial grant comes only from the director's `onFirstRunComplete` (first runs, last drill), guarded by `tutorialRewarded`; the done card reads `coachStore.tutorialAward`: finish an earlier drill, a replay or a skip → no grant → AC-7
+- [ ] Profile level, ring and "N XP to level L + 1" come from `progressOf(profile.xp)`: set XP to 150 → level 3, "130 XP to level 4" → AC-11
+- [ ] Win rate comes from `stats.wins / stats.matches`, whole percent, halves up: 5 of 8 → "63%" → AC-11
+- [ ] A locked tile's "Level N" comes from `unlockLevel(id)`: Deep Tide reads "Level 7", Copper Lounge "Level 9" → AC-12
+- [ ] The card back everywhere comes from `equipped.cardBack` → `looks.cardBack[id]`; the match and tutorial table from `equipped.table` → `looks.table[id]`, and only there → AC-14
 
 ## Commands
 - [ ] `npx jest src/match/__tests__/progression.test.ts src/stores/__tests__/profileStore.test.ts src/match/__tests__/runnerProfile.test.ts src/ui/home/__tests__/progress.test.tsx` → all pass → AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19
 - [ ] `npx jest src/match/tutorial/__tests__/reward.test.ts src/ui/tutorial/__tests__/coach.test.tsx` → all pass → AC-7
+- [ ] `npx jest src/ui/profile src/ui/theme src/ui/__tests__/PanelIconBadge.test.tsx` → all pass → AC-11, AC-12, AC-14 (and the drift and contrast tests for the new looks)
 - [ ] `pnpm check` → clean
 
 ## Acceptance-criteria coverage
 - AC-1 store round trip, sanitize, storage fault (Jest) plus the device relaunch step · AC-2 curve tests · AC-3 matchXp tests and the match steps · AC-4 runner guard tests and the leave early and drill steps · AC-5 award tests · AC-6 track tests and the two level step · AC-8 (plain) result panel tests and steps · AC-10 badge tests and steps · AC-13 picker, Home and runner pool tests and steps · AC-18 breadcrumb test and step · AC-19 dev reset test and step · AC-7 director hook, wiring and done card tests plus the first run, skip and replay steps
-- Later milestones: AC-9, AC-11 (full), AC-12, AC-14 to AC-17, AC-20
+- AC-11 profile screen tests and the profile steps · AC-12 locker tests (preview, equip, locked, NEW on close) and the locker steps · AC-14 (colors and placement) provider tests and the looks steps
+- Later milestones: AC-9, AC-14 (art images), AC-15 to AC-17, AC-20
