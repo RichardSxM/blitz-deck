@@ -119,6 +119,7 @@ describe('result line (AC-17)', () => {
     turnCount: 20,
     reason: 'out',
     youWon: true,
+    award: null,
   };
 
   it('shows Slams in Blitz and nothing in Classic', async () => {

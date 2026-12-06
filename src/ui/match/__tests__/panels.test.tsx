@@ -76,6 +76,7 @@ function summary(over: Partial<ResultSummary> = {}): ResultSummary {
     turnCount: 37,
     reason: 'out',
     youWon: false,
+    award: null,
     ...over,
   };
 }

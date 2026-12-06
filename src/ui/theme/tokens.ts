@@ -492,6 +492,60 @@ export const powerWords = {
 };
 
 /**
+ * Progression words (spec 0015 AC-8, AC-10 to AC-13). `{n}`, `{l}`, `{m}` are numbers, `{name}`
+ * an item's name. Item names live in `looks` (the card backs and tables) and `characters`.
+ */
+export const progressWords = {
+  lines: {
+    finished: 'Finished',
+    place: 'Place',
+    win: 'Win',
+    chains: 'Chains',
+    slams: 'Slams',
+    powers: 'Powers',
+  },
+  /** The multiplier line, Normal and Hard only: `{difficulty}` and `{x}` (1.25, 1.5). */
+  multiplier: '{difficulty} ×{x}',
+  total: '+{n} XP',
+  xp: '{n} XP',
+  level: 'Level {l}',
+  levelUp: 'Level {l}!',
+  toNext: '{n} XP to level {l}',
+  unlocked: 'Unlocked',
+  kinds: { character: 'Character', cardBack: 'Card back', table: 'Table' },
+  equip: 'Equip',
+  equipped: 'Equipped',
+  use: 'Use {name}',
+  inUse: 'Playing as {name}',
+  next: 'Next',
+  fresh: 'NEW',
+  /** The Home badge (AC-10): `{l}` level, `{n}` XP into it, `{m}` XP it needs. */
+  badge: 'Level {l}, {n} of {m} XP to the next level, open profile',
+  badgeFresh: 'new unlocks',
+  /** One screen reader announcement per reveal (AC-8). */
+  announce: 'Plus {n} XP. Level {l}.',
+  announceUnlock: 'Unlocked {name}.',
+  locked: 'Level {l}',
+  maxed: 'Everything unlocked. Your level keeps counting.',
+} as const;
+
+/** Player facing names of the card backs and tables (spec 0015). Colors join in task 6. */
+export const lookNames = {
+  cardBack: {
+    blitz: 'BLITZ!',
+    circuit: 'Circuit',
+    afterglow: 'Afterglow',
+    arcadeToken: 'Arcade Token',
+  },
+  table: {
+    neonGrid: 'Neon Grid',
+    rooftop: 'Rooftop',
+    deepTide: 'Deep Tide',
+    copperLounge: 'Copper Lounge',
+  },
+} as const;
+
+/**
  * Power feel timings (spec 0008 AC-14, AC-16). The cut in and the landing effect share the
  * `powerFired` budget (1000 ms); the bounce owns `penaltyBounced` (600 ms).
  */
@@ -660,6 +714,8 @@ export const tokens = {
   names,
   characters,
   powerWords,
+  progressWords,
+  lookNames,
   powerFx,
   slamWords,
   slamFx,

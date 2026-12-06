@@ -11,6 +11,8 @@ import { addBreadcrumb, reportMatchError } from '@/services/sentry';
 import { calibrateUiClock } from '@/services/uiClock';
 import { isProduction } from '@/services/variant';
 import { initialMatchState, matchStore } from '@/stores/matchStore';
+import { profileStore } from '@/stores/profileStore';
+import { setupStore } from '@/stores/setupStore';
 
 import type { Difficulty } from '@/bots/types';
 
@@ -49,6 +51,13 @@ export function useMatchRunner(
       allowPeek: !isProduction,
       calibrateClock: calibrateUiClock,
       screenReaderOn,
+      // Spec 0015 AC-3, AC-13: the owned pool at each session start and the award at matchOver.
+      profile: {
+        owned: () => profileStore.getState().owned,
+        awardMatch: (input) => profileStore.getState().awardMatch(input),
+      },
+      // Spec 0015 AC-8: an unlock card's Use plays from the very next Rematch.
+      currentPick: () => setupStore.getState().character,
     });
     holder.setState({ runner: created });
     return () => {

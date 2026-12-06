@@ -180,6 +180,7 @@ describe('the result line (AC-14)', () => {
     turnCount: 9,
     reason: 'out',
     youWon: true,
+    award: null,
   });
 
   it.each([

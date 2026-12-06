@@ -10,8 +10,10 @@ import {
   type MatchErrorContext,
   type MatchRunner,
   type MatchSetup,
+  type RunnerProfile,
   type ShakeTarget,
 } from '../../runner';
+import type { CharacterPick } from '../../params';
 
 interface Pending {
   id: number;
@@ -80,7 +82,13 @@ export interface Harness {
 
 export function makeHarness(
   setup: Partial<MatchSetup> = {},
-  opts: { allowPeek?: boolean; seeds?: number[]; screenReaderOn?: () => boolean } = {},
+  opts: {
+    allowPeek?: boolean;
+    seeds?: number[];
+    screenReaderOn?: () => boolean;
+    profile?: RunnerProfile;
+    currentPick?: () => CharacterPick;
+  } = {},
 ): Harness {
   const sched = new FakeScheduler();
   const store = createMatchStore();
@@ -99,6 +107,8 @@ export function makeHarness(
       breadcrumb: (message, data) => crumbs.push({ message, data }),
       allowPeek: opts.allowPeek ?? false,
       ...(opts.screenReaderOn && { screenReaderOn: opts.screenReaderOn }),
+      ...(opts.profile && { profile: opts.profile }),
+      ...(opts.currentPick && { currentPick: opts.currentPick }),
     },
   );
   const batches: EventBatch[] = [];

@@ -10,3 +10,5 @@ android/
 
 # Prose is written by hand (and by the workflow skills); Prettier would reflow it.
 *.md
+# Spec reference pages (e.g. spec 0015's locked art concepts) are docs, not code.
+docs/**/*.html

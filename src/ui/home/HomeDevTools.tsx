@@ -1,12 +1,14 @@
 /**
  * Dev tools below Play on home (spec 0006, AC-8). Only rendered outside the production
- * variant: the design gallery, the render spike and the two Sentry checks.
+ * variant: the design gallery, the render spike, the two Sentry checks, and Reset profile
+ * (spec 0015 AC-19), which restores the default profile record.
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { sendTestError, sentryEnabled, throwTestCrash } from '@/services/sentry';
+import { profileStore } from '@/stores/profileStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
 import { color, space, useScale } from '@/ui/theme';
@@ -46,6 +48,15 @@ export function HomeDevTools() {
               ? `Sent test error ${id ?? ''}`
               : 'Sentry is off in dev mode (use a preview build)',
           );
+        }}
+      />
+      <Button
+        variant="secondary"
+        label="Reset profile"
+        testID="dev-reset-profile"
+        onPress={() => {
+          profileStore.getState().resetForDev();
+          setStatus('Profile reset to level 1');
         }}
       />
       <Button

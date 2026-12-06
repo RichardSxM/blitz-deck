@@ -5,6 +5,7 @@
  * the route. In
  * non production variants the dev tools sit below Play inside a ScrollView, so the setup and
  * Play still fill the first screen (AC-1, AC-8). Navigation stays in the route (`onPlay`).
+ * Spec 0015: the level badge sits top left, and a locked saved pick shows and plays as Random.
  */
 import { useState, type ReactNode } from 'react';
 import {
@@ -19,7 +20,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
+import { playablePick } from '@/match/progression';
 import { isProduction } from '@/services/variant';
+import { useProfile } from '@/stores/profileStore';
 import {
   useSetupStore,
   type CharacterPick,
@@ -38,6 +41,7 @@ import { color, size, space, type as typeTokens, useScale, useTheme } from '@/ui
 import { CharacterTile, characterHint } from './CharacterTile';
 import { HomeDevTools } from './HomeDevTools';
 import { HomeHero } from './HomeHero';
+import { LevelBadge } from './LevelBadge';
 
 export { resetIntroForTests } from './HomeHero';
 
@@ -76,6 +80,8 @@ export interface HomeScreenProps {
   onHowToPlay?: () => void;
   /** Opens the `/settings` sheet (spec 0014 AC-1). */
   onOpenSettings?: () => void;
+  /** Opens `/profile` from the level badge (spec 0015 AC-10). */
+  onOpenProfile?: () => void;
 }
 
 const NOOP = () => undefined;
@@ -85,6 +91,7 @@ export function HomeScreen({
   onPickCharacter = NOOP,
   onHowToPlay = NOOP,
   onOpenSettings = NOOP,
+  onOpenProfile = NOOP,
 }: HomeScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
@@ -119,6 +126,11 @@ export function HomeScreen({
           </ScrollView>
         )}
       </SafeAreaView>
+      {/* Spec 0015 AC-10: the level badge mirrors the gear, top left inside the safe area. */}
+      <LevelBadge
+        onPress={onOpenProfile}
+        style={{ top: insets.top + space[2] * scale, left: insets.left + space[2] * scale }}
+      />
       {/* Spec 0014 AC-1: over the hero's empty top right corner, inside the safe area. */}
       <SettingsGear
         onPress={onOpenSettings}
@@ -166,12 +178,15 @@ function FirstScreen({
   onPlay,
   onPickCharacter,
   onHowToPlay,
-}: Required<Omit<HomeScreenProps, 'onOpenSettings'>>) {
+}: Required<Omit<HomeScreenProps, 'onOpenSettings' | 'onOpenProfile'>>) {
   const scale = useScale();
   const mode = useSetupStore((s) => s.mode);
   const rivals = useSetupStore((s) => s.rivals);
   const difficulty = useSetupStore((s) => s.difficulty);
-  const character = useSetupStore((s) => s.character);
+  // Spec 0015 AC-13: a saved pick you do not own shows and plays as Random.
+  const saved = useSetupStore((s) => s.character);
+  const owned = useProfile((s) => s.owned);
+  const character = playablePick(saved, owned);
   const blitz = mode === 'blitz';
   const setMode = useSetupStore((s) => s.setMode);
   const setRivals = useSetupStore((s) => s.setRivals);
