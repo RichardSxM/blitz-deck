@@ -53,6 +53,15 @@ export function screenReaderOn(): boolean {
   return enabled;
 }
 
+/**
+ * Speaks `text` through the screen reader when one is on (spec 0013 AC-16). Does nothing
+ * otherwise, so callers never check first.
+ */
+export function announce(text: string): void {
+  if (!enabled || text.length === 0) return;
+  AccessibilityInfo.announceForAccessibility(text);
+}
+
 /** Settles once the first answer (or a change) has arrived, or the native call failed. */
 export function screenReaderKnown(): Promise<void> {
   return knownPromise;

@@ -1,0 +1,35 @@
+# Marks the tutorial done before a flow that is about the match (spec 0013 AC-20). Taps Play; if
+# the tutorial opens, Skip and confirm. Then relaunches without clearing state: the progress
+# record (MMKV) stays `done`, while the setup chips (memory only) are back on their cold launch
+# defaults, so the calling flow runs exactly as before. Works whether or not the flow cleared
+# state: with the tutorial already done, Play opened a match, which the relaunch drops.
+#
+# Run it right after the calling flow's own launchApp:
+#   - runFlow: subflows/skip-tutorial.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+---
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 10000
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: tutorial-skip
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: tutorial-skip
+    commands:
+      - tapOn:
+          id: tutorial-skip
+      - tapOn:
+          id: skip-confirm
+      - extendedWaitUntil:
+          visible:
+            id: match-screen
+          timeout: 5000
+- launchApp

@@ -3,13 +3,15 @@ import { useCallback, useRef } from 'react';
 
 import { reportError } from '@/services/sentry';
 import type { CharacterPick, Difficulty, MatchMode } from '@/stores/setupStore';
+import { tutorialStore } from '@/stores/tutorialStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
 import { useMusicScene } from '@/ui/useMusicScene';
 
 /**
  * `/` (spec 0006): the home screen. Play pushes `/match` with the lit setup and no seed (the
  * runner draws it). A tap burst pushes once: the guard reopens only when home regains focus,
- * or at once if the push throws (AC-6).
+ * or at once if the push throws (AC-6). Until the tutorial is done (finished or skipped), Play
+ * opens `/tutorial` instead (spec 0013 AC-11).
  */
 export default function Home() {
   const pressed = useRef(false);
@@ -27,6 +29,10 @@ export default function Home() {
       if (pressed.current) return;
       pressed.current = true;
       try {
+        if (tutorialStore.getState().status !== 'done') {
+          router.push('/tutorial');
+          return;
+        }
         router.push({
           pathname: '/match',
           params: { seats: String(seats), difficulty, mode, character },

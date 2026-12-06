@@ -1,0 +1,69 @@
+// The Basics drill end to end, headless (spec 0013 AC-4, AC-5, AC-6, AC-12): every step shows
+// and completes from its scripted input, the drill ends on the done card, and the gate blocks
+// what the step does not allow.
+
+import { basics } from '../drills/basics';
+import { makeHeadless, playDrill, perform } from './support/headless';
+
+describe('basics drill (spec 0013)', () => {
+  it('plays every step to the drill done card', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(h.reports).toEqual([]);
+    expect(h.crumbs.filter((c) => c.message === 'script ran out')).toEqual([]);
+    expect(h.shownSteps).toEqual(basics.scenes[0]?.steps.map((s) => `basics/0/${s.id}`));
+    expect(h.coach.getState()).toMatchObject({ panel: 'drillDone', lastDrill: true });
+    expect(h.progress).toEqual(['start:basics', 'finish:basics']);
+    expect(h.match.getState().status).toBe('over');
+    expect(h.match.getState().result?.youWon).toBe(true);
+  });
+
+  it('blocks an input the step does not allow, with a nudge and no move', () => {
+    const h = makeHeadless([basics]);
+    h.director.start('basics');
+    while (h.coach.getState().stepId !== 'intro') h.sched.advance(10);
+    perform(h, { next: true });
+    while (h.coach.getState().stepId !== 'color') h.sched.advance(10);
+    const hand = h.match.getState().view?.hand;
+    // The Wild is playable too, but this step only allows the color match.
+    const wild = basics.scenes[0]?.setup.deal.hands[0]?.[2] as number;
+    perform(h, { tap: wild });
+    expect(h.match.getState().view?.hand).toEqual(hand);
+    expect(h.coach.getState().nudge).toBe('Not that one. Try the glowing one.');
+    perform(h, { draw: true });
+    expect(h.match.getState().view?.hand).toEqual(hand);
+    expect(h.coach.getState().nudgeKey).toBe(2);
+  });
+
+  it('ignores inputs before the intro is dismissed', () => {
+    const h = makeHeadless([basics]);
+    h.director.start('basics');
+    while (h.coach.getState().stepId !== 'intro') h.sched.advance(10);
+    const a7 = basics.scenes[0]?.setup.deal.hands[0]?.[0] as number;
+    perform(h, { tap: a7 });
+    expect(h.match.getState().view?.hand).toContain(a7);
+  });
+
+  it('a replay never writes progress and ends back at the list', () => {
+    const h = makeHeadless([basics], { mode: 'replay' });
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(h.progress).toEqual([]);
+    expect(h.ends).toEqual(['replayDone']);
+  });
+
+  it('skip holds, and confirming ends skipped', () => {
+    const h = makeHeadless([basics]);
+    h.director.start('basics');
+    h.sched.advance(2000);
+    h.director.skip();
+    expect(h.coach.getState().panel).toBe('skipConfirm');
+    expect(h.match.getState().onHold).toBe(true);
+    h.director.cancelSkip();
+    expect(h.coach.getState().panel).toBe('none');
+    expect(h.match.getState().onHold).toBe(false);
+    h.director.skip();
+    h.director.confirmSkip();
+    expect(h.progress).toEqual(['start:basics', 'skip']);
+    expect(h.ends).toEqual(['skipped']);
+  });
+});

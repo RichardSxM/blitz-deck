@@ -16,6 +16,7 @@ import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { effectsTier, JankMonitor, type JankStats } from '@/render/effects/tier';
 import type { Difficulty } from '@/stores/setupStore';
+import { tutorialStore, useTutorialProgress } from '@/stores/tutorialStore';
 import { Badge } from '@/ui/Badge';
 import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
@@ -226,6 +227,25 @@ function PrismChosenRow() {
   );
 }
 
+/**
+ * Spec 0013 AC-10: dev only. Sets the tutorial back to `new`, so the next Play opens it again
+ * (on a dev build, where the record survives a reload).
+ */
+function TutorialReset() {
+  const status = useTutorialProgress((s) => s.status);
+  return (
+    <>
+      <Caption>{`Tutorial: ${status}`}</Caption>
+      <Button
+        variant="secondary"
+        label="Reset tutorial"
+        testID="dev-reset-tutorial"
+        onPress={() => tutorialStore.getState().reset()}
+      />
+    </>
+  );
+}
+
 function Controls() {
   const [presses, setPresses] = useState(0);
   const [meter, setMeter] = useState(3);
@@ -431,6 +451,10 @@ function GalleryBody({
 
           <Panel title="Audio" testID="gallery-panel-audio">
             <AudioPanel />
+          </Panel>
+
+          <Panel title="Tutorial" testID="gallery-panel-tutorial">
+            <TutorialReset />
           </Panel>
 
           <Panel title="Players" testID="gallery-panel-players">

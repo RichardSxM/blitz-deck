@@ -5,7 +5,7 @@
  * effects run first). `JankMonitor` always runs (it drives the effects tier); its readout feeds
  * the pause overlay outside production.
  */
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -153,7 +153,19 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   );
 }
 
-export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: () => void }) {
+export interface MatchScreenProps {
+  runner: MatchRunner;
+  onHome: () => void;
+  /**
+   * Spec 0013 AC-12: a tutorial drill's end never shows the result panel or the win burst (the
+   * drill done card shows instead).
+   */
+  hideResult?: boolean;
+  /** Extra layers over the table (the tutorial's bubble and panels), inside the design space. */
+  children?: ReactNode;
+}
+
+export function MatchScreen({ runner, onHome, hideResult = false, children }: MatchScreenProps) {
   const scale = useScale();
   const theme = useTheme();
   const fx = useEffects();
@@ -199,10 +211,11 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           {/* Spec 0011 AC-10, AC-14: above the chips, so the token lands on them. */}
           <BombFlight runner={runner} />
           <BombBlast runner={runner} shake={shake} />
-          <MatchEnd />
+          {!hideResult && <MatchEnd />}
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
-          <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />
+          {!hideResult && <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />}
+          {children}
           <PauseOverlay runner={runner} onQuit={onHome} />
           <ErrorPanel onNewMatch={() => runner.restart()} onHome={onHome} />
         </Animated.View>

@@ -5,6 +5,7 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 
 import Home from '@/app/index';
 import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { tutorialStore } from '@/stores/tutorialStore';
 
 const mockPush = jest.fn();
 const mockFocus: { current: (() => void) | null } = { current: null };
@@ -39,9 +40,36 @@ jest.mock('@/services/sentry', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   setupStore.setState(initialSetupState);
+  // Spec 0013 AC-20: these tests are about the match; the tutorial is already done.
+  tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'finished' });
 });
 
 describe('Home route', () => {
+  it.each([
+    ['new', null],
+    ['inProgress', 'basics'],
+  ] as const)(
+    'opens the tutorial from Play while it is %s (spec 0013 AC-11)',
+    async (status, next) => {
+      tutorialStore.setState({ status, nextDrill: next, outcome: null });
+      await render(<Home />);
+
+      await userEvent.setup().press(screen.getByTestId('play-button'));
+
+      expect(mockPush).toHaveBeenCalledWith('/tutorial');
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('opens the match from Play once the tutorial was skipped (spec 0013 AC-11)', async () => {
+    tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'skipped' });
+    await render(<Home />);
+
+    await userEvent.setup().press(screen.getByTestId('play-button'));
+
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/match' }));
+  });
+
   it('opens a 4 seat Normal table from Play on a cold launch', async () => {
     await render(<Home />);
 

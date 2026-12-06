@@ -62,6 +62,8 @@ function RootLayout() {
         >
           {/* The match table: no swipe back mid match (spec 0004, AC-12). */}
           <Stack.Screen name="match" options={{ gestureEnabled: false }} />
+          {/* The tutorial plays on the same table (spec 0013): no swipe back either. */}
+          <Stack.Screen name="tutorial" options={{ gestureEnabled: false }} />
           {/* The character picker (spec 0008 AC-10). */}
           <Stack.Screen
             name="characters"
