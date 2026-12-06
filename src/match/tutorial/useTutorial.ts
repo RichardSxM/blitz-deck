@@ -15,6 +15,7 @@ import { calibrateUiClock } from '@/services/uiClock';
 import { isProduction } from '@/services/variant';
 import { coachStore, type CoachMode } from '@/stores/coachStore';
 import { matchStore } from '@/stores/matchStore';
+import { profileStore } from '@/stores/profileStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 
 import { createMatchRunner, type MatchRunner } from '../runner';
@@ -36,6 +37,14 @@ export interface TutorialHandle {
  */
 export function isYourAction(step: Step): boolean {
   return step.goal !== 'next' && step.do.length > 0;
+}
+
+/**
+ * Spec 0015 AC-7: the first run's 40 XP, once (`awardTutorial` is null when already rewarded).
+ * The last done card renders the kept result from the coach store.
+ */
+export function rewardFirstRun(): void {
+  coachStore.setState({ tutorialAward: profileStore.getState().awardTutorial() });
 }
 
 /**
@@ -89,6 +98,7 @@ export function useTutorial(
           haptic('light');
         }
       },
+      onFirstRunComplete: rewardFirstRun,
     });
     holder.setState({ director });
     const start = DRILLS.some((d) => d.id === drill) ? drill : (DRILLS[0]?.id ?? 'basics');

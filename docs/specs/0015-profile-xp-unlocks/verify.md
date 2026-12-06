@@ -1,5 +1,5 @@
 # Verify: Profile, XP and unlocks · spec 0015 · updated 2026-12-06
-_Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestone 1 (the plain progression loop) so far; later milestones add their steps here._
+_Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the plain progression loop) and 2 (the tutorial reward) so far; later milestones add their steps here._
 
 ## UI / manual
 - [ ] Fresh install (or Home dev tools → **Reset profile**) → the Home badge (top left) shows `1`, no NEW dot; VoiceOver reads "Level 1, 0 of 40 XP to the next level, open profile" → AC-10, AC-19
@@ -14,6 +14,11 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] Finish a tutorial drill → no XP block on any drill result → AC-4
 - [ ] Kill and relaunch the app on a dev build → level, owned items and equipped look are the same → AC-1
 - [ ] After a match, Sentry shows one `profile` breadcrumb with total, levelBefore, levelAfter, unlocked → AC-18
+- [ ] On a fresh install (or Home dev tools → **Reset profile**, then the design gallery's **Reset tutorial**), play the first run through the bomb drill → the last done card ("You're ready. Let's play for real!") shows **+40 XP**, "Level 2!", the bar at "Level 2" and "100 XP to level 3", and the Glitch card with **Use Glitch** above Next → AC-7
+- [ ] On that card tap **Use Glitch**, then Next → the first real match deals you Glitch; back on Home the badge reads `2` with no NEW dot (the card already showed Glitch) → AC-7
+- [ ] Skip the tutorial from a fresh profile → no XP, the badge stays at `1` → AC-7
+- [ ] Replay the bomb drill from the drill list after a first run → no XP block on its end, XP unchanged → AC-7
+- [ ] Run the first run again after it was rewarded (the design gallery's **Reset tutorial** only, profile kept) → the last done card shows no XP block and XP stays the same → AC-7
 
 ## Value sourcing
 - [ ] Your place, rivals beaten and win come from `matchOver.result` at seat 0: finish 2nd with a tie for 3rd → Place is 20 per rival strictly below you → AC-3
@@ -23,11 +28,13 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] Unlocks come from `unlocksBetween(levelOf(before), levelOf(after))` → AC-6
 - [ ] The owned pool comes from `profile.owned` at each session start and travels in `setup.pool`: a replay after later unlocks deals the same characters → AC-13
 - [ ] Badge ring and "N XP to level L + 1" come from `progressOf(profile.xp)`; NEW dot from `fresh.length > 0` → AC-10
+- [ ] The tutorial grant comes only from the director's `onFirstRunComplete` (first runs, last drill), guarded by `tutorialRewarded`; the done card reads `coachStore.tutorialAward`: finish an earlier drill, a replay or a skip → no grant → AC-7
 
 ## Commands
 - [ ] `npx jest src/match/__tests__/progression.test.ts src/stores/__tests__/profileStore.test.ts src/match/__tests__/runnerProfile.test.ts src/ui/home/__tests__/progress.test.tsx` → all pass → AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19
+- [ ] `npx jest src/match/tutorial/__tests__/reward.test.ts src/ui/tutorial/__tests__/coach.test.tsx` → all pass → AC-7
 - [ ] `pnpm check` → clean
 
 ## Acceptance-criteria coverage
-- AC-1 store round trip, sanitize, storage fault (Jest) plus the device relaunch step · AC-2 curve tests · AC-3 matchXp tests and the match steps · AC-4 runner guard tests and the leave early and drill steps · AC-5 award tests · AC-6 track tests and the two level step · AC-8 (plain) result panel tests and steps · AC-10 badge tests and steps · AC-13 picker, Home and runner pool tests and steps · AC-18 breadcrumb test and step · AC-19 dev reset test and step
-- Later milestones: AC-7, AC-9, AC-11 (full), AC-12, AC-14 to AC-17, AC-20
+- AC-1 store round trip, sanitize, storage fault (Jest) plus the device relaunch step · AC-2 curve tests · AC-3 matchXp tests and the match steps · AC-4 runner guard tests and the leave early and drill steps · AC-5 award tests · AC-6 track tests and the two level step · AC-8 (plain) result panel tests and steps · AC-10 badge tests and steps · AC-13 picker, Home and runner pool tests and steps · AC-18 breadcrumb test and step · AC-19 dev reset test and step · AC-7 director hook, wiring and done card tests plus the first run, skip and replay steps
+- Later milestones: AC-9, AC-11 (full), AC-12, AC-14 to AC-17, AC-20

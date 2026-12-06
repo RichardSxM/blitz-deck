@@ -47,6 +47,12 @@ export interface DirectorDeps {
   breadcrumb?(message: string, data: Record<string, unknown>): void;
   /** A step's goal was met (the `tutorial.step` cue, AC-17). */
   onStepDone?(step: Step): void;
+  /**
+   * Spec 0015 AC-7: a first run finished its last drill. Called once, after that drill's
+   * `finishDrill` and before its done card opens, so the card shows the reward at once. Replays
+   * and skips never reach it.
+   */
+  onFirstRunComplete?(): void;
 }
 
 export interface Director {
@@ -91,6 +97,8 @@ export function createDirector(deps: DirectorDeps): Director {
   let disposed = false;
   /** `onEnd` already ran: a second Next on the last done card, or a late leave, does nothing. */
   let ended = false;
+  /** `onFirstRunComplete` already ran. */
+  let completed = false;
 
   const scene = (): Scene | null => drill?.scenes[sceneIndex] ?? null;
   const step = (): Step | null => scene()?.steps[stepIndex] ?? null;
@@ -338,6 +346,10 @@ export function createDirector(deps: DirectorDeps): Director {
     }
     deps.progress?.finishDrill(d.id);
     const next = nextDrillOf(d.id);
+    if (next === null && deps.mode === 'first' && !completed) {
+      completed = true;
+      deps.onFirstRunComplete?.();
+    }
     coach.setState({
       panel: 'drillDone',
       target: null,

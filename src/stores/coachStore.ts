@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { DrillId } from '@/match/tutorial/constants';
+import type { AwardResult } from '@/stores/profileStore';
 
 export type CoachPanel = 'none' | 'skipConfirm' | 'drillDone' | 'fail';
 export type CoachMode = 'first' | 'replay';
@@ -36,6 +37,11 @@ export interface CoachState {
   doneLine: string | null;
   /** The drill done card ends the first run (its Next starts the real match). */
   lastDrill: boolean;
+  /**
+   * Spec 0015 AC-7: the first run's reward, set when the last drill finishes, for the last done
+   * card's XP bar and unlock card. Null on replays, after a skip, or when already rewarded.
+   */
+  tutorialAward: AwardResult | null;
 }
 
 export const initialCoachState: CoachState = {
@@ -54,6 +60,7 @@ export const initialCoachState: CoachState = {
   nudgeKey: 0,
   doneLine: null,
   lastDrill: false,
+  tutorialAward: null,
 };
 
 export type CoachStoreApi = StoreApi<CoachState>;
