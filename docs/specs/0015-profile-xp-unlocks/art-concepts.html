@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blitz Deck Unlock Art</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE occasion: a game's art review, a night arcade
+   IDEA the unlock wall of an arcade cabinet: every prize lit up under glass with its level
+   PICTURE the six illustrated unlocks themselves, backs as cards, tables as phone screens with a live hand
+   COLOUR Blitz Deck tokens only: indigo #0b0820 ground, ink #edebff, magenta, cyan, lime, amber tubes
+   TYPE Chakra Petch display + Inter text (the game's own pair)
+   LAYOUT track strip across the top, backs row, hand size strip, tables row; 2 columns at 720px, stacked under 600px */
+:root{color-scheme:dark;--bg:#0b0820;--panel:#120d2e;--edge:#2a2358;--ink:#edebff;--dim:#9c97c9;--b:#22e4ff}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);max-width:1320px;margin:0 auto}
+h1,h2{font-family:"Chakra Petch",sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:24px;margin-bottom:6px}
+h3{font-family:"Chakra Petch",sans-serif;font-size:18px;margin:28px 0 4px}
+.lede{color:var(--dim);max-width:66ch;margin:10px 0 0}
+.track{display:flex;gap:8px;overflow-x:auto;padding:18px 0 6px;scroll-snap-type:x mandatory}
+.step{flex:none;scroll-snap-align:start;width:132px;padding:10px 12px;border:1.5px solid var(--edge);border-radius:14px;background:var(--panel)}
+.step b{display:block;font-family:"Chakra Petch",sans-serif;font-size:15px}
+.step span{font-size:13px;color:var(--dim);line-height:1.35;display:block}
+.step.char{border-color:var(--b);box-shadow:0 0 10px #22e4ff55}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,28px);margin-top:18px}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.grid.backs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.art svg{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 18px #00000080)}
+.phone{border-radius:30px;border:2px solid var(--edge);overflow:hidden;background:#000;box-shadow:0 14px 30px #00000090}
+.phone svg{display:block;width:100%;height:auto}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.name{font-family:"Chakra Petch",sans-serif;font-weight:700;font-size:18px}
+.lvl{font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+figcaption p{margin:2px 0 0;font-size:14px;color:var(--dim);line-height:1.45}
+.small{display:flex;flex-wrap:wrap;gap:22px;padding:18px;border-radius:18px;background:#140f38;border:1.5px solid var(--edge);margin-top:10px}
+.small div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--dim)}
+.small .fan{display:flex}
+.small .fan svg{width:44px;height:62px;margin-left:-14px}
+.small .fan svg:first-child{margin-left:0}
+button{font:600 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--edge);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;align-self:flex-start}
+button:hover{border-color:var(--b)}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.note{font-size:13px;color:var(--dim);border-top:1px solid var(--edge);padding-top:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>Unlock art, second pass</h1>
+<p class="lede">Three card backs and three table themes for spec 0015, in the neon sign style from DESIGN.md. This pass gives every tube a white hot core, adds depth (shadow planes, layered skylines, coin thickness, a sun reflection) and gives each table a few characterful details at its edges. The track shows the draft unlock order.</p>
+<div class="track" id="track" aria-label="Unlock track"></div>
+</header>
+<section class="band" aria-labelledby="hb">
+<h2 id="hb">Card backs</h2>
+<p class="lede">Shown at the large card size, 120 by 168.</p>
+<div class="grid backs" id="backs"></div>
+<h3>At hand size</h3>
+<p class="lede">The real 44 by 62 size of a rival's fan. Each back keeps one bold center, so it still reads this small.</p>
+<div class="small" id="small"></div>
+</section>
+<section class="band" aria-labelledby="ht">
+<h2 id="ht">Table themes</h2>
+<p class="lede">Each table on a phone with a live hand on top. The middle stays calm where the piles sit; the art lives at the edges. Each is shown with the back that unlocks near it, but any back goes with any table.</p>
+<div class="grid" id="tables"></div>
+<p class="note">Concept art, not final. Every color is an existing token or a new value that would join tokens.ts and DESIGN.md. In the game each piece is baked to an image once, like the card glow, so it costs nothing per frame.</p>
+</section>
+<script>
+{
+const C={a:'#ff2bd6',b:'#22e4ff',c:'#b6ff2e',d:'#ffb020',red:'#ff4d5e',ink:'#edebff'};
+const SYM={a:'M6 0.6 L11.4 6 L6 11.4 L0.6 6 Z',b:'M6 0.8 A5.2 5.2 0 1 1 5.99 0.8 Z',c:'M6 0.8 L11.6 11 L0.4 11 Z',d:'M1.4 1.4 H10.6 V10.6 H1.4 Z'};
+const BOLT='M127 141 L105 171 H118 L112 196 L136 163 H123 L129 141 Z';
+let seed=11;
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const f1=n=>n.toFixed(1);
+const glow=(id,s)=>`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${s}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+const FONT='font-family="Chakra Petch,sans-serif" font-weight="700"';
+/* A neon tube: wide soft halo, the colored tube, and a white hot core. `open` is an element tag left open. */
+const tube=(open,col,w,k)=>`${open} stroke="${col}" stroke-width="${w*2.6}" stroke-opacity=".35" filter="url(#${k}G)"/>${open} stroke="${col}" stroke-width="${w}" filter="url(#${k}g)"/>${open} stroke="#fff" stroke-opacity=".75" stroke-width="${Math.max(.5,w*.32).toFixed(2)}"/>`;
+const sparkle=(x,y,s,o)=>`<path d="M${x} ${y-s} Q${x} ${y} ${x+s} ${y} Q${x} ${y} ${x} ${y+s} Q${x} ${y} ${x-s} ${y} Q${x} ${y} ${x} ${y-s} Z" fill="#fff" opacity="${o}"/>`;
+
+function shell(k,body,frame,defs,inner,attrs){
+  const br=[[24,24,1,1],[216,24,-1,1],[24,312,1,-1],[216,312,-1,-1]].map(([x,y,sx,sy])=>`<path d="M${x} ${y+sy*14} V${y} H${x+sx*14}" fill="none" stroke="${frame}" stroke-width="1.4" stroke-opacity=".7"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 336" ${attrs||''}><defs>${glow(k+'g',2.6)}${glow(k+'G',7)}<clipPath id="${k}c"><rect x="12" y="12" width="216" height="312" rx="14"/></clipPath><linearGradient id="${k}sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>${defs}</defs><rect width="240" height="336" rx="22" fill="${body}"/><g clip-path="url(#${k}c)">${inner}<rect width="240" height="336" fill="url(#${k}sh)"/></g>${br}${tube(`<rect x="12" y="12" width="216" height="312" rx="14" fill="none"`,frame,3,k)}</svg>`;
+}
+
+function circuitInner(){
+  seed=5;let faint='';
+  for(let i=0;i<18;i++){let x=124+rnd()*96,y=24+rnd()*140,d=`M${f1(x)} ${f1(y)}`;for(let j=0;j<3;j++){if(rnd()<.5)x=Math.min(222,x+10+rnd()*22);else y=Math.min(164,y+10+rnd()*22);d+=` L${f1(x)} ${f1(y)}`;}faint+=`<path d="${d}" fill="none"/>`;}
+  const tr=[[130,133,130,110,150,90,150,40],[142,133,142,118,168,92,192,92],[155,150,176,150,196,130,196,62],[155,160,186,160,200,146,214,146],[165,30,165,58,180,73,206,73],[214,30,214,110],[155,142,168,142]];
+  const pd=p=>{let d=`M${p[0]} ${p[1]}`;for(let i=2;i<p.length;i+=2)d+=` L${p[i]} ${p[i+1]}`;return d;};
+  const lines=tr.map(p=>tube(`<path d="${pd(p)}" fill="none" stroke-linejoin="round" stroke-linecap="round"`,C.b,1.7,'ci')).join('');
+  const pads=tr.map(p=>{const e=p.slice(-2);return `<circle cx="${e[0]}" cy="${e[1]}" r="3.8" fill="#041a22" stroke="${C.b}" stroke-width="1.6" filter="url(#cig)"/><circle cx="${e[0]}" cy="${e[1]}" r="1.2" fill="#fff"/>`;}).join('');
+  const pulses=[[150,62],[180,92],[196,98],[192,73]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.4" fill="${C.c}" filter="url(#ciG)"/><circle cx="${x}" cy="${y}" r="1" fill="#fff"/>`).join('');
+  let pins='';for(let i=0;i<5;i++){const o=141+i*13.5;pins+=`<line x1="${o-22}" y1="128" x2="${o-22}" y2="133"/><line x1="${o-22}" y1="203" x2="${o-22}" y2="208"/><line x1="80" y1="${o-6}" x2="85" y2="${o-6}"/><line x1="155" y1="${o-6}" x2="160" y2="${o-6}"/>`;}
+  return `<rect width="240" height="336" fill="url(#cp)"/><g id="cq"><g stroke="${C.b}" stroke-opacity=".13" stroke-width="1">${faint}</g>${lines}${pads}${pulses}</g><use href="#cq" transform="translate(240 0) scale(-1 1)"/><use href="#cq" transform="translate(0 336) scale(1 -1)"/><use href="#cq" transform="translate(240 336) scale(-1 -1)"/><rect x="89" y="138" width="70" height="70" rx="10" fill="#000" opacity=".55"/><g stroke="${C.b}" stroke-width="2" opacity=".85">${pins}</g><rect x="85" y="133" width="70" height="70" rx="10" fill="url(#cchip)"/>${tube(`<rect x="85" y="133" width="70" height="70" rx="10" fill="none"`,C.b,2.2,'ci')}<rect x="95" y="143" width="50" height="50" rx="5" fill="none" stroke="${C.b}" stroke-opacity=".35"/><path d="${BOLT}" fill="${C.c}" filter="url(#ciG)"/><path d="${BOLT}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>`;
+}
+function afterglowInner(){
+  seed=23;
+  const stars=Array.from({length:30},()=>`<circle cx="${f1(20+rnd()*200)}" cy="${f1(22+rnd()*96)}" r="${(.5+rnd()*.9).toFixed(2)}" fill="#fff" opacity="${(.3+rnd()*.6).toFixed(2)}"/>`).join('')+sparkle(52,48,5,.9)+sparkle(196,70,4,.8)+sparkle(170,30,3,.7);
+  let grid='';
+  for(let x=-280;x<=520;x+=40)grid+=`<line x1="120" y1="200" x2="${x}" y2="336"/>`;
+  for(let k=1;k<=8;k++){const y=200+k*k*2.2;grid+=`<line x1="0" y1="${y}" x2="240" y2="${y}"/>`;}
+  const refl=[[208,64,.7],[216,52,.55],[226,40,.42],[240,28,.3],[257,18,.2],[278,10,.12]].map(([y,w,o])=>`<rect x="${120-w/2}" y="${y}" width="${w}" height="2.4" rx="1.2" fill="url(#asun)" opacity="${o}"/>`).join('');
+  return `<rect x="0" y="120" width="240" height="84" fill="url(#ahz)"/>${stars}<circle cx="120" cy="150" r="88" fill="url(#ahalo)"/><circle cx="120" cy="150" r="60" fill="url(#asun)" mask="url(#am)" filter="url(#aG)"/><polygon points="12,201 28,180 46,188 70,160 96,182 112,170 134,184 158,156 182,178 204,166 228,180 228,206 12,206" fill="#3a0d4a" opacity=".85"/><rect x="0" y="200" width="240" height="136" fill="#08020f"/>${refl}<g stroke="${C.a}" stroke-width="1.2" opacity=".7" filter="url(#aig)">${grid}</g><polygon points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192 228,208 12,208" fill="#10031c"/>${tube(`<polyline points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192" fill="none" stroke-linejoin="round"`,C.a,1.4,'ai')}`;
+}
+function tokenInner(){
+  let ticks='';
+  for(let i=0;i<60;i++){const t=i/60*Math.PI*2,c=Math.cos(t),s=Math.sin(t);ticks+=`<line x1="${f1(120+c*75)}" y1="${f1(168+s*75)}" x2="${f1(120+c*82)}" y2="${f1(168+s*82)}"/>`;}
+  const corner=[['a',30,32],['b',188,32],['c',30,282],['d',188,282]].map(([k,x,y])=>`<g transform="translate(${x} ${y}) scale(1.8)">${tube(`<path d="${SYM[k]}" fill="none" stroke-linejoin="round"`,C[k],1,'ti')}</g>`).join('');
+  return `<rect width="240" height="336" fill="url(#tp)"/><rect width="240" height="336" fill="url(#tq)"/><ellipse cx="120" cy="178" rx="88" ry="88" fill="#000" opacity=".55"/><circle cx="120" cy="174" r="86" fill="#060c02" stroke="${C.c}" stroke-opacity=".4" stroke-width="2"/><circle cx="120" cy="168" r="86" fill="url(#tface)"/>${tube(`<circle cx="120" cy="168" r="86" fill="none"`,C.c,2.6,'ti')}<g stroke="${C.d}" stroke-width="1.6" opacity=".85">${ticks}</g><circle cx="120" cy="168" r="70" fill="none" stroke="${C.c}" stroke-width="1.2" opacity=".55"/><path d="M52 132 A78 78 0 0 1 108 91" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/><text ${FONT} font-size="10.5" letter-spacing="2.2" fill="${C.d}"><textPath href="#tcirc">INSERT COIN · BLITZ DECK · INSERT COIN · BLITZ DECK ·</textPath></text><path d="${BOLT}" transform="translate(124 173) scale(1.25) translate(-120 -168)" fill="#000" opacity=".6"/><path d="${BOLT}" transform="translate(120 168) scale(1.25) translate(-120 -168)" fill="url(#tbolt)" filter="url(#tG)"/><path d="${BOLT}" transform="translate(120 168) scale(1.25) translate(-120 -168)" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width=".9"/>${sparkle(64,106,6,.95)}${sparkle(184,232,4,.8)}${corner}`;
+}
+
+const BACKS={
+  grid:{name:'BLITZ!',lvl:'Start',col:'#8b7bff',note:'The back you have today, unchanged: a tilted wordmark in a violet tube.',
+    svg:a=>shell('n','#0e0a22','#8b7bff','',`<text x="120" y="186" text-anchor="middle" transform="rotate(-12 120 168)" ${FONT} font-size="54" fill="#8b7bff" filter="url(#ng)">BLITZ!</text>`,a)},
+  circuit:{name:'Circuit',lvl:'Level 3',col:C.b,note:'A raised chip with pins and a lime bolt; tube traces run out to the frame over faint board wiring, lime data pulses riding them.',
+    svg:a=>shell('ci','url(#cbg)',C.b,`<linearGradient id="cbg" x2="0" y2="1"><stop offset="0" stop-color="#062530"/><stop offset="1" stop-color="#020a0f"/></linearGradient><linearGradient id="cchip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c3a48"/><stop offset="1" stop-color="#03161d"/></linearGradient><pattern id="cp" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r=".9" fill="${C.b}" opacity=".16"/></pattern>`,circuitInner(),a)},
+  afterglow:{name:'Afterglow',lvl:'Level 6',col:C.a,note:'A sliced sun in a magenta haze behind two ridges, its reflection breaking up on a neon floor grid, sparkling stars above.',
+    svg:a=>shell('ai','url(#abg)',C.a,`<linearGradient id="abg" x2="0" y2="1"><stop offset="0" stop-color="#1c0628"/><stop offset=".6" stop-color="#2c0838"/><stop offset="1" stop-color="#06020d"/></linearGradient><linearGradient id="ahz" x2="0" y2="1"><stop offset="0" stop-color="${C.a}" stop-opacity="0"/><stop offset="1" stop-color="${C.a}" stop-opacity=".35"/></linearGradient><radialGradient id="ahalo"><stop offset=".6" stop-color="${C.d}" stop-opacity=".25"/><stop offset="1" stop-color="${C.d}" stop-opacity="0"/></radialGradient><linearGradient id="asun" x2="0" y2="1"><stop offset="0" stop-color="#ffe14d"/><stop offset=".45" stop-color="${C.d}"/><stop offset="1" stop-color="${C.a}"/></linearGradient>${glow('aG',6)}<mask id="am"><rect width="240" height="336" fill="#fff"/>${[[160,2],[170,3],[180,4],[190,5],[200,6]].map(([y,h])=>`<rect x="0" y="${y}" width="240" height="${h}" fill="#000"/>`).join('')}</mask>`,afterglowInner(),a)},
+  token:{name:'Arcade Token',lvl:'Level 8',col:C.c,note:'A thick reeded lime coin with a light catching its rim, a ring of text and a raised amber bolt; one color shape in each corner.',
+    svg:a=>shell('ti','#0b1306',C.c,`<pattern id="tp" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V16" stroke="${C.c}" stroke-opacity=".08"/></pattern><pattern id="tq" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0 V16" stroke="${C.c}" stroke-opacity=".08"/></pattern><radialGradient id="tface" cx=".4" cy=".35"><stop offset="0" stop-color="#22380c"/><stop offset="1" stop-color="#0b1405"/></radialGradient><linearGradient id="tbolt" x2="0" y2="1"><stop offset="0" stop-color="#ffe14d"/><stop offset="1" stop-color="${C.d}"/></linearGradient><path id="tcirc" d="M120 168 m-58 0 a58 58 0 1 1 116 0 a58 58 0 1 1 -116 0"/>${glow('tG',5)}`,tokenInner(),a)}
+};
+
+function face(col,label,k){
+  return `<rect x="-38" y="-53" width="76" height="106" rx="10" fill="#0e0a22"/>${tube(`<rect x="-38" y="-53" width="76" height="106" rx="10" fill="none"`,col,2.2,k)}<text y="16" text-anchor="middle" ${FONT} font-size="44" fill="${col}" filter="url(#${k}g)">${label}</text><text x="-30" y="-35" ${FONT} font-size="13" fill="${col}">${label}</text>`;
+}
+function vig(k){return `<radialGradient id="${k}v" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>`;}
+
+function table(k,defs,deco,back){
+  const mini=(x,y,w,h,rot)=>`<g transform="translate(${x} ${y}) rotate(${rot})">${BACKS[back].svg(`x="${-w/2}" y="${-h/2}" width="${w}" height="${h}"`)}</g>`;
+  const opp=[75,195,315].map(cx=>[-12,0,12].map((r,i)=>mini(cx+(i-1)*12,112,34,48,r)).join('')+`<rect x="${cx-38}" y="146" width="76" height="26" rx="13" fill="#120d2e" stroke="#6c5cff" stroke-width="1.5"/><text x="${cx}" y="164" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="12" fill="#edebff">7 cards</text>`).join('');
+  const hand=[['b','7',-14,-96,12],['c','3',-7,-48,3],['a','+2',0,0,0],['d','9',7,48,3],['b','1',14,96,12]].map(([c,l,r,dx,dy])=>`<g transform="translate(${195+dx} ${712+dy}) rotate(${r})">${face(C[c],l,k)}</g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844"><defs>${glow(k+'g',2.5)}${glow(k+'G',7)}${vig(k)}${defs}</defs>${deco}<rect width="390" height="844" fill="url(#${k}v)"/>${opp}${mini(140,410,76,106,-4)}${mini(144,406,76,106,2)}<g transform="translate(240 408) rotate(6)">${face(C.a,'7',k)}</g>${hand}</svg>`;
+}
+
+function skyline(base,minH,maxH,fill,windows){
+  let b='',x=-4;
+  while(x<394){const w=16+rnd()*28,h=minH+rnd()*(maxH-minH),top=base-h;b+=`<rect x="${f1(x)}" y="${f1(top)}" width="${f1(w-2)}" height="${f1(h)}" fill="${fill}"/>`;
+    if(windows){for(let wy=top+8;wy<base-6;wy+=9)for(let wx=x+4;wx<x+w-6;wx+=7)if(rnd()<.3)b+=`<rect x="${f1(wx)}" y="${f1(wy)}" width="2.4" height="3.4" fill="${rnd()<.7?C.d:C.b}" opacity="${(.35+rnd()*.5).toFixed(2)}"/>`;
+      if(rnd()<.3)b+=`<line x1="${f1(x+w/2)}" y1="${f1(top)}" x2="${f1(x+w/2)}" y2="${f1(top-16)}" stroke="#2a2050" stroke-width="1.5"/><circle cx="${f1(x+w/2)}" cy="${f1(top-17)}" r="1.8" fill="${C.red}" filter="url(#Rg)"/>`;}
+    x+=w;}
+  return b;
+}
+function rooftop(){
+  seed=41;
+  const far=skyline(250,60,150,'#1e0d38',false);
+  seed=77;
+  const near=skyline(250,24,96,'#07041a',true);
+  let dots='';
+  for(let k=1;k<=12;k++){const y=250+k*k*4.1,n=8+k,sp=390/(n-1);for(let i=0;i<n;i++)dots+=`<circle cx="${f1(i*sp)}" cy="${f1(y)}" r="${(.8+k*.12).toFixed(2)}"/>`;}
+  const sign=`<rect x="262" y="196" width="74" height="30" rx="4" fill="#07041a" stroke="#2a2050"/><line x1="276" y1="226" x2="276" y2="250" stroke="#2a2050" stroke-width="2"/><line x1="322" y1="226" x2="322" y2="250" stroke="#2a2050" stroke-width="2"/><text x="299" y="218" text-anchor="middle" ${FONT} font-size="17" fill="${C.a}" filter="url(#RG)">BLITZ!</text><text x="299" y="218" text-anchor="middle" ${FONT} font-size="17" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".5">BLITZ!</text>`;
+  const moon=`<circle cx="135" cy="50" r="20" fill="${C.ink}" filter="url(#RG)" opacity=".9"/><circle cx="144" cy="44" r="18" fill="#12061f"/>`;
+  return table('R',`<linearGradient id="Rs" x2="0" y2="1"><stop offset="0" stop-color="#0e0520"/><stop offset=".2" stop-color="#2e0a42"/><stop offset=".296" stop-color="#7a1462"/><stop offset=".296" stop-color="#0d0824"/><stop offset="1" stop-color="#0b0820"/></linearGradient>`,
+    `<rect width="390" height="844" fill="url(#Rs)"/>${moon}${sparkle(150,40,3,.7)}${sparkle(230,70,2.5,.6)}${sparkle(350,30,3,.7)}${far}${near}${sign}${tube(`<line x1="0" y1="250" x2="390" y2="250"`,C.a,1.6,'R')}<g fill="${C.a}" opacity=".22">${dots}</g>`,'circuit');
+}
+function tide(){
+  seed=57;let w='';
+  const wave=(y0,A,ph,op)=>{let d=`M0 ${y0}`;for(let x=0;x<=390;x+=10)d+=` L${x} ${f1(y0+A*Math.sin((x+ph)/120*Math.PI*2))}`;return `<path d="${d}" fill="none" stroke="${C.b}" stroke-width="1.4" opacity="${op}"/>`;};
+  for(let i=0;i<4;i++){w+=wave(30+i*18,5+i*2,i*30,(.1+i*.06).toFixed(2));w+=wave(580+i*22,9-i,i*45+60,(.2-i*.04).toFixed(2));}
+  const rays=[[60,-40,110],[150,40,60],[250,120,80],[330,230,70]].map(([x,dx,wd])=>`<polygon points="${x},0 ${x+wd*.4},0 ${x+dx+wd},620 ${x+dx},620" fill="url(#Tray)"/>`).join('');
+  const kelp=(x0,h,sway)=>{let d=`M${x0} 844`;for(let y=844;y>=844-h;y-=20)d+=` L${f1(x0+sway*Math.sin((844-y)/60))} ${y}`;return `<path d="${d}" fill="none" stroke="#0a3b3d" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${C.c}" stroke-opacity=".35" stroke-width="1"/>`;};
+  const jelly=(x,y,s,col)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="${col}" fill-opacity=".18"/>${tube(`<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none"`,col,1.3,'T')}${[-10,-4,3,9].map((tx,i)=>`<path d="M${tx} 2 q${i%2?4:-4} 10 0 20 q${i%2?-4:4} 10 0 20" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="1"/>`).join('')}</g>`;
+  const bub=Array.from({length:16},()=>{const side=rnd()<.5;return `<circle cx="${f1(side?10+rnd()*60:320+rnd()*60)}" cy="${f1(220+rnd()*420)}" r="${f1(2+rnd()*5)}" fill="none" stroke="${C.b}" opacity="${(.15+rnd()*.25).toFixed(2)}"/>`;}).join('');
+  return table('T',`<radialGradient id="Tbg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#07363f"/><stop offset="1" stop-color="#020f14"/></radialGradient><linearGradient id="Tray" x2="0" y2="1"><stop offset="0" stop-color="${C.b}" stop-opacity=".12"/><stop offset="1" stop-color="${C.b}" stop-opacity="0"/></linearGradient>`,
+    `<rect width="390" height="844" fill="url(#Tbg)"/>${rays}${w}${kelp(14,250,10)}${kelp(34,170,-8)}${kelp(370,230,-9)}${kelp(352,150,7)}${jelly(42,300,1.1,C.a)}${jelly(352,470,.9,C.b)}${bub}`,'afterglow');
+}
+function copper(){
+  const lamp=x=>`<line x1="${x}" y1="0" x2="${x}" y2="52" stroke="#3a1c0c" stroke-width="2"/><polygon points="${x-90},84 ${x+90},84 ${x+170},560 ${x-170},560" fill="url(#Econe)"/><circle cx="${x}" cy="80" r="60" fill="url(#El)"/><path d="M${x-22} 80 L${x-12} 52 H${x+12} L${x+22} 80 Z" fill="#1a0a04"/>${tube(`<path d="M${x-22} 80 L${x-12} 52 H${x+12} L${x+22} 80 Z" fill="none" stroke-linejoin="round"`,C.d,1.6,'E')}<ellipse cx="${x}" cy="82" rx="10" ry="4" fill="#fff4e0" filter="url(#EG)"/>`;
+  let slats='';for(let x=6;x<390;x+=14)slats+=`<line x1="${x}" y1="0" x2="${x}" y2="236"/>`;
+  return table('E',`<radialGradient id="Ebg" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="#36180a"/><stop offset="1" stop-color="#120603"/></radialGradient><radialGradient id="El"><stop offset="0" stop-color="${C.d}" stop-opacity=".32"/><stop offset="1" stop-color="${C.d}" stop-opacity="0"/></radialGradient><linearGradient id="Econe" x2="0" y2="1"><stop offset="0" stop-color="${C.d}" stop-opacity=".14"/><stop offset="1" stop-color="${C.d}" stop-opacity="0"/></linearGradient><pattern id="Eh" width="36" height="62.35" patternUnits="userSpaceOnUse"><path d="M18 0 L36 10.39 L36 31.18 L18 41.57 L0 31.18 L0 10.39 Z M18 41.57 L18 62.35" fill="none" stroke="${C.d}" stroke-opacity=".1" stroke-width="1.2"/></pattern>`,
+    `<rect width="390" height="844" fill="url(#Ebg)"/><rect y="236" width="390" height="608" fill="url(#Eh)"/><rect width="390" height="236" fill="#1a0904"/><g stroke="#2a1207" stroke-width="3">${slats}</g>${tube(`<line x1="0" y1="236" x2="390" y2="236"`,C.d,1.6,'E')}${lamp(135)}${lamp(255)}<circle cx="195" cy="880" r="220" fill="url(#El)"/>`,'token');
+}
+function neon(){
+  let g='';for(let x=0;x<=390;x+=32)g+=`<line x1="${x}" y1="0" x2="${x}" y2="844"/>`;for(let y=0;y<=844;y+=32)g+=`<line x1="0" y1="${y}" x2="390" y2="${y}"/>`;
+  return table('N',`<radialGradient id="Nbg" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#140f38"/><stop offset="1" stop-color="#0b0820"/></radialGradient>`,`<rect width="390" height="844" fill="url(#Nbg)"/><g stroke="#7c6cff21">${g}</g>`,'grid');
+}
+
+const TABLES=[
+  {name:'Neon Grid',lvl:'Start',col:'#8b7bff',note:'Today’s table, unchanged: an indigo room with a faint floor grid.',svg:neon},
+  {name:'Rooftop',lvl:'Level 4',col:C.a,note:'Two layers of skyline at dusk under a crescent moon, antennas blinking, a BLITZ! sign on the roof, and a dotted rooftop running toward you.',svg:rooftop},
+  {name:'Deep Tide',lvl:'Level 7',col:C.b,note:'Light rays falling through teal water, kelp swaying at both edges, a magenta and a cyan jellyfish drifting beside your rivals.',svg:tide},
+  {name:'Copper Lounge',lvl:'Level 9',col:C.d,note:'A slatted back wall, two hanging lamps casting warm cones, a copper rail and a hex tiled floor glowing under your hand.',svg:copper}
+];
+
+const fig=(o,svg,cls)=>`<figure><div class="${cls}">${svg}</div><figcaption><div class="meta"><span class="name">${o.name}</span><span class="lvl" style="color:${o.col}">${o.lvl}</span></div><p>${o.note}</p></figcaption><button type="button" data-copy="${cls}">Copy SVG</button></figure>`;
+document.getElementById('backs').innerHTML=Object.values(BACKS).map(o=>fig(o,o.svg(''),'art')).join('');
+document.getElementById('small').innerHTML=Object.values(BACKS).map(o=>`<div><span class="fan">${o.svg('')+o.svg('')+o.svg('')}</span>${o.name}</div>`).join('');
+document.getElementById('tables').innerHTML=TABLES.map(o=>fig(o,o.svg(),'phone')).join('');
+
+const steps=[['Level 1','Frostbyte, Ember, BLITZ! back, Neon Grid'],['Level 2','Glitch (tutorial payoff)',1],['Level 3','Circuit back'],['Level 4','Rooftop table'],['Level 5','Aegis',1],['Level 6','Afterglow back'],['Level 7','Deep Tide table'],['Level 8','Arcade Token back'],['Level 9','Copper Lounge table']];
+document.getElementById('track').innerHTML=steps.map(([l,t,c])=>`<div class="step${c?' char':''}"><b>${l}</b><span>${t}</span></div>`).join('');
+
+document.addEventListener('click',async e=>{
+  const btn=e.target.closest('button[data-copy]');if(!btn)return;
+  const svg=btn.parentElement.querySelector('svg');
+  try{await navigator.clipboard.writeText(svg.outerHTML);btn.textContent='Copied';}catch(err){btn.textContent='Copy blocked';}
+  setTimeout(()=>{btn.textContent='Copy SVG';},1600);
+});
+}
+</script>
+</body>
+</html>
