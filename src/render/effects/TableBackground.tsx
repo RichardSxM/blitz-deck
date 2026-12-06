@@ -4,6 +4,10 @@
  * `gridShimmer` slowly breathes the grid's opacity on the UI thread (off on the low tier
  * and under Reduce Motion). `edgeFlash` (0 to 1, driven on the UI thread) ramps the vignette
  * to Hot Magenta for a 4+ card chain (spec 0007, AC-14).
+ *
+ * A table with baked art (spec 0015 AC-15) draws its image cover fit under the canvas instead of
+ * the gradient and grid: the art fills the box and crops at the edges, so its important parts sit
+ * away from them. The vignette and the edge flash still draw on top of it.
  */
 import {
   Canvas,
@@ -15,6 +19,7 @@ import {
   vec,
   type SkPath,
 } from '@shopify/react-native-skia';
+import { Image } from 'expo-image';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import {
@@ -64,9 +69,11 @@ export function TableBackground({
   const motion = useMotion();
   const grid = useMemo(() => gridPath(width, height, GRID_STEP * scale), [width, height, scale]);
   const gridOpacity = useSharedValue(1);
+  const { image } = theme.table;
+  const shimmer = gridShimmer && image === undefined;
 
   useEffect(() => {
-    if (!gridShimmer) {
+    if (!shimmer) {
       cancelAnimation(gridOpacity);
       gridOpacity.set(1);
       return;
@@ -82,39 +89,60 @@ export function TableBackground({
       ),
     );
     return () => cancelAnimation(gridOpacity);
-  }, [gridShimmer, motion, gridOpacity]);
+  }, [shimmer, motion, gridOpacity]);
 
   const center = vec(width / 2, height * 0.45);
   const reach = Math.max(width, height) * 0.75;
 
   return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Rect x={0} y={0} width={width} height={height}>
-        <RadialGradient c={center} r={reach} colors={[theme.table.bgCenter, theme.table.bg]} />
-      </Rect>
-      <Group opacity={gridOpacity}>
-        <Path path={grid} style="stroke" strokeWidth={1} color={theme.table.grid} />
-      </Group>
-      <Rect x={0} y={0} width={width} height={height}>
-        <RadialGradient
-          c={center}
-          r={reach}
-          colors={['transparent', 'transparent', theme.table.vignette]}
-          positions={[0, 0.55, 1]}
+    <>
+      {image !== undefined && (
+        <Image
+          testID="table-art"
+          source={image}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.table.bg }]}
+          contentFit="cover"
+          transition={0}
+          accessible={false}
+          pointerEvents="none"
         />
-      </Rect>
-      {edgeFlash && (
-        <Group opacity={edgeFlash}>
-          <Rect x={0} y={0} width={width} height={height}>
-            <RadialGradient
-              c={center}
-              r={reach}
-              colors={['transparent', 'transparent', color.card.a.base]}
-              positions={[0, 0.55, 1]}
-            />
-          </Rect>
-        </Group>
       )}
-    </Canvas>
+      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+        {image === undefined && (
+          <>
+            <Rect x={0} y={0} width={width} height={height}>
+              <RadialGradient
+                c={center}
+                r={reach}
+                colors={[theme.table.bgCenter, theme.table.bg]}
+              />
+            </Rect>
+            <Group opacity={gridOpacity}>
+              <Path path={grid} style="stroke" strokeWidth={1} color={theme.table.grid} />
+            </Group>
+          </>
+        )}
+        <Rect x={0} y={0} width={width} height={height}>
+          <RadialGradient
+            c={center}
+            r={reach}
+            colors={['transparent', 'transparent', theme.table.vignette]}
+            positions={[0, 0.55, 1]}
+          />
+        </Rect>
+        {edgeFlash && (
+          <Group opacity={edgeFlash}>
+            <Rect x={0} y={0} width={width} height={height}>
+              <RadialGradient
+                c={center}
+                r={reach}
+                colors={['transparent', 'transparent', color.card.a.base]}
+                positions={[0, 0.55, 1]}
+              />
+            </Rect>
+          </Group>
+        )}
+      </Canvas>
+    </>
   );
 }

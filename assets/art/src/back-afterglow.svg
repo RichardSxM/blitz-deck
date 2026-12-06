@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="336" viewBox="0 0 240 336">
+<title>Afterglow card back</title>
+<defs>
+<filter id="aig" filterUnits="userSpaceOnUse" x="-20" y="-20" width="280" height="376"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="aiG" filterUnits="userSpaceOnUse" x="-20" y="-20" width="280" height="376"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="aish" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".09"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="abg" x2="0" y2="1"><stop offset="0" stop-color="#1c0628"/><stop offset=".6" stop-color="#2c0838"/><stop offset="1" stop-color="#06020d"/></linearGradient>
+<linearGradient id="ahz" x2="0" y2="1"><stop offset="0" stop-color="#ff2bd6" stop-opacity="0"/><stop offset="1" stop-color="#ff2bd6" stop-opacity=".35"/></linearGradient>
+<radialGradient id="ahalo"><stop offset=".6" stop-color="#ffb020" stop-opacity=".25"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+<linearGradient id="asun" x2="0" y2="1"><stop offset="0" stop-color="#ffe14d"/><stop offset=".45" stop-color="#ffb020"/><stop offset="1" stop-color="#ff2bd6"/></linearGradient>
+<filter id="aG" filterUnits="userSpaceOnUse" x="-20" y="-20" width="280" height="376"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<mask id="am"><rect width="240" height="336" fill="#fff"/><rect x="0" y="160" width="240" height="2" fill="#000"/><rect x="0" y="170" width="240" height="3" fill="#000"/><rect x="0" y="180" width="240" height="4" fill="#000"/><rect x="0" y="190" width="240" height="5" fill="#000"/><rect x="0" y="200" width="240" height="6" fill="#000"/></mask>
+</defs>
+<rect width="240" height="336" fill="url(#abg)"/>
+<!-- The art inside the frame. -->
+<g>
+<rect x="0" y="120" width="240" height="84" fill="url(#ahz)"/>
+<circle cx="20.0" cy="24.4" r="0.84" fill="#fff" opacity="0.63"/>
+<circle cx="70.7" cy="25.5" r="0.57" fill="#fff" opacity="0.67"/>
+<circle cx="144.8" cy="69.8" r="1.24" fill="#fff" opacity="0.87"/>
+<circle cx="42.4" cy="98.3" r="0.71" fill="#fff" opacity="0.41"/>
+<circle cx="107.3" cy="39.0" r="1.24" fill="#fff" opacity="0.62"/>
+<circle cx="140.4" cy="98.4" r="0.99" fill="#fff" opacity="0.54"/>
+<circle cx="112.4" cy="33.5" r="0.60" fill="#fff" opacity="0.32"/>
+<circle cx="133.6" cy="34.2" r="1.34" fill="#fff" opacity="0.62"/>
+<circle cx="27.3" cy="30.8" r="1.34" fill="#fff" opacity="0.63"/>
+<circle cx="130.1" cy="60.2" r="1.21" fill="#fff" opacity="0.54"/>
+<circle cx="156.4" cy="79.5" r="1.06" fill="#fff" opacity="0.50"/>
+<circle cx="217.0" cy="86.5" r="0.97" fill="#fff" opacity="0.51"/>
+<circle cx="74.5" cy="25.6" r="1.07" fill="#fff" opacity="0.89"/>
+<circle cx="113.8" cy="53.0" r="0.74" fill="#fff" opacity="0.80"/>
+<circle cx="58.0" cy="84.0" r="1.32" fill="#fff" opacity="0.54"/>
+<circle cx="181.4" cy="80.0" r="1.29" fill="#fff" opacity="0.50"/>
+<circle cx="158.6" cy="56.7" r="0.61" fill="#fff" opacity="0.35"/>
+<circle cx="179.7" cy="88.8" r="0.96" fill="#fff" opacity="0.80"/>
+<circle cx="94.6" cy="23.7" r="0.67" fill="#fff" opacity="0.71"/>
+<circle cx="148.5" cy="36.6" r="0.96" fill="#fff" opacity="0.73"/>
+<circle cx="28.0" cy="106.8" r="0.83" fill="#fff" opacity="0.80"/>
+<circle cx="213.9" cy="68.0" r="1.34" fill="#fff" opacity="0.71"/>
+<circle cx="217.5" cy="64.0" r="0.83" fill="#fff" opacity="0.33"/>
+<circle cx="34.7" cy="99.3" r="1.04" fill="#fff" opacity="0.57"/>
+<circle cx="115.6" cy="56.1" r="0.67" fill="#fff" opacity="0.63"/>
+<circle cx="91.6" cy="95.2" r="1.05" fill="#fff" opacity="0.36"/>
+<circle cx="127.1" cy="36.2" r="0.91" fill="#fff" opacity="0.76"/>
+<circle cx="78.5" cy="66.6" r="1.38" fill="#fff" opacity="0.43"/>
+<circle cx="171.1" cy="68.7" r="0.83" fill="#fff" opacity="0.52"/>
+<circle cx="154.9" cy="107.8" r="0.89" fill="#fff" opacity="0.90"/>
+<path d="M52 43 Q52 48 57 48 Q52 48 52 53 Q52 48 47 48 Q52 48 52 43 Z" fill="#fff" opacity="0.9"/><path d="M196 66 Q196 70 200 70 Q196 70 196 74 Q196 70 192 70 Q196 70 196 66 Z" fill="#fff" opacity="0.8"/><path d="M170 27 Q170 30 173 30 Q170 30 170 33 Q170 30 167 30 Q170 30 170 27 Z" fill="#fff" opacity="0.7"/>
+<circle cx="120" cy="150" r="88" fill="url(#ahalo)"/>
+<circle cx="120" cy="150" r="60" fill="url(#asun)" mask="url(#am)" filter="url(#aG)"/>
+<polygon points="12,201 28,180 46,188 70,160 96,182 112,170 134,184 158,156 182,178 204,166 228,180 228,206 12,206" fill="#3a0d4a" opacity=".85"/>
+<rect x="0" y="200" width="240" height="136" fill="#08020f"/>
+<rect x="88" y="208" width="64" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.7"/>
+<rect x="94" y="216" width="52" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.55"/>
+<rect x="100" y="226" width="40" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.42"/>
+<rect x="106" y="240" width="28" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.3"/>
+<rect x="111" y="257" width="18" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.2"/>
+<rect x="115" y="278" width="10" height="2.4" rx="1.2" fill="url(#asun)" opacity="0.12"/>
+<g stroke="#ff2bd6" stroke-width="1.2" opacity=".7" filter="url(#aig)">
+<line x1="120" y1="200" x2="-280" y2="336"/>
+<line x1="120" y1="200" x2="-240" y2="336"/>
+<line x1="120" y1="200" x2="-200" y2="336"/>
+<line x1="120" y1="200" x2="-160" y2="336"/>
+<line x1="120" y1="200" x2="-120" y2="336"/>
+<line x1="120" y1="200" x2="-80" y2="336"/>
+<line x1="120" y1="200" x2="-40" y2="336"/>
+<line x1="120" y1="200" x2="0" y2="336"/>
+<line x1="120" y1="200" x2="40" y2="336"/>
+<line x1="120" y1="200" x2="80" y2="336"/>
+<line x1="120" y1="200" x2="120" y2="336"/>
+<line x1="120" y1="200" x2="160" y2="336"/>
+<line x1="120" y1="200" x2="200" y2="336"/>
+<line x1="120" y1="200" x2="240" y2="336"/>
+<line x1="120" y1="200" x2="280" y2="336"/>
+<line x1="120" y1="200" x2="320" y2="336"/>
+<line x1="120" y1="200" x2="360" y2="336"/>
+<line x1="120" y1="200" x2="400" y2="336"/>
+<line x1="120" y1="200" x2="440" y2="336"/>
+<line x1="120" y1="200" x2="480" y2="336"/>
+<line x1="120" y1="200" x2="520" y2="336"/>
+<line x1="0" y1="202.2" x2="240" y2="202.2"/>
+<line x1="0" y1="208.8" x2="240" y2="208.8"/>
+<line x1="0" y1="219.8" x2="240" y2="219.8"/>
+<line x1="0" y1="235.2" x2="240" y2="235.2"/>
+<line x1="0" y1="255.0" x2="240" y2="255.0"/>
+<line x1="0" y1="279.2" x2="240" y2="279.2"/>
+<line x1="0" y1="307.8" x2="240" y2="307.8"/>
+<line x1="0" y1="340.8" x2="240" y2="340.8"/>
+</g>
+<polygon points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192 228,208 12,208" fill="#10031c"/>
+<polyline points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192" fill="none" stroke-linejoin="round" stroke="#ff2bd6" stroke-width="3.6399999999999997" stroke-opacity=".35" filter="url(#aiG)"/>
+<polyline points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192" fill="none" stroke-linejoin="round" stroke="#ff2bd6" stroke-width="1.4" filter="url(#aig)"/>
+<polyline points="12,203 34,188 52,196 78,176 102,192 120,184 140,194 166,172 190,190 210,181 228,192" fill="none" stroke-linejoin="round" stroke="#fff" stroke-opacity=".75" stroke-width="0.50"/>
+<rect width="240" height="336" fill="url(#aish)"/>
+</g>
+<!-- The margin outside the frame, painted in the body color (resvg 2.6 panics on a clipPath here). -->
+<path d="M0 0 H240 V336 H0 Z M26 12 H214 A14 14 0 0 1 228 26 V310 A14 14 0 0 1 214 324 H26 A14 14 0 0 1 12 310 V26 A14 14 0 0 1 26 12 Z" fill-rule="evenodd" fill="url(#abg)"/>
+<path d="M24 38 V24 H38" fill="none" stroke="#ff2bd6" stroke-width="1.4" stroke-opacity=".7"/>
+<path d="M216 38 V24 H202" fill="none" stroke="#ff2bd6" stroke-width="1.4" stroke-opacity=".7"/>
+<path d="M24 298 V312 H38" fill="none" stroke="#ff2bd6" stroke-width="1.4" stroke-opacity=".7"/>
+<path d="M216 298 V312 H202" fill="none" stroke="#ff2bd6" stroke-width="1.4" stroke-opacity=".7"/>
+<rect x="12" y="12" width="216" height="312" rx="14" fill="none" stroke="#ff2bd6" stroke-width="7.800000000000001" stroke-opacity=".35" filter="url(#aiG)"/>
+<rect x="12" y="12" width="216" height="312" rx="14" fill="none" stroke="#ff2bd6" stroke-width="3" filter="url(#aig)"/>
+<rect x="12" y="12" width="216" height="312" rx="14" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="0.96"/>
+</svg>

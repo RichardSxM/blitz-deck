@@ -5,6 +5,7 @@
  * both match what is already equipped. A locked tile is dimmed, shows a lock and "Level N",
  * reports disabled and ignores taps. Owned items still in `fresh` show NEW.
  */
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
@@ -36,6 +37,7 @@ import {
   space,
   ThemeProvider,
   useScale,
+  type TableLook,
 } from '@/ui/theme';
 
 const W = progressWords;
@@ -120,7 +122,7 @@ function MiniTable({ back, table }: { back: CardBackId; table: TableThemeId }) {
   );
 }
 
-/** A tile's small picture: the back itself, or the table's colors until its art lands. */
+/** A tile's small picture: the back itself, or the table's art (Neon Grid draws its colors). */
 function Swatch({ slot, id }: { slot: Slot; id: CardBackId | TableThemeId }) {
   const scale = useScale();
   const w = size.card.sm.width * scale;
@@ -135,7 +137,18 @@ function Swatch({ slot, id }: { slot: Slot; id: CardBackId | TableThemeId }) {
       </View>
     );
   }
-  const look = looks.table[id as TableThemeId];
+  const look: TableLook = looks.table[id as TableThemeId];
+  if (look.image !== undefined) {
+    return (
+      <Image
+        source={look.image}
+        style={{ width: w, height: h, borderRadius: corner, backgroundColor: look.bg }}
+        contentFit="cover"
+        transition={0}
+        accessible={false}
+      />
+    );
+  }
   return (
     <View
       style={[

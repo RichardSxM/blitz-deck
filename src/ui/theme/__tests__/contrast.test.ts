@@ -12,9 +12,10 @@ const pairs: [string, string, string][] = [
   ...(['ink', 'inkDim'] as const).flatMap((text) => [
     [`${text} on surface`, color.ui[text], color.ui.surface] as [string, string, string],
     [`${text} on cardBody`, color.ui[text], color.ui.cardBody] as [string, string, string],
-    ...tableList.map(
-      ([name, t]) => [`${text} on ${name} table`, color.ui[text], t.bg] as [string, string, string],
-    ),
+    ...tableList.flatMap(([name, t]) => [
+      [`${text} on ${name} table`, color.ui[text], t.bg] as [string, string, string],
+      [`${text} on ${name} table center`, color.ui[text], t.bgCenter] as [string, string, string],
+    ]),
   ]),
   // Button labels on surface (primary cyan, secondary and icon ink, blitz magenta).
   ['primary label on surface', color.card.b.base, color.ui.surface],

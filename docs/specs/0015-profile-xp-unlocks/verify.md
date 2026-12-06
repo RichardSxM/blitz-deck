@@ -53,3 +53,26 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - AC-1 store round trip, sanitize, storage fault (Jest) plus the device relaunch step · AC-2 curve tests · AC-3 matchXp tests and the match steps · AC-4 runner guard tests and the leave early and drill steps · AC-5 award tests · AC-6 track tests and the two level step · AC-8 (plain) result panel tests and steps · AC-10 badge tests and steps · AC-13 picker, Home and runner pool tests and steps · AC-18 breadcrumb test and step · AC-19 dev reset test and step · AC-7 director hook, wiring and done card tests plus the first run, skip and replay steps
 - AC-11 profile screen tests and the profile steps · AC-12 locker tests (preview, equip, locked, NEW on close) and the locker steps · AC-14 (colors and placement) provider tests and the looks steps
 - Later milestones: AC-9, AC-14 (art images), AC-15 to AC-17, AC-20
+
+## Illustrated art (build plan task 6) · updated 2026-12-06
+
+### UI / manual (iPhone)
+- [ ] Profile → locker → preview Circuit, Afterglow and Arcade Token one by one → the mini table fan shows the baked art, crisp at the `md` size, with no wordmark → AC-14, AC-15
+- [ ] Equip each new back, start a match → your hand, the rivals' small fans (44 by 62) and the draw pile all show the art; Home's hero fan shows it too → AC-14
+- [ ] Equip Rooftop, Deep Tide and Copper Lounge in turn → the match table and the tutorial table show the art edge to edge, with the piles on the calm middle; Home, Settings, the picker and Profile stay Neon Grid → AC-14
+- [ ] On Rooftop the moon and the BLITZ! sign, on Deep Tide the top waves and on Copper Lounge both lamps stay on screen (no cover crop cuts them) → AC-15
+- [ ] On Deep Tide, play a 4+ card chain → the magenta edge flash shows over the art → AC-14
+- [ ] Equip BLITZ! and Neon Grid again → both look exactly as before (wordmark back, gradient and grid) → AC-14
+- [ ] Sign off on each of the six pieces against `art-concepts.html` (Arcade Token's ring text reads without overlap) → AC-15
+
+### Value sourcing
+- [ ] The back image comes from `looks.cardBack[equipped.cardBack].image`, the table image from `looks.table[equipped.table].image`; `blitz` and `neonGrid` have none → AC-14
+- [ ] Each table's `bg` and `bgCenter` match its art (darkest ground, middle); ink and inkDim pass 4.5:1 on both → AC-15
+
+### Commands
+- [ ] `pnpm bake:art` twice, comparing `shasum assets/art/*/*.png` → identical → AC-15
+- [ ] Add a broken `assets/art/src/back-broken.svg`, run `pnpm bake:art` → exit 1 with the file named; delete it → AC-15
+- [ ] `npx jest src/render/effects/__tests__/lookArt.test.tsx src/ui/theme src/ui/profile` → all pass → AC-14, AC-15
+
+### Acceptance-criteria coverage
+- AC-14 (art images) lookArt tests and the equip steps · AC-15 bake determinism and failure commands, drift and contrast tests, and your iPhone sign off

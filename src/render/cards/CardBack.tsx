@@ -2,7 +2,12 @@
  * The card back: a tilted "BLITZ!" wordmark glowing on a dark body inside a thin neon frame.
  * Every color comes from the active theme (AC-12), so a new back needs no component edits.
  * Only the BLITZ! wordmark appears (originality checklist item 4).
+ *
+ * An unlocked back with baked art (spec 0015 AC-15) draws its image over the whole card instead,
+ * on its body color while it loads. The image is baked at the `lg` size and scaled down for the
+ * others; the card clips its corners.
  */
+import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { GameText } from '@/ui/GameText';
@@ -16,6 +21,24 @@ export function CardBack({ size }: { size: CardSize }) {
   const scale = useScale();
   const theme = useTheme();
   const inset = FRAME_INSET[size] * scale;
+  const { image } = theme.cardBack;
+  if (image !== undefined) {
+    return (
+      <View
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.cardBack.body }]}
+        pointerEvents="none"
+      >
+        <Image
+          testID="card-back-art"
+          source={image}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={0}
+          accessible={false}
+        />
+      </View>
+    );
+  }
   return (
     <View
       style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: theme.cardBack.body }]}

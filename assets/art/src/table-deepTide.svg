@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="390" height="844" viewBox="0 0 390 844">
+<title>Deep Tide table</title>
+<defs>
+<filter id="Tg" filterUnits="userSpaceOnUse" x="-20" y="-20" width="430" height="884"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="TG" filterUnits="userSpaceOnUse" x="-20" y="-20" width="430" height="884"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<radialGradient id="Tbg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#07363f"/><stop offset="1" stop-color="#020f14"/></radialGradient>
+<linearGradient id="Tray" x2="0" y2="1"><stop offset="0" stop-color="#22e4ff" stop-opacity=".12"/><stop offset="1" stop-color="#22e4ff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="390" height="844" fill="url(#Tbg)"/>
+<!-- Light rays. -->
+<polygon points="60,0 104,0 130,620 20,620" fill="url(#Tray)"/>
+<polygon points="150,0 174,0 250,620 190,620" fill="url(#Tray)"/>
+<polygon points="250,0 282,0 450,620 370,620" fill="url(#Tray)"/>
+<polygon points="330,0 358,0 630,620 560,620" fill="url(#Tray)"/>
+<!-- Surface and floor waves. -->
+<path d="M0 90 L0 90.0 L10 92.5 L20 94.3 L30 95.0 L40 94.3 L50 92.5 L60 90.0 L70 87.5 L80 85.7 L90 85.0 L100 85.7 L110 87.5 L120 90.0 L130 92.5 L140 94.3 L150 95.0 L160 94.3 L170 92.5 L180 90.0 L190 87.5 L200 85.7 L210 85.0 L220 85.7 L230 87.5 L240 90.0 L250 92.5 L260 94.3 L270 95.0 L280 94.3 L290 92.5 L300 90.0 L310 87.5 L320 85.7 L330 85.0 L340 85.7 L350 87.5 L360 90.0 L370 92.5 L380 94.3 L390 95.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.10"/>
+<path d="M0 580 L0 580.0 L10 575.5 L20 572.2 L30 571.0 L40 572.2 L50 575.5 L60 580.0 L70 584.5 L80 587.8 L90 589.0 L100 587.8 L110 584.5 L120 580.0 L130 575.5 L140 572.2 L150 571.0 L160 572.2 L170 575.5 L180 580.0 L190 584.5 L200 587.8 L210 589.0 L220 587.8 L230 584.5 L240 580.0 L250 575.5 L260 572.2 L270 571.0 L280 572.2 L290 575.5 L300 580.0 L310 584.5 L320 587.8 L330 589.0 L340 587.8 L350 584.5 L360 580.0 L370 575.5 L380 572.2 L390 571.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.20"/>
+<path d="M0 108 L0 115.0 L10 114.1 L20 111.5 L30 108.0 L40 104.5 L50 101.9 L60 101.0 L70 101.9 L80 104.5 L90 108.0 L100 111.5 L110 114.1 L120 115.0 L130 114.1 L140 111.5 L150 108.0 L160 104.5 L170 101.9 L180 101.0 L190 101.9 L200 104.5 L210 108.0 L220 111.5 L230 114.1 L240 115.0 L250 114.1 L260 111.5 L270 108.0 L280 104.5 L290 101.9 L300 101.0 L310 101.9 L320 104.5 L330 108.0 L340 111.5 L350 114.1 L360 115.0 L370 114.1 L380 111.5 L390 108.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.16"/>
+<path d="M0 602 L0 596.3 L10 599.9 L20 604.1 L30 607.7 L40 609.7 L50 609.7 L60 607.7 L70 604.1 L80 599.9 L90 596.3 L100 594.3 L110 594.3 L120 596.3 L130 599.9 L140 604.1 L150 607.7 L160 609.7 L170 609.7 L180 607.7 L190 604.1 L200 599.9 L210 596.3 L220 594.3 L230 594.3 L240 596.3 L250 599.9 L260 604.1 L270 607.7 L280 609.7 L290 609.7 L300 607.7 L310 604.1 L320 599.9 L330 596.3 L340 594.3 L350 594.3 L360 596.3 L370 599.9 L380 604.1 L390 607.7" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.16"/>
+<path d="M0 126 L0 126.0 L10 121.5 L20 118.2 L30 117.0 L40 118.2 L50 121.5 L60 126.0 L70 130.5 L80 133.8 L90 135.0 L100 133.8 L110 130.5 L120 126.0 L130 121.5 L140 118.2 L150 117.0 L160 118.2 L170 121.5 L180 126.0 L190 130.5 L200 133.8 L210 135.0 L220 133.8 L230 130.5 L240 126.0 L250 121.5 L260 118.2 L270 117.0 L280 118.2 L290 121.5 L300 126.0 L310 130.5 L320 133.8 L330 135.0 L340 133.8 L350 130.5 L360 126.0 L370 121.5 L380 118.2 L390 117.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.22"/>
+<path d="M0 624 L0 631.0 L10 630.1 L20 627.5 L30 624.0 L40 620.5 L50 617.9 L60 617.0 L70 617.9 L80 620.5 L90 624.0 L100 627.5 L110 630.1 L120 631.0 L130 630.1 L140 627.5 L150 624.0 L160 620.5 L170 617.9 L180 617.0 L190 617.9 L200 620.5 L210 624.0 L220 627.5 L230 630.1 L240 631.0 L250 630.1 L260 627.5 L270 624.0 L280 620.5 L290 617.9 L300 617.0 L310 617.9 L320 620.5 L330 624.0 L340 627.5 L350 630.1 L360 631.0 L370 630.1 L380 627.5 L390 624.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.12"/>
+<path d="M0 144 L0 133.0 L10 134.5 L20 138.5 L30 144.0 L40 149.5 L50 153.5 L60 155.0 L70 153.5 L80 149.5 L90 144.0 L100 138.5 L110 134.5 L120 133.0 L130 134.5 L140 138.5 L150 144.0 L160 149.5 L170 153.5 L180 155.0 L190 153.5 L200 149.5 L210 144.0 L220 138.5 L230 134.5 L240 133.0 L250 134.5 L260 138.5 L270 144.0 L280 149.5 L290 153.5 L300 155.0 L310 153.5 L320 149.5 L330 144.0 L340 138.5 L350 134.5 L360 133.0 L370 134.5 L380 138.5 L390 144.0" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.28"/>
+<path d="M0 646 L0 641.8 L10 640.2 L20 640.2 L30 641.8 L40 644.4 L50 647.6 L60 650.2 L70 651.8 L80 651.8 L90 650.2 L100 647.6 L110 644.4 L120 641.8 L130 640.2 L140 640.2 L150 641.8 L160 644.4 L170 647.6 L180 650.2 L190 651.8 L200 651.8 L210 650.2 L220 647.6 L230 644.4 L240 641.8 L250 640.2 L260 640.2 L270 641.8 L280 644.4 L290 647.6 L300 650.2 L310 651.8 L320 651.8 L330 650.2 L340 647.6 L350 644.4 L360 641.8 L370 640.2 L380 640.2 L390 641.8" fill="none" stroke="#22e4ff" stroke-width="1.4" opacity="0.08"/>
+<!-- Kelp at both edges. -->
+<path d="M14 844 L14.0 844 L17.3 824 L20.2 804 L22.4 784 L23.7 764 L24.0 744 L23.1 724 L21.2 704 L18.6 684 L15.4 664 L12.1 644 L9.0 624 L6.4 604" fill="none" stroke="#0a3b3d" stroke-width="7" stroke-linecap="round"/>
+<path d="M14 844 L14.0 844 L17.3 824 L20.2 804 L22.4 784 L23.7 764 L24.0 744 L23.1 724 L21.2 704 L18.6 684 L15.4 664 L12.1 644 L9.0 624 L6.4 604" fill="none" stroke="#b6ff2e" stroke-opacity=".35" stroke-width="1"/>
+<path d="M34 844 L34.0 844 L31.4 824 L29.1 804 L27.3 784 L26.2 764 L26.0 744 L26.7 724 L28.2 704 L30.3 684" fill="none" stroke="#0a3b3d" stroke-width="7" stroke-linecap="round"/>
+<path d="M34 844 L34.0 844 L31.4 824 L29.1 804 L27.3 784 L26.2 764 L26.0 744 L26.7 724 L28.2 704 L30.3 684" fill="none" stroke="#b6ff2e" stroke-opacity=".35" stroke-width="1"/>
+<path d="M370 844 L370.0 844 L367.1 824 L364.4 804 L362.4 784 L361.3 764 L361.0 744 L361.8 724 L363.5 704 L365.9 684 L368.7 664 L371.7 644 L374.5 624" fill="none" stroke="#0a3b3d" stroke-width="7" stroke-linecap="round"/>
+<path d="M370 844 L370.0 844 L367.1 824 L364.4 804 L362.4 784 L361.3 764 L361.0 744 L361.8 724 L363.5 704 L365.9 684 L368.7 664 L371.7 644 L374.5 624" fill="none" stroke="#b6ff2e" stroke-opacity=".35" stroke-width="1"/>
+<path d="M352 844 L352.0 844 L354.3 824 L356.3 804 L357.9 784 L358.8 764 L359.0 744 L358.4 724 L357.1 704" fill="none" stroke="#0a3b3d" stroke-width="7" stroke-linecap="round"/>
+<path d="M352 844 L352.0 844 L354.3 824 L356.3 804 L357.9 784 L358.8 764 L359.0 744 L358.4 724 L357.1 704" fill="none" stroke="#b6ff2e" stroke-opacity=".35" stroke-width="1"/>
+<!-- Jellyfish beside the rivals. -->
+<g transform="translate(42 300) scale(1.1)">
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="#ff2bd6" fill-opacity=".18"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#ff2bd6" stroke-width="3.3800000000000003" stroke-opacity=".35" filter="url(#TG)"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#ff2bd6" stroke-width="1.3" filter="url(#Tg)"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="0.50"/>
+<path d="M-10 2 q-4 10 0 20 q4 10 0 20" fill="none" stroke="#ff2bd6" stroke-opacity=".6" stroke-width="1"/>
+<path d="M-4 2 q4 10 0 20 q-4 10 0 20" fill="none" stroke="#ff2bd6" stroke-opacity=".6" stroke-width="1"/>
+<path d="M3 2 q-4 10 0 20 q4 10 0 20" fill="none" stroke="#ff2bd6" stroke-opacity=".6" stroke-width="1"/>
+<path d="M9 2 q4 10 0 20 q-4 10 0 20" fill="none" stroke="#ff2bd6" stroke-opacity=".6" stroke-width="1"/>
+</g>
+<g transform="translate(352 470) scale(0.9)">
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="#22e4ff" fill-opacity=".18"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#22e4ff" stroke-width="3.3800000000000003" stroke-opacity=".35" filter="url(#TG)"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#22e4ff" stroke-width="1.3" filter="url(#Tg)"/>
+<path d="M-16 0 Q-16 -20 0 -20 Q16 -20 16 0 Q8 4 0 0 Q-8 4 -16 0 Z" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="0.50"/>
+<path d="M-10 2 q-4 10 0 20 q4 10 0 20" fill="none" stroke="#22e4ff" stroke-opacity=".6" stroke-width="1"/>
+<path d="M-4 2 q4 10 0 20 q-4 10 0 20" fill="none" stroke="#22e4ff" stroke-opacity=".6" stroke-width="1"/>
+<path d="M3 2 q-4 10 0 20 q4 10 0 20" fill="none" stroke="#22e4ff" stroke-opacity=".6" stroke-width="1"/>
+<path d="M9 2 q4 10 0 20 q-4 10 0 20" fill="none" stroke="#22e4ff" stroke-opacity=".6" stroke-width="1"/>
+</g>
+<!-- Bubbles. -->
+<circle cx="39.9" cy="249.2" r="2.7" fill="none" stroke="#22e4ff" opacity="0.24"/>
+<circle cx="50.9" cy="512.0" r="5.6" fill="none" stroke="#22e4ff" opacity="0.22"/>
+<circle cx="356.4" cy="373.3" r="6.9" fill="none" stroke="#22e4ff" opacity="0.16"/>
+<circle cx="25.3" cy="404.3" r="6.3" fill="none" stroke="#22e4ff" opacity="0.35"/>
+<circle cx="328.8" cy="460.1" r="2.2" fill="none" stroke="#22e4ff" opacity="0.21"/>
+<circle cx="24.5" cy="334.8" r="5.6" fill="none" stroke="#22e4ff" opacity="0.39"/>
+<circle cx="346.7" cy="623.1" r="5.5" fill="none" stroke="#22e4ff" opacity="0.39"/>
+<circle cx="323.6" cy="268.5" r="4.4" fill="none" stroke="#22e4ff" opacity="0.36"/>
+<circle cx="10.3" cy="300.5" r="6.7" fill="none" stroke="#22e4ff" opacity="0.18"/>
+<circle cx="10.2" cy="399.9" r="4.7" fill="none" stroke="#22e4ff" opacity="0.37"/>
+<circle cx="333.8" cy="452.3" r="5.3" fill="none" stroke="#22e4ff" opacity="0.27"/>
+<circle cx="53.9" cy="289.9" r="6.1" fill="none" stroke="#22e4ff" opacity="0.26"/>
+<circle cx="365.5" cy="400.0" r="2.9" fill="none" stroke="#22e4ff" opacity="0.21"/>
+<circle cx="20.2" cy="292.1" r="2.1" fill="none" stroke="#22e4ff" opacity="0.20"/>
+<circle cx="373.8" cy="553.3" r="2.4" fill="none" stroke="#22e4ff" opacity="0.20"/>
+<circle cx="48.2" cy="579.0" r="4.0" fill="none" stroke="#22e4ff" opacity="0.38"/>
+</svg>

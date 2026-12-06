@@ -43,7 +43,7 @@ colors:
   looks.table.neonGrid.grid: "#7c6cff21"
   looks.table.neonGrid.vignette: "#0000008c"
   looks.table.rooftop.bg: "#0b0820"
-  looks.table.rooftop.bgCenter: "#2e0a42"
+  looks.table.rooftop.bgCenter: "#0d0824"
   looks.table.rooftop.grid: "#ff2bd61f"
   looks.table.rooftop.vignette: "#0000008c"
   looks.table.deepTide.bg: "#020f14"
@@ -126,7 +126,7 @@ Each has a `dim` twin at 35% alpha (`card.<key>.dim`), used as the fill a presse
 - `neutral.white` and `neutral.black` exist only for drawing (the white glow sprites that get tinted, transparent fills). Never use them as a UI color.
 
 ### Theme (swappable)
-The active look is one card back plus one table, composed by `composeTheme(back, table)` (spec 0015). `looks.cardBack.<id>` holds a back's `body`, `frame` and `logo`; `looks.table.<id>` holds a table's `bg`, `bgCenter`, `grid` and `vignette`. The defaults are the **BLITZ!** back (`blitz`) and the **Neon Grid** table (`neonGrid`), drawn in code. **Circuit**, **Afterglow** and **Arcade Token** (backs) and **Rooftop**, **Deep Tide** and **Copper Lounge** (tables) are unlocked by level; their colors are placeholders from the concept sheet until their baked art lands (spec 0015 build plan task 6). The equipped back shows wherever a card back shows; the equipped table shows only on the match and tutorial tables, and every other screen keeps Neon Grid. `galleryAlt` is a throwaway teal look that exists only in the Design Gallery to prove the seam.
+The active look is one card back plus one table, composed by `composeTheme(back, table)` (spec 0015). `looks.cardBack.<id>` holds a back's `body`, `frame` and `logo`; `looks.table.<id>` holds a table's `bg`, `bgCenter`, `grid` and `vignette`. The defaults are the **BLITZ!** back (`blitz`) and the **Neon Grid** table (`neonGrid`), drawn in code. **Circuit**, **Afterglow** and **Arcade Token** (backs) and **Rooftop**, **Deep Tide** and **Copper Lounge** (tables) are unlocked by level; each draws baked art: an SVG source in `assets/art/src/` (`back-<id>.svg`, `table-<id>.svg`), rendered by `pnpm bake:art` to PNGs at 1x, 2x and 3x in `assets/art/backs/` (120 by 168 at 1x, the `lg` card, scaled down for `md` and `sm`) and `assets/art/tables/` (390 by 844 at 1x). A look's optional `image` points at its PNG. A back with art draws the image over the whole card on its `body` color. A table with art draws the image cover fit (it fills the screen and crops at the edges, so the important art stays away from them) in place of the gradient and grid, with the `vignette` and the 4+ edge flash on top. Their colors match the art and fill in while it loads: `bg` is the darkest ground, `bgCenter` the middle where the piles sit, and the contrast test checks ink and inkDim on both. The art follows the locked concepts in `docs/specs/0015-profile-xp-unlocks/art-concepts.html`: every tube has a white hot core and a soft halo, and each table keeps its middle calm. The equipped back shows wherever a card back shows; the equipped table shows only on the match and tutorial tables, and every other screen keeps Neon Grid. `galleryAlt` is a throwaway teal look that exists only in the Design Gallery to prove the seam.
 
 ### Named Rules
 **The Colors Live In One Place Rule.** Every color comes from `@/ui/theme`. ESLint rejects hex, `rgb()`, `hsl()` and named color literals anywhere else in `src/ui`, `src/render` and `src/app`. `transparent` is the one exception.

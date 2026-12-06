@@ -267,17 +267,24 @@ export const jank = {
   badWindows: 3,
 } as const;
 
+/** A baked art image (`require` of a PNG with `@2x` and `@3x` beside it). */
+export type LookImage = number;
+
 export interface TableLook {
   bg: string;
   bgCenter: string;
   grid: string;
   vignette: string;
+  /** The baked table art, drawn cover fit under the vignette. Absent for `neonGrid`. */
+  image?: LookImage;
 }
 
 export interface CardBackLook {
   body: string;
   frame: string;
   logo: string;
+  /** The baked back art, drawn over the whole card. Absent for `blitz`. */
+  image?: LookImage;
 }
 
 /** The active look: one card back and one table, composed by `composeTheme` (spec 0015). */
@@ -287,22 +294,56 @@ export interface Theme {
 }
 
 /**
- * The card backs and tables you can equip (spec 0015 AC-14). `blitz` and `neonGrid` are the
- * defaults, drawn in code. The six others hold placeholder colors taken from the concept sheet
- * until their art lands (spec 0015 build plan task 6).
+ * The card backs and tables you can equip (spec 0015 AC-14, AC-15). `blitz` and `neonGrid` are the
+ * defaults, drawn in code. The six others draw baked art (`assets/art/src/*.svg`, `pnpm bake:art`);
+ * their colors match the art and fill in while the image loads. A table's `bg` is its darkest
+ * ground and `bgCenter` the middle where the piles sit, so the contrast test covers both.
  */
 export const looks = {
   cardBack: {
     blitz: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
-    circuit: { body: '#062530', frame: '#22e4ff', logo: '#22e4ff' },
-    afterglow: { body: '#1c0628', frame: '#ff2bd6', logo: '#ff2bd6' },
-    arcadeToken: { body: '#0b1306', frame: '#b6ff2e', logo: '#b6ff2e' },
+    circuit: {
+      body: '#062530',
+      frame: '#22e4ff',
+      logo: '#22e4ff',
+      image: require('../../../assets/art/backs/circuit.png') as LookImage,
+    },
+    afterglow: {
+      body: '#1c0628',
+      frame: '#ff2bd6',
+      logo: '#ff2bd6',
+      image: require('../../../assets/art/backs/afterglow.png') as LookImage,
+    },
+    arcadeToken: {
+      body: '#0b1306',
+      frame: '#b6ff2e',
+      logo: '#b6ff2e',
+      image: require('../../../assets/art/backs/arcadeToken.png') as LookImage,
+    },
   },
   table: {
     neonGrid: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
-    rooftop: { bg: '#0b0820', bgCenter: '#2e0a42', grid: '#ff2bd61f', vignette: '#0000008c' },
-    deepTide: { bg: '#020f14', bgCenter: '#07363f', grid: '#22e4ff1f', vignette: '#0000009e' },
-    copperLounge: { bg: '#120603', bgCenter: '#36180a', grid: '#ffb0201a', vignette: '#0000008c' },
+    rooftop: {
+      bg: '#0b0820',
+      bgCenter: '#0d0824',
+      grid: '#ff2bd61f',
+      vignette: '#0000008c',
+      image: require('../../../assets/art/tables/rooftop.png') as LookImage,
+    },
+    deepTide: {
+      bg: '#020f14',
+      bgCenter: '#07363f',
+      grid: '#22e4ff1f',
+      vignette: '#0000009e',
+      image: require('../../../assets/art/tables/deepTide.png') as LookImage,
+    },
+    copperLounge: {
+      bg: '#120603',
+      bgCenter: '#36180a',
+      grid: '#ffb0201a',
+      vignette: '#0000008c',
+      image: require('../../../assets/art/tables/copperLounge.png') as LookImage,
+    },
   },
 } as const satisfies {
   cardBack: Record<string, CardBackLook>;

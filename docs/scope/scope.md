@@ -243,13 +243,13 @@ spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hi
 ### 16. Profile, XP & unlocks · in-progress
 Earn XP from matches, level up, and unlock characters and cosmetics (card backs, table themes). Saved on the device.
 **Done when:** XP and level survive restarts; unlocks show clearly on level up; and the progression curve keeps the first hour rewarding.
-spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in `art-concepts.html` beside it) · code in `src/match/progression.ts`, `src/stores/profileStore.ts`, `src/match/runner.ts` (award, pool), `src/ui/progress/`, `src/ui/home/LevelBadge.tsx`, `src/ui/profile/`, `src/app/profile.tsx`
+spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in `art-concepts.html` beside it) · code in `src/match/progression.ts`, `src/stores/profileStore.ts`, `src/match/runner.ts` (award, pool), `src/ui/progress/`, `src/ui/home/LevelBadge.tsx`, `src/ui/profile/`, `src/app/profile.tsx`, `assets/art/` (sources in `src/`), `scripts/bake-art.mjs`
 - [x] Design it (spec): `/architect profile, XP & unlocks`
 - [ ] Build it: `/develop profile, XP & unlocks`
   - [x] Progression loop, plain: progression module, profile store, runner award with the saved pool, plain result XP and unlock cards, Home level badge, locked characters, dev reset (AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19)
   - [x] Tutorial reward: first run grant, the bar and the Glitch card on the last done card (AC-7)
   - [x] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14) · 2026-12-06: built and proven in Jest (`src/ui/profile/__tests__/profile.test.tsx`); `looks.cardBack` and `looks.table` replace `themes`, with placeholder colors from the concept sheet for the six new items (tokens, DESIGN.md, drift and contrast tests updated now). The iPhone check in Expo Go is yours
-  - [ ] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15)
+  - [x] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15) · 2026-12-06: the six pieces are baked from `assets/art/src/` (deterministic, 41 s, 3.6 MB) and drawn by `CardBack`, `TableBackground` and the locker, proven in Jest (`src/render/effects/__tests__/lookArt.test.tsx`). The backs use an even odd margin instead of a clipPath, since resvg 2.6 panics on those clipped layers. Rooftop's `bgCenter` is now the floor color, and the contrast test also checks each table's center. Your iPhone sign off on all six is still owed
   - [ ] Feel and proof: animated reveal, cues and haptic, Reduce Motion, curve simulation, Deep Tide perf run, Maestro flow, Impeccable critique (AC-8, AC-9, AC-16, AC-17, AC-20)
 - [ ] Verify it: `/check verify profile, XP & unlocks`
 - [ ] Test it: `/test profile, XP & unlocks`
