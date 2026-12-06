@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { startFeedback } from '@/match/feedback/director';
 import type { MatchRunner } from '@/match/runner';
 import { BombBlast } from '@/render/effects/BombBlast';
 import { BombFlight } from '@/render/effects/BombFlight';
@@ -26,6 +27,7 @@ import { Button } from '@/ui/Button';
 import { PlayerChip } from '@/ui/PlayerChip';
 import { IceCrust } from '@/ui/PowerStatus';
 import { space, useScale, useTheme } from '@/ui/theme';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 import { BlitzButton } from './BlitzButton';
 import { BombHeat } from './BombToken';
@@ -36,7 +38,7 @@ import { ErrorPanel } from './ErrorPanel';
 import { AimBar, FireControl, useAimGuard } from './FireControl';
 import { HudOverlay, HudUnderlay } from './Hud';
 import { MatchEnd } from './MatchEnd';
-import { matchJankStats, PauseButton, PauseOverlay } from './PauseOverlay';
+import { matchJankStats, PauseButton, PauseOverlay, type PauseVariant } from './PauseOverlay';
 import { PowerBanner } from './PowerBanner';
 import { ResultPanel } from './ResultPanel';
 import { HandClock } from './ShotClock';
@@ -90,10 +92,16 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   const bomb = useMatchStore((s) =>
     s.status !== 'over' && s.view?.bomb?.holder === 0 ? s.view.bomb : null,
   );
+  // Spec 0013 AC-8: your chip carries your shot clock.
+  const { setNode: chipRef, onLayout: chipLayout } = useSpotlightTarget('shot-clock:0');
+  const { setNode: keepRef, onLayout: keepLayout } = useSpotlightTarget('keep-button');
 
   return (
     <>
       <View
+        ref={chipRef}
+        onLayout={chipLayout}
+        collapsable={false}
         style={[styles.abs, { left: ACTION_ROW.side * scale, top: (ACTION_ROW.top + 16) * scale }]}
       >
         <PlayerChip
@@ -113,6 +121,9 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
 
       {canKeep && (
         <View
+          ref={keepRef}
+          onLayout={keepLayout}
+          collapsable={false}
           style={[
             styles.abs,
             {
@@ -152,7 +163,30 @@ function ActionRow({ runner }: { runner: MatchRunner }) {
   );
 }
 
-export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: () => void }) {
+export interface MatchScreenProps {
+  runner: MatchRunner;
+  onHome: () => void;
+  /**
+   * Spec 0013 AC-12: a tutorial drill's end never shows the result panel or the win burst (the
+   * drill done card shows instead).
+   */
+  hideResult?: boolean;
+  /** Spec 0013 AC-14: the pause overlay's variant (the tutorial's has Leave, no Restart). */
+  pauseVariant?: PauseVariant;
+  /** The tutorial pause overlay's Skip tutorial (first run only). */
+  onSkipTutorial?: () => void;
+  /** Spec 0013 AC-18: the tutorial error panel's Skip this drill. */
+  onSkipDrill?: () => void;
+}
+
+export function MatchScreen({
+  runner,
+  onHome,
+  hideResult = false,
+  pauseVariant = 'match',
+  onSkipTutorial,
+  onSkipDrill,
+}: MatchScreenProps) {
   const scale = useScale();
   const theme = useTheme();
   const fx = useEffects();
@@ -164,6 +198,9 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
 
   useMatchLifecycle(runner, onHome);
   useAimGuard();
+
+  // Spec 0012 AC-3: sound and haptics subscribe before the runner starts, so they hear `dealt`.
+  useEffect(() => startFeedback(runner), [runner]);
 
   useEffect(() => {
     runner.start();
@@ -195,12 +232,21 @@ export function MatchScreen({ runner, onHome }: { runner: MatchRunner; onHome: (
           {/* Spec 0011 AC-10, AC-14: above the chips, so the token lands on them. */}
           <BombFlight runner={runner} />
           <BombBlast runner={runner} shake={shake} />
-          <MatchEnd />
+          {!hideResult && <MatchEnd />}
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
-          <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />
-          <PauseOverlay runner={runner} onQuit={onHome} />
-          <ErrorPanel onNewMatch={() => runner.restart()} onHome={onHome} />
+          {!hideResult && <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />}
+          <PauseOverlay
+            runner={runner}
+            onQuit={onHome}
+            variant={pauseVariant}
+            onSkipTutorial={onSkipTutorial}
+          />
+          <ErrorPanel
+            onNewMatch={() => runner.restart()}
+            onHome={onHome}
+            onSkipDrill={onSkipDrill}
+          />
         </Animated.View>
       </SafeAreaView>
     </View>

@@ -82,3 +82,69 @@ describe('the screen reader flag', () => {
     expect(service.screenReaderOn()).toBe(false);
   });
 });
+
+describe('onScreenReaderChange (spec 0012 AC-13)', () => {
+  it('waits for the first answer, then fans out each real change', async () => {
+    const { service, answer, changed } = setup();
+    const seen: boolean[] = [];
+    service.onScreenReaderChange((on) => seen.push(on));
+    expect(seen).toEqual([]);
+    answer(false);
+    await flush();
+    changed(true);
+    changed(true); // no change, no call
+    changed(false);
+    expect(seen).toEqual([false, true, false]);
+  });
+
+  it('calls a late listener at once with the known value, and unsubscribes', async () => {
+    const { service, answer, changed } = setup();
+    answer(true);
+    await flush();
+    const fn = jest.fn();
+    const off = service.onScreenReaderChange(fn);
+    expect(fn).toHaveBeenCalledWith(true);
+    off();
+    changed(false);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('announce (spec 0013 AC-16)', () => {
+  it('speaks the line while a screen reader is on', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+    answer(true);
+    await flush();
+
+    service.announce('Tap the deck.');
+
+    expect(speak).toHaveBeenCalledWith('Tap the deck.');
+  });
+
+  it('stays quiet before the first answer and with the screen reader off', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+
+    service.announce('Too early.');
+    answer(false);
+    await flush();
+    service.announce('Nobody hears this.');
+
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('skips empty text even with the screen reader on', async () => {
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockReturnValue();
+    speak.mockClear();
+    const { service, answer } = setup();
+    answer(true);
+    await flush();
+
+    service.announce('');
+
+    expect(speak).not.toHaveBeenCalled();
+  });
+});

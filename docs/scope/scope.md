@@ -25,9 +25,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 10 | Slam-In | Release 2 | in-progress |
 | 11 | Shot Clock | Release 2 | in-progress |
 | 12 | Hot Potato Bomb | Release 2 | in-progress |
-| 13 | Sound, music & haptics | Release 3 | planned |
-| 14 | Tutorial | Release 3 | planned |
-| 15 | Settings | Release 3 | planned |
+| 13 | Sound, music & haptics | Release 3 | in-progress |
+| 14 | Tutorial | Release 3 | in-progress |
+| 15 | Settings | Release 3 | in-progress |
 | 16 | Profile, XP & unlocks | Release 4 | planned |
 | 17 | Analytics & crash reporting | Release 5 | planned |
 | 18 | Ads & remove ads purchase | Release 5 | planned |
@@ -198,20 +198,45 @@ spec [0011](../specs/0011-hot-potato-bomb/index.md) · code in `src/engine/rules
 
 ## Release 3: Feel & onboarding
 
-### 13. Sound, music & haptics · needs a decision
+### 13. Sound, music & haptics · in-progress
 Punchy sound effects for every action, a neon arcade music loop, and haptic feedback tuned to big moments (chains, slams, the bomb, BLITZ!).
 **Done when:** every key action has sound and haptics; audio respects the silent switch and settings; and nothing stutters during play.
-- [ ] Design it (spec): `/architect sound, music & haptics`
+spec [0012](../specs/0012-sound-music-haptics/index.md) · code in `src/services/audio/`, `src/services/haptics.ts`, `src/stores/settingsStore.ts`, `src/ui/gallery/AudioPanel.tsx`, `src/match/feedback/`, `src/ui/pressCue.ts`, `assets/sounds/`
+- [x] Design it (spec): `/architect sound, music & haptics`
+- [ ] Build it: `/develop sound, music & haptics`
+  - [ ] Foundations: native installs, prefs store on MMKV, audio engine with both backends, haptics service, CC0 SFX with credits, dev audio panel, EAS dev build (AC-1, AC-6, AC-11, AC-15, AC-16, AC-18, AC-19). Code landed 2026-12-05; only the EAS dev build is left, held until the Music slice adds `modules/other-audio` so one build covers every native piece
+  - [x] SFX and haptics in the match: cue map, on the beat director, chain pitch, bot mix, countdowns, fuse loop, UI cues, shortlist approved by ear (AC-2 to AC-5, AC-7, AC-8, AC-17). Code landed 2026-12-05; the in house synth set was approved by ear 2026-12-05 (may be retuned later)
+  - [x] Music: iOS other audio module, menu and match loops, crossfade, match end stingers, ducking, screen reader gain, lifecycle (AC-9, AC-10, AC-12 to AC-14) · 2026-12-05: code and tests landed, with in house CC0 loops from `scripts/synth-music.py`. The Swift module compile, the by ear loop seam check and the ducking feel wait on the EAS dev build
+  - [ ] Proof: iPhone perf run, Maestro audio flow, playtest in Expo Go and on a dev build (AC-20 to AC-22) · 2026-12-05: `e2e/audio.yaml` written and syntax checked. The Expo Go perf run and playtest checked out on the iPhone the same day. Owed on the new MacBook: the EAS dev build (held to save the free quota), its perf run, `maestro test e2e/audio.yaml` and the dev build playtest
+- [ ] Verify it: `/check verify sound, music & haptics`
+- [ ] Test it: `/test sound, music & haptics`
 
-### 14. Tutorial · needs a decision
+### 14. Tutorial · in-progress
 A short guided first match that teaches the basics, then chains, Slam-In, the clock and the bomb, one at a time.
 **Done when:** a new player finishes the tutorial in under 3 minutes, can replay it from settings, and the first real match starts right after.
-- [ ] Design it (spec): `/architect tutorial`
+spec [0013](../specs/0013-tutorial/index.md) (the Settings replay row is built by #15) · code in `src/match/tutorial/`, `src/ui/tutorial/`, `src/app/tutorial.tsx`, `src/stores/tutorialStore.ts`, `src/stores/coachStore.ts`
+- [x] Design it (spec): `/architect tutorial`
+- [x] Build it: `/develop tutorial`
+  - [x] Engine and runner: `deal`, scripted bots, `drill` sessions, `hold` (AC-1 to AC-3a)
+  - [x] Basics on your iPhone, plain: director, gate, progress store, `/tutorial` route, bubble, Play routing, old tests kept green (AC-4 to AC-6, AC-9 to AC-12, AC-20) · 2026-12-06: built and proven headless, and checked on your iPhone in Expo Go. Basics runs color, Wild (any color), draw, number, BLITZ!, last card (approved 2026-12-06: the Wild must precede the draw, and the number match follows it so you never hold 1 card before the BLITZ! lesson). The Maestro skip subflow runs at each flow's start, not after Play, since Skip starts the Easy 3 seat match
+  - [x] Spotlight, Skip and leave: tokens, dim cutout, skip confirm, pause variant, breadcrumbs (AC-8, AC-13, AC-14, AC-18)
+  - [x] Twist drills, replay and the ending: chains, slam, clock, bomb, retries, screen reader, `tutorial.step` cue, How to play list, headless suite with the 160 s budget (AC-7, AC-12, AC-15 to AC-17, AC-19) · 2026-12-06: built and proven headless and in Jest; all five drills total about 148 s nominal. Checked on your iPhone in Expo Go (the Freeze aim fix and the How to play replay included)
+  - [x] Proof: Maestro flows, iPhone perf run, new player playtest, copy approval (AC-21 to AC-23) · 2026-12-06: `e2e/tutorial.yaml` and `e2e/tutorial-replay.yaml` written; the iPhone perf run, playtest and coach copy confirmed by you in Expo Go. The Impeccable critique waits for the new Mac's iOS simulator, and both Maestro flows run once a dev build exists
+- [ ] Verify it: `/check verify tutorial`
+- [x] Test it: `/test tutorial` · 2026-12-06: 1415 of 1415 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the gate (AC-6), the first run ending and resume in the route (AC-12, AC-14), `announce` (AC-16) and the dev reset (AC-10)
 
-### 15. Settings
-Sound, music and haptics toggles, a replay tutorial option, and links to the privacy policy and terms.
+### 15. Settings · in-progress
+Sound, music and haptics toggles, a replay tutorial option (a row opening `/tutorial?replay=1`, from spec 0013), and links to the privacy policy and terms.
 **Done when:** every setting persists across app restarts and takes effect immediately.
-- [ ] Build it: `/develop settings`
+spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hidden until #19 sets their URLs) · code in `src/app/settings.tsx`, `src/ui/settings/`, `src/ui/Toggle.tsx`, `src/ui/navigation.ts`, `src/services/legal.ts`, `src/services/appInfo.ts`, `src/stores/setupStore.ts`, `e2e/settings.yaml`
+- [x] Design it (spec): `/architect settings`
+- [x] Build it: `/develop settings`
+  - [x] Settings you can use: Home gear, `/settings` sheet, neon Toggle, audio rows, How to play, shared `goHome` (AC-1 to AC-5)
+  - [x] Remembered setup: persist `setupStore` with per field sanitize, test reset helper, restart tests (AC-8)
+  - [x] About group: hidden legal rows with the in app browser, version line (AC-6, AC-7)
+  - [x] Proof: Jest, `e2e/settings.yaml`, iPhone check in Expo Go; the on device restart check waits for the dev build (AC-9) · 2026-12-06: Jest written (1481 of 1482 passing outside the arena, 1 skipped), `e2e/settings.yaml` passes `maestro check-syntax`; the skip tutorial subflow now taps the setup back to its defaults; the iPhone check in Expo Go confirmed by you. The on device restart check and the Maestro run wait for the dev build (spec 0014 Follow-up)
+- [ ] Verify it: `/check verify settings`
+- [x] Test it: `/test settings` · 2026-12-06: 1484 of 1485 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the shared `goHome` close rule (AC-2). Every other automatable AC was already locked in by the Proof slice
 
 ## Release 4: Progression
 

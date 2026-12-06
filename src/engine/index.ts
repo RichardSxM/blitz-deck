@@ -2,7 +2,7 @@
 // moves reach `apply` through the match runner (spec 0001, rule 2).
 
 export { apply } from './apply';
-export { cardOf, COLORS, CARD_COUNT, CLASSIC_DECK_SIZE, handPoints } from './cards';
+export { cardOf, COLORS, CARD_COUNT, CLASSIC_DECK_SIZE, deckFor, handPoints } from './cards';
 export { CHARACTER_IDS, CHARACTERS, isCharacterId, powerOf, rotateCharacters } from './characters';
 export { createMatch } from './create';
 export { nextDeadline } from './deadline';

@@ -1,14 +1,11 @@
-import { router, useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router';
+import { useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router';
 
 import { parseMatchParams } from '@/match/params';
 import { useMatchRunner } from '@/match/useMatchRunner';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
 import { MatchScreen } from '@/ui/match/MatchScreen';
-
-function goHome() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
+import { goHome } from '@/ui/navigation';
+import { useMusicScene } from '@/ui/useMusicScene';
 
 /**
  * `/match?seats=2|3|4&difficulty=easy|normal|hard&mode=classic|blitz&character=random|<id>&seed=<u32>`
@@ -23,6 +20,8 @@ export default function MatchRoute() {
     mode?: string;
     character?: string;
   }>();
+  // Spec 0012 AC-9: the match loop, crash screen included (it is still the match screen).
+  useMusicScene('match');
   const { seats, seed, difficulty, mode, character } = parseMatchParams(params);
   const runner = useMatchRunner(seats, difficulty, mode, seed, character);
 

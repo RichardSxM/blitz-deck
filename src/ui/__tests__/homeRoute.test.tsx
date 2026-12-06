@@ -3,8 +3,13 @@
 // Lives here, not in src/app/, so Expo Router never treats it as a route.
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 
+import { StyleSheet } from 'react-native';
+
 import Home from '@/app/index';
-import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { reportError } from '@/services/sentry';
+import { resetSetupForTests } from '@/stores/setupStore';
+import { tutorialStore } from '@/stores/tutorialStore';
+import { size } from '@/ui/theme';
 
 const mockPush = jest.fn();
 const mockFocus: { current: (() => void) | null } = { current: null };
@@ -38,10 +43,37 @@ jest.mock('@/services/sentry', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  setupStore.setState(initialSetupState);
+  resetSetupForTests();
+  // Spec 0013 AC-20: these tests are about the match; the tutorial is already done.
+  tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'finished' });
 });
 
 describe('Home route', () => {
+  it.each([
+    ['new', null],
+    ['inProgress', 'basics'],
+  ] as const)(
+    'opens the tutorial from Play while it is %s (spec 0013 AC-11)',
+    async (status, next) => {
+      tutorialStore.setState({ status, nextDrill: next, outcome: null });
+      await render(<Home />);
+
+      await userEvent.setup().press(screen.getByTestId('play-button'));
+
+      expect(mockPush).toHaveBeenCalledWith('/tutorial');
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('opens the match from Play once the tutorial was skipped (spec 0013 AC-11)', async () => {
+    tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'skipped' });
+    await render(<Home />);
+
+    await userEvent.setup().press(screen.getByTestId('play-button'));
+
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/match' }));
+  });
+
   it('opens a 4 seat Normal table from Play on a cold launch', async () => {
     await render(<Home />);
 
@@ -92,6 +124,78 @@ describe('Home route', () => {
     await user.press(screen.getByTestId('play-button'));
 
     expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['new', 'done'] as const)(
+    'opens the drill list from How to play while the tutorial is %s (spec 0013 AC-15)',
+    async (status) => {
+      tutorialStore.setState(
+        status === 'done'
+          ? { status, nextDrill: null, outcome: 'finished' }
+          : { status, nextDrill: null, outcome: null },
+      );
+      await render(<Home />);
+      const link = screen.getByTestId('how-to-play-link');
+      expect(link.props.accessibilityRole).toBe('link');
+
+      await userEvent.setup().press(link);
+
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/tutorial', params: { replay: '1' } });
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(['new', 'done'] as const)(
+    'shows the Settings gear and opens /settings while the tutorial is %s (spec 0014 AC-1)',
+    async (status) => {
+      tutorialStore.setState(
+        status === 'done'
+          ? { status, nextDrill: null, outcome: 'finished' }
+          : { status, nextDrill: null, outcome: null },
+      );
+      await render(<Home />);
+      const gear = screen.getByRole('button', { name: 'Settings' });
+      expect(gear.props.testID).toBe('settings-button');
+      const style = StyleSheet.flatten(gear.props.style);
+      expect(style.width).toBeGreaterThanOrEqual(size.hit.min);
+      expect(style.height).toBeGreaterThanOrEqual(size.hit.min);
+      expect(style.position).toBe('absolute');
+
+      await userEvent.setup().press(gear);
+
+      expect(mockPush).toHaveBeenCalledWith('/settings');
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('shares the Play guard with the gear: a burst opens one sheet, Play waits for focus', async () => {
+    const user = userEvent.setup();
+    await render(<Home />);
+    const gear = screen.getByTestId('settings-button');
+
+    for (let i = 0; i < 3; i++) await user.press(gear);
+    await user.press(screen.getByTestId('play-button'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+
+    await act(async () => mockFocus.current?.());
+    await user.press(screen.getByTestId('play-button'));
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopens the guard and reports when the Settings push throws', async () => {
+    const error = new Error('navigation failed');
+    mockPush.mockImplementationOnce(() => {
+      throw error;
+    });
+    const user = userEvent.setup();
+    await render(<Home />);
+
+    await user.press(screen.getByTestId('settings-button'));
+    await user.press(screen.getByTestId('settings-button'));
+
+    expect(mockPush).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenCalledWith(error, { area: 'home', action: 'settings' });
   });
 
   it('keeps the dev tools below Play and drops the old difficulty buttons', async () => {

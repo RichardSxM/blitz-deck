@@ -174,12 +174,30 @@ export interface MatchState {
   result: Placing[] | null;
 }
 
+/**
+ * An exact table for the tutorial and repros (spec 0013 AC-1). Every other deck card is
+ * shuffled with the seed and goes under `drawTop`.
+ */
+export interface Deal {
+  /** Exactly one per seat, each 1 to 20 cards. */
+  hands: CardId[][];
+  /** The discard's only card. Must be a number card. */
+  start: CardId;
+  /** Drawn first to last, before the shuffled rest. May be empty. */
+  drawTop: CardId[];
+  first: Seat;
+  /** One per seat. Needs the meter twist; full only at a seat with a character. */
+  meters?: number[];
+}
+
 export interface Setup {
   /** u32 seed. The runner draws it at match start; tests pass fixed seeds. */
   seed: number;
   rules: Ruleset;
   /** One entry per seat (#9). null or omitted means no character. Needs the meter twist. */
   characters?: (CharacterId | null)[];
+  /** An exact deal (spec 0013 AC-1). Real matches never set it. */
+  deal?: Deal;
 }
 
 // ---------------------------------------------------------------------------

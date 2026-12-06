@@ -6,7 +6,8 @@
 import { botThinkMs, lateCallDelay, makeBotPolicy, planTurn, slamDelay } from '@/bots/policy';
 import { entryBefore, slamEntryStale, turnEntryStale, type BotEntryKind } from '@/bots/queue';
 import { botProfile, drawLineup, isBotId, isDifficulty } from '@/bots/roster';
-import type { BotId, Difficulty } from '@/bots/types';
+import { scriptedPolicy, type ScriptedTurn } from '@/bots/scripted';
+import type { BotId, BotPolicy, Difficulty } from '@/bots/types';
 import {
   apply,
   builtTwists,
@@ -38,6 +39,9 @@ import type {
   Ruleset,
   SeatMove,
   CharacterId,
+  Deal,
+  Seat,
+  Twists,
 } from '@/engine';
 import {
   initialMatchState,
@@ -96,23 +100,63 @@ export interface MatchSetup {
    * relaxed. Set by the runner, absent otherwise, so a replay rebuilds the same ruleset.
    */
   relaxedClock?: true;
+  /**
+   * Spec 0013 AC-3: a tutorial scene. Needs `seed`, `lineup` and `characters`; its bots play
+   * their scripts and its ruleset turns on only the twists it names.
+   */
+  drill?: DrillSetup;
 }
+
+/** One tutorial scene's table (spec 0013 AC-3). Plain JSON, so an error report replays it. */
+export interface DrillSetup {
+  deal: Deal;
+  /** Keyed by bot seat. */
+  script: Record<Seat, ScriptedTurn[]>;
+  twists: Partial<Twists>;
+  /** Both fuse bounds, when the bomb is on. */
+  fuseMs?: number;
+  turnMs?: number;
+  /** Every scripted bot thinks exactly this long. */
+  thinkMs: number;
+}
+
+const ALL_TWISTS_OFF: Twists = {
+  chains: false,
+  meter: false,
+  slamIn: false,
+  shotClock: false,
+  bomb: false,
+};
 
 /**
  * The session's ruleset: Classic, or Blitz with every built twist and maybe the relaxed clock,
- * which also relaxes the bomb's fuse (spec 0011 AC-8).
+ * which also relaxes the bomb's fuse (spec 0011 AC-8). A drill turns on only its own twists and
+ * timings; the relaxed values still win on top (spec 0013 AC-3).
  */
-export function rulesFor(setup: Pick<MatchSetup, 'seats' | 'mode' | 'relaxedClock'>): Ruleset {
+export function rulesFor(
+  setup: Pick<MatchSetup, 'seats' | 'mode' | 'relaxedClock' | 'drill'>,
+): Ruleset {
+  const relaxed = setup.relaxedClock && {
+    turnMs: RELAXED_TURN_MS,
+    drawDecisionMs: RELAXED_DRAW_MS,
+    fuseMinMs: RELAXED_FUSE_MIN_MS,
+    fuseMaxMs: RELAXED_FUSE_MAX_MS,
+  };
+  const drill = setup.drill;
+  if (drill) {
+    return resolveRules('classic', {
+      seats: setup.seats,
+      twists: { ...ALL_TWISTS_OFF, ...drill.twists },
+      ...(drill.turnMs !== undefined && { turnMs: drill.turnMs }),
+      ...(drill.fuseMs !== undefined && { fuseMinMs: drill.fuseMs, fuseMaxMs: drill.fuseMs }),
+      ...relaxed,
+    });
+  }
   if (setup.mode !== 'blitz') return resolveRules('classic', { seats: setup.seats });
   return resolveRules('classic', {
     seats: setup.seats,
     twists: builtTwists(),
-    ...(setup.relaxedClock && {
-      turnMs: RELAXED_TURN_MS,
-      drawDecisionMs: RELAXED_DRAW_MS,
-      fuseMinMs: RELAXED_FUSE_MIN_MS,
-      fuseMaxMs: RELAXED_FUSE_MAX_MS,
-    }),
+    ...relaxed,
   });
 }
 
@@ -186,6 +230,11 @@ export interface MatchRunner {
   firePower(args: PowerArgs | undefined, stampMs: number): void;
   pause(reason: PauseReason): void;
   resume(): void;
+  /**
+   * Spec 0013 AC-3a: freezes active time like pause, but input stays live and the status and
+   * overlay never change. Idempotent. A pause during a hold pauses; resume returns to held.
+   */
+  hold(on: boolean): void;
   restart(): void;
   dispose(): void;
   subscribe(listener: (batch: EventBatch) => void): () => void;
@@ -230,6 +279,11 @@ interface Session {
     pausedTotalMs: number;
     /** Wall time the last pause began: a touch that started before it is dropped (AC-5). */
     lastPausedAtMs: number | null;
+    /**
+     * Spec 0013 AC-3a: wall time the hold began. When a hold and a pause overlap, the later one
+     * takes the earlier one's start, so the frozen span is counted once.
+     */
+    heldAtMs: number | null;
   };
   /** JS wall time minus UI thread time (spec 0009 AC-5). Added to every UI thread stamp. */
   clockOffsetMs: number;
@@ -260,6 +314,8 @@ interface Session {
   deadlineFire: { lateMs: number; yielded: boolean };
   /** Spec 0010 AC-15: your last timeout, until the next settle sends its breadcrumb. */
   clockCrumb: ClockCrumb | null;
+  /** Spec 0013 AC-3: a scripted seat that waited, asked again only on a later turn. */
+  drillWait: { seat: number; turn: number } | null;
 }
 
 /** A turn decision, a late BLITZ! call (AC-9), or a slam (spec 0009 AC-8). */
@@ -396,6 +452,15 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   if (setup.character !== undefined && !isCharacterPick(setup.character)) {
     throw new Error(`createMatchRunner: bad character ${JSON.stringify(setup.character)}`);
   }
+  if (
+    setup.drill !== undefined &&
+    (setup.seed === undefined ||
+      setup.lineup === undefined ||
+      setup.characters === undefined ||
+      setup.characters.length !== setup.seats)
+  ) {
+    throw new Error('createMatchRunner: a drill needs seed, lineup and characters');
+  }
   const character: CharacterPick = setup.character ?? 'random';
   const { store } = deps;
   const { difficulty } = setup;
@@ -411,14 +476,26 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   // ---------------------------------------------------------------------------
   // Clock and timers (every target is active match time, never wall time)
 
+  /** The wall time active time froze at (a pause, a hold, or both), else null. */
+  function frozenAt(s: Session): number | null {
+    return s.clock.pausedAtMs ?? s.clock.heldAtMs;
+  }
+
   function activeNow(s: Session): number {
-    const wall = s.clock.pausedAtMs ?? deps.clock();
+    const wall = frozenAt(s) ?? deps.clock();
+    return wall - s.clock.originMs - s.clock.pausedTotalMs;
+  }
+
+  /** A JS wall stamp in active time, no later than the frozen instant while held (AC-3a). */
+  function rawActive(s: Session, wallMs: number): number {
+    const frozen = frozenAt(s);
+    const wall = frozen === null ? wallMs : Math.min(wallMs, frozen);
     return wall - s.clock.originMs - s.clock.pausedTotalMs;
   }
 
   /** A JS stamp in active time, raised to at least `state.now`. */
   function stampToActive(s: Session, stampMs: number): { at: number; lagMs: number } {
-    const raw = stampMs - s.clock.originMs - s.clock.pausedTotalMs;
+    const raw = rawActive(s, stampMs);
     return { at: Math.max(raw, s.state.now), lagMs: Math.max(0, s.state.now - raw) };
   }
 
@@ -457,7 +534,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   /** Sets a wall timer for a stored target. Paused sessions keep the target, not a handle. */
   function armHandle(s: Session, key: TimerKey): void {
     const t = s.timers[key];
-    if (!t || s.clock.pausedAtMs !== null) return;
+    if (!t || frozenAt(s) !== null) return;
     clearHandle(s, key);
     const grace = key === 'deadline' ? INPUT_GRACE_MS : 0;
     const delay = Math.max(0, t.targetActiveMs - activeNow(s) + grace);
@@ -528,9 +605,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     return slamTwin(view(s.state, HUMAN_SEAT));
   }
 
+  /**
+   * The ring, countdowns and audio freeze at `pausedAtMs`, so a hold publishes its start there
+   * too (spec 0013 AC-3a, AC-17), with `onHold` telling the two apart.
+   */
   function publishClock(s: Session): void {
-    const { originMs, pausedTotalMs, pausedAtMs } = s.clock;
-    store.setState({ clock: { originMs, pausedTotalMs, pausedAtMs, offsetMs: s.clockOffsetMs } });
+    const { originMs, pausedTotalMs } = s.clock;
+    store.setState({
+      clock: { originMs, pausedTotalMs, pausedAtMs: frozenAt(s), offsetMs: s.clockOffsetMs },
+      onHold: s.clock.heldAtMs !== null,
+    });
   }
 
   /** AC-18: one breadcrumb per window you claimed in or had a held move in. No other data. */
@@ -901,11 +985,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       return;
     }
     const t = s.timers.bot;
-    if (
-      t &&
-      t.targetActiveMs === head.move.at &&
-      (t.handle !== null || s.clock.pausedAtMs !== null)
-    )
+    if (t && t.targetActiveMs === head.move.at && (t.handle !== null || frozenAt(s) !== null))
       return;
     setTimer(s, 'bot', head.move.at);
   }
@@ -998,14 +1078,16 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
 
   function afterSettle(s: Session, at: number): void {
     if (s.state.phase !== 'playing') return;
+    const drill = s.setup.drill !== undefined;
     // A settle opened a window when its `opensAt` is this settle's `at` (spec 0009 AC-8).
     let slammer: number | null = null;
     if (s.state.slamWindow?.opensAt === at) {
       sendHeldSlam(s);
       if (s.state.phase !== 'playing') return;
-      slammer = rollSlam(s, at);
+      // Spec 0013 AC-3: scripted bots never slam and never call BLITZ! late.
+      if (!drill) slammer = rollSlam(s, at);
     }
-    rollLateCalls(s, at);
+    if (!drill) rollLateCalls(s, at);
     const seat = s.state.current;
     const stage = s.state.turn.stage;
     if (stage !== 'choose' && stage !== 'drawnDecision') return;
@@ -1014,6 +1096,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       applyHeldTap(s, at);
       return;
     }
+    if (drill && s.drillWait?.seat === seat && s.drillWait.turn === s.state.turnCount) return;
     const rng = botStream(s, seat);
     const policy = policies[seat];
     const id = lineup?.[seat - 1];
@@ -1021,8 +1104,18 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     const v = view(s.state, seat);
     // The think time comes from the same stream, right after the decision (AC-10), or first
     // while the bot holds the bomb (spec 0011 AC-4).
-    const plan = planTurn(policy, (pv, r) => botThinkMs(id, difficulty, pv, r), v, rng);
-    if (!plan) throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
+    const think = s.setup.drill
+      ? () => (s.setup.drill as DrillSetup).thinkMs
+      : (pv: PlayerView, r: RngState) => botThinkMs(id, difficulty, pv, r);
+    const plan = planTurn(policy, think, v, rng);
+    if (!plan) {
+      // Spec 0013 AC-3: a scripted `wait` queues nothing until the seat's next turn.
+      if (drill) {
+        s.drillWait = { seat, turn: s.state.turnCount };
+        return;
+      }
+      throw new Error(`bot ${id} on seat ${seat} passed on its own turn`);
+    }
     enqueueBot(s, {
       kind: 'turn',
       move: { ...plan.intent, at: at + plan.thinkMs } as SeatMove,
@@ -1114,7 +1207,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   ): { at: number; lagMs: number; late: boolean } | null {
     const w = s.state.slamWindow;
     if (!w || w.opensAt === null || w.closesAt === null) return null;
-    const raw = wallMs - s.clock.originMs - s.clock.pausedTotalMs;
+    const raw = rawActive(s, wallMs);
     const lagMs = Math.max(0, s.state.now - raw);
     if (raw >= w.closesAt) return { at: raw, lagMs, late: true };
     const at = Math.min(Math.max(raw, w.opensAt + SLAM_FLOOR_MS), w.closesAt - 1);
@@ -1176,7 +1269,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   function slamTap(s: Session, cardId: CardId, wallMs: number): boolean {
     const last = s.lastTwin;
     if (last && last.cardId === cardId && deps.clock() <= last.untilWallMs) {
-      markLate(s, wallMs - s.clock.originMs - s.clock.pausedTotalMs, 0);
+      markLate(s, rawActive(s, wallMs), 0);
       return true;
     }
     // Your twin is already claimed: another tap on it waits with the claim, never a held play
@@ -1243,7 +1336,15 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     generation += 1;
     if (!lineup) lineup = drawLineup(seed, (setup.seats - 1) as 1 | 2 | 3);
     const seated = lineup;
-    if (policies.length === 0) {
+    const drill = setup.drill;
+    if (drill) {
+      // Spec 0013 AC-2, AC-3: fresh scripts every session, so a scene always replays the same.
+      const ranOut = (seat: Seat) => crumb('script ran out', { tutorial: true, seat });
+      policies = [
+        null,
+        ...seated.map((_, i): BotPolicy => scriptedPolicy(drill.script[i + 1] ?? [], ranOut)),
+      ];
+    } else if (policies.length === 0) {
       policies = [null, ...seated.map((id) => makeBotPolicy(id, difficulty))];
     }
     // Spec 0010 AC-7: read at each session start; a change mid match waits for the next one.
@@ -1253,15 +1354,26 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (relaxed) sessionSetup.relaxedClock = true;
     const rules = rulesFor(sessionSetup);
     // Spec 0008 AC-8, AC-11: resolved from each session's seed, so restart and rematch re-pick.
-    const characters = resolveCharacters(seed, setup.mode, character, seated);
-    const created = createMatch({ seed, rules, characters });
+    // A drill seats exactly the characters it names (spec 0013 AC-3).
+    const characters = drill
+      ? [...(setup.characters ?? [])]
+      : resolveCharacters(seed, setup.mode, character, seated);
+    const created = createMatch(
+      drill ? { seed, rules, characters, deal: drill.deal } : { seed, rules, characters },
+    );
     const s: Session = {
       generation,
       setup: { ...sessionSetup, characters: [...characters] },
       seed,
       state: created.state,
       moves: [],
-      clock: { originMs: deps.clock(), pausedAtMs: null, pausedTotalMs: 0, lastPausedAtMs: null },
+      clock: {
+        originMs: deps.clock(),
+        pausedAtMs: null,
+        pausedTotalMs: 0,
+        lastPausedAtMs: null,
+        heldAtMs: null,
+      },
       clockOffsetMs: 0,
       heldTap: null,
       heldSlam: null,
@@ -1275,10 +1387,17 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       batchId: 0,
       deadlineFire: { lateMs: 0, yielded: false },
       clockCrumb: null,
+      drillWait: null,
     };
     session = s;
     store.setState(
-      { ...initialMatchState, seatMeta: seatMetaFor(seated), difficulty, mode: setup.mode },
+      {
+        ...initialMatchState,
+        seatMeta: seatMetaFor(seated),
+        difficulty,
+        mode: setup.mode,
+        relaxedClock: relaxed,
+      },
       true,
     );
     guarded(s.generation, 'start', () => {
@@ -1445,8 +1564,10 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       guarded(s.generation, 'pause', () => {
         const { status, overlay } = store.getState();
         if (status === 'over' || status === 'error' || s.clock.pausedAtMs !== null) return;
-        s.clock.pausedAtMs = deps.clock();
-        s.clock.lastPausedAtMs = s.clock.pausedAtMs;
+        const wall = deps.clock();
+        // A pause inside a hold freezes from the hold's start (spec 0013 AC-3a).
+        s.clock.pausedAtMs = s.clock.heldAtMs ?? wall;
+        s.clock.lastPausedAtMs = wall;
         for (const key of TIMER_KEYS) clearHandle(s, key);
         publishClock(s);
         s.beforePause = { status, overlay };
@@ -1460,7 +1581,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       if (!s) return;
       guarded(s.generation, 'resume', () => {
         if (s.clock.pausedAtMs === null) return;
-        s.clock.pausedTotalMs += deps.clock() - s.clock.pausedAtMs;
+        // Still held: the frozen span goes on until the hold ends (spec 0013 AC-3a).
+        if (s.clock.heldAtMs === null) s.clock.pausedTotalMs += deps.clock() - s.clock.pausedAtMs;
         s.clock.pausedAtMs = null;
         publishClock(s);
         const before = s.beforePause ?? { status: 'playing' as const, overlay: 'none' as const };
@@ -1470,9 +1592,31 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       });
     },
 
+    hold(on) {
+      const s = session;
+      if (!s) return;
+      guarded(s.generation, 'hold', () => {
+        const c = s.clock;
+        if (on) {
+          if (c.heldAtMs !== null) return;
+          c.heldAtMs = c.pausedAtMs ?? deps.clock();
+          for (const key of TIMER_KEYS) clearHandle(s, key);
+          publishClock(s);
+          return;
+        }
+        if (c.heldAtMs === null) return;
+        // Released during a pause: the pause keeps the frozen span and resume counts it.
+        if (c.pausedAtMs === null) c.pausedTotalMs += deps.clock() - c.heldAtMs;
+        c.heldAtMs = null;
+        publishClock(s);
+        for (const key of TIMER_KEYS) armHandle(s, key);
+      });
+    },
+
     restart() {
       endSession();
-      newSession(deps.randomSeed() >>> 0);
+      // A drill always replays its own scene (spec 0013 AC-3).
+      newSession(setup.drill && setup.seed !== undefined ? setup.seed : deps.randomSeed() >>> 0);
     },
 
     dispose() {

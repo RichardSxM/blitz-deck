@@ -3,7 +3,7 @@
 // radius and spacing drift. Change `tokens.ts` and `docs/DESIGN.md` in the same commit.
 import { parse } from 'yaml';
 
-import { color, neutral, radius, space, themes, type } from '../tokens';
+import { color, neutral, radius, space, themes, toggle, tutorial, type } from '../tokens';
 
 // Node types are kept out of the app typecheck (they change timer types), so this test
 // declares the two Node pieces it uses locally.
@@ -54,6 +54,8 @@ function tokenColors(): Map<string, string> {
       ui: color.ui,
       theme: themes,
       neutral,
+      tutorial,
+      toggle,
     },
     '',
     out,
@@ -90,6 +92,27 @@ describe('DESIGN.md frontmatter drift', () => {
       display: type.family.display.name,
       ui: type.family.ui.name,
     });
+  });
+
+  it('names the tutorial spotlight numbers in its Tutorial section (spec 0013 AC-8)', () => {
+    const body = readFileSync(DESIGN_MD, 'utf8');
+    const section = body.slice(body.indexOf('### Tutorial (spec 0013)'));
+    expect(section.length).toBeGreaterThan(0);
+    expect(section).toContain(`\`cutoutRadius\` ${tutorial.cutoutRadius}`);
+    expect(section).toContain(`\`cutoutPad\` ${tutorial.cutoutPad}`);
+    expect(section).toContain('`tutorial.scrim`');
+  });
+
+  it('names the Toggle numbers in its Toggle section (spec 0014 AC-3)', () => {
+    const body = readFileSync(DESIGN_MD, 'utf8');
+    const start = body.indexOf('### Toggle (spec 0014)');
+    expect(start).toBeGreaterThan(-1);
+    const section = body.slice(start, body.indexOf('\n### ', start + 1));
+    expect(section).toContain(`\`trackWidth\` ${toggle.trackWidth}`);
+    expect(section).toContain(`\`trackHeight\` ${toggle.trackHeight}`);
+    expect(section).toContain(`\`thumbSize\` ${toggle.thumbSize}`);
+    expect(section).toContain(`\`offOpacity\` ${toggle.offOpacity}`);
+    expect(section).toContain('`toggle.onColor`');
   });
 
   it('holds the same radius and spacing numbers', () => {

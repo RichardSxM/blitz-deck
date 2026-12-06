@@ -49,8 +49,9 @@ describe('golden Classic replay (spec 0007 AC-1)', () => {
   it('was recorded with an older engine version', () => {
     expect(RECORDED).toBe(1);
     // #8 made it 2 (spec 0007 AC-1), #9 made it 3 (spec 0008 AC-1), #10 made it 4 (spec 0009
-    // AC-1), #11 made it 5 (spec 0010 AC-1), #12 made it 6 (spec 0011 AC-1).
-    expect(ENGINE_VERSION).toBe(RECORDED + 5);
+    // AC-1), #11 made it 5 (spec 0010 AC-1), #12 made it 6 (spec 0011 AC-1), #14 made it 7
+    // (spec 0013 AC-1).
+    expect(ENGINE_VERSION).toBe(RECORDED + 6);
   });
 
   it.each(matches.map((m) => [m.setup.rules.seats, m] as const))(

@@ -11,5 +11,7 @@
  *    and the setup check that both clocks outlast the slam window. Classic play is unchanged.
  * 6: #12 built the Hot Potato Bomb (spec 0011 AC-1): lighting, passing, the blast, the public
  *    `fuseMs` in the view, and the fuse bounds setup check. Classic play is unchanged.
+ * 7: #14 added the exact `Setup.deal` for the tutorial (spec 0013 AC-1). Without it, setup and
+ *    every rule are unchanged.
  */
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;

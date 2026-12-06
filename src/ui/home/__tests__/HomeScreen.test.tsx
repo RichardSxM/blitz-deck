@@ -6,7 +6,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { cardOf } from '@/engine';
-import { initialSetupState, setupStore } from '@/stores/setupStore';
+import { resetSetupForTests } from '@/stores/setupStore';
 import { DIFFICULTIES, difficultyHint } from '@/ui/difficulty';
 import { motion } from '@/ui/theme';
 
@@ -42,7 +42,7 @@ const heroCardStyle = (slot: number): HeroCardStyle =>
   ) as HeroCardStyle;
 
 beforeEach(() => {
-  setupStore.setState(initialSetupState);
+  resetSetupForTests();
   resetIntroForTests();
 });
 
@@ -89,7 +89,7 @@ describe('HomeScreen setup and Play', () => {
     expect(checked('rivals-2')).toBe(true);
     expect(checked('difficulty-easy')).toBe(true);
 
-    setupStore.setState(initialSetupState);
+    resetSetupForTests();
     await render(<HomeScreen onPlay={jest.fn()} />);
     expect(checked('mode-blitz')).toBe(true);
     expect(checked('rivals-3')).toBe(true);

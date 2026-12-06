@@ -1,0 +1,130 @@
+# The tutorial first run (spec 0013 AC-21). From a clean install, Play opens the tutorial; follow
+# the spotlight through Basics to the drill done card, go on to Chains, Skip with confirm, and
+# land in the real match. Relaunch without clearing state: Play now opens a match directly.
+#
+# Each tap waits for its coach line first: an input before its step shows is blocked silently.
+# Basics card ids (number n of color c is c*18 + (n-1)*2 + copy; the first Wild is 96):
+# Magenta 7 = card-12, Wild = card-96, Cyan 6 = card-28, Amber 8 = card-68, Amber 9 = card-70
+# (the card you draw).
+#
+# Dev build only (MMKV keeps the progress record across the relaunch). Written in build task 7;
+# run it once a dev build can be installed.
+#
+#   maestro test e2e/tutorial.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - tutorial
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 10000
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: coach-bubble
+    timeout: 10000
+
+# Intro: Next.
+- tapOn:
+    id: coach-next
+
+# Match the color.
+- extendedWaitUntil:
+    visible:
+      text: "Match the top card's color. Tap this one."
+    timeout: 5000
+- tapOn:
+    id: card-12
+
+# Nova plays, then the Wild and its color.
+- extendedWaitUntil:
+    visible:
+      text: 'Wilds go on anything. Then pick a color.'
+    timeout: 8000
+- tapOn:
+    id: card-96
+- extendedWaitUntil:
+    visible:
+      id: color-picker
+    timeout: 3000
+- tapOn:
+    id: color-b
+
+# Draw.
+- extendedWaitUntil:
+    visible:
+      text: 'Nothing matches? Tap the deck to draw.'
+    timeout: 8000
+- tapOn:
+    id: draw-pile
+
+# Same number.
+- extendedWaitUntil:
+    visible:
+      text: 'Same number works too, any color.'
+    timeout: 8000
+- tapOn:
+    id: card-28
+
+# BLITZ!, then the second last card.
+- extendedWaitUntil:
+    visible:
+      text: 'Two cards left. Tap BLITZ! to call your last card.'
+    timeout: 8000
+- tapOn:
+    id: blitz-button
+- extendedWaitUntil:
+    visible:
+      text: 'Now play this one.'
+    timeout: 3000
+- tapOn:
+    id: card-68
+
+# The last card wins the drill.
+- extendedWaitUntil:
+    visible:
+      text: 'Play your last card to win.'
+    timeout: 8000
+- tapOn:
+    id: card-70
+- extendedWaitUntil:
+    visible:
+      id: drill-done
+    timeout: 5000
+
+# On to Chains, then Skip with confirm into the real match (AC-12, AC-13).
+- tapOn:
+    id: drill-next
+- extendedWaitUntil:
+    visible:
+      id: tutorial-skip
+    timeout: 5000
+- tapOn:
+    id: tutorial-skip
+- assertVisible:
+    id: skip-confirm-panel
+- tapOn:
+    id: skip-confirm
+- extendedWaitUntil:
+    visible:
+      id: match-screen
+    timeout: 8000
+
+# The record is done: Play goes straight to a match (AC-11).
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 10000
+- tapOn:
+    id: play-button
+- extendedWaitUntil:
+    visible:
+      id: match-screen
+    timeout: 8000
+- assertNotVisible:
+    id: tutorial-screen

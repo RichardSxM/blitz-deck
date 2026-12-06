@@ -18,30 +18,52 @@ import { color, space, useScale, useTheme } from '@/ui/theme';
 export function GlitchPanel({
   onNewMatch,
   onHome,
+  onSkipDrill,
 }: {
   onNewMatch: () => void;
   onHome: () => void;
+  /** Spec 0013 AC-18: in the tutorial, Skip this drill replaces New match. */
+  onSkipDrill?: () => void;
 }) {
   const scale = useScale();
   return (
     <Panel title="Something glitched" testID="error-panel">
       <GameText variant="body" color={color.ui.inkDim}>
-        This match hit a snag and stopped. It has been reported so it can be fixed.
+        {onSkipDrill
+          ? 'This drill hit a snag and stopped. It has been reported so it can be fixed.'
+          : 'This match hit a snag and stopped. It has been reported so it can be fixed.'}
       </GameText>
       <View style={{ gap: space[3] * scale }}>
-        <Button
-          variant="primary"
-          label="New match"
-          testID="new-match-button"
-          onPress={onNewMatch}
-        />
+        {onSkipDrill ? (
+          <Button
+            variant="primary"
+            label="Skip this drill"
+            testID="drill-skip-error"
+            onPress={onSkipDrill}
+          />
+        ) : (
+          <Button
+            variant="primary"
+            label="New match"
+            testID="new-match-button"
+            onPress={onNewMatch}
+          />
+        )}
         <Button variant="secondary" label="Home" testID="error-home-button" onPress={onHome} />
       </View>
     </Panel>
   );
 }
 
-export function ErrorPanel({ onNewMatch, onHome }: { onNewMatch: () => void; onHome: () => void }) {
+export function ErrorPanel({
+  onNewMatch,
+  onHome,
+  onSkipDrill,
+}: {
+  onNewMatch: () => void;
+  onHome: () => void;
+  onSkipDrill?: () => void;
+}) {
   const open = useMatchStore((s) => s.overlay === 'error');
   const scale = useScale();
   const theme = useTheme();
@@ -55,7 +77,7 @@ export function ErrorPanel({ onNewMatch, onHome }: { onNewMatch: () => void; onH
       ]}
     >
       <View style={styles.full}>
-        <GlitchPanel onNewMatch={onNewMatch} onHome={onHome} />
+        <GlitchPanel onNewMatch={onNewMatch} onHome={onHome} onSkipDrill={onSkipDrill} />
       </View>
     </View>
   );

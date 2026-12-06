@@ -71,6 +71,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    // Spec 0014 AC-6: the in app browser for the legal pages. With no options it changes nothing
+    // native; listed as its install asks.
+    'expo-web-browser',
     [
       'expo-splash-screen',
       {
@@ -86,6 +89,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         // SDK 58's own floor is iOS 16.4, so only Android needs raising.
         android: { minSdkVersion: 26 },
       },
+    ],
+    [
+      // Spec 0012 (Security model): playback only. No background audio, no Android foreground
+      // service and no permissions, so the build adds no usage strings. expo-audio's own plugin
+      // is left out on purpose: playback needs none of it, and it would add a microphone string.
+      'react-native-audio-api',
+      { iosBackgroundMode: false, androidForegroundService: false, androidPermissions: [] },
     ],
     [
       '@sentry/react-native/expo',

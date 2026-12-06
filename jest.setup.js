@@ -23,6 +23,7 @@ jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   wrap: (component) => component,
   captureException: jest.fn(() => 'test-event-id'),
+  captureMessage: jest.fn(() => 'test-event-id'),
   addBreadcrumb: jest.fn(),
 }));
 

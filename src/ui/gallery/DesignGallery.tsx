@@ -4,7 +4,6 @@
  * redirects home in production. Use it to tune tokens on device and to take the screenshots
  * for the Impeccable critique (AC-14).
  */
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +15,7 @@ import { useEffects } from '@/render/effects/effects';
 import { TableBackground } from '@/render/effects/TableBackground';
 import { effectsTier, JankMonitor, type JankStats } from '@/render/effects/tier';
 import type { Difficulty } from '@/stores/setupStore';
+import { tutorialStore, useTutorialProgress } from '@/stores/tutorialStore';
 import { Badge } from '@/ui/Badge';
 import { BlitzMeter } from '@/ui/BlitzMeter';
 import { Button } from '@/ui/Button';
@@ -23,8 +23,10 @@ import { ChoiceChips } from '@/ui/ChoiceChips';
 import { DIFFICULTIES, difficultyLabel } from '@/ui/difficulty';
 import { GameText } from '@/ui/GameText';
 import { Icon, ICON_NAMES } from '@/ui/Icon';
+import { goHome } from '@/ui/navigation';
 import { Panel } from '@/ui/Panel';
 import { PlayerChip } from '@/ui/PlayerChip';
+import { Toggle } from '@/ui/Toggle';
 import {
   cardState,
   color,
@@ -40,6 +42,7 @@ import {
   type TypeVariant,
 } from '@/ui/theme';
 
+import { AudioPanel } from './AudioPanel';
 import { JankMeter } from './JankMeter';
 import { SkiaTypeSample } from './SkiaTypeSample';
 import { StressScene } from './StressScene';
@@ -225,6 +228,25 @@ function PrismChosenRow() {
   );
 }
 
+/**
+ * Spec 0013 AC-10: dev only. Sets the tutorial back to `new`, so the next Play opens it again
+ * (on a dev build, where the record survives a reload).
+ */
+function TutorialReset() {
+  const status = useTutorialProgress((s) => s.status);
+  return (
+    <>
+      <Caption>{`Tutorial: ${status}`}</Caption>
+      <Button
+        variant="secondary"
+        label="Reset tutorial"
+        testID="dev-reset-tutorial"
+        onPress={() => tutorialStore.getState().reset()}
+      />
+    </>
+  );
+}
+
 function Controls() {
   const [presses, setPresses] = useState(0);
   const [meter, setMeter] = useState(3);
@@ -311,7 +333,20 @@ function Choices() {
           testID: `gallery-difficulty-${d}`,
         }))}
       />
+      <Toggles />
     </>
+  );
+}
+
+/** Spec 0014 AC-3: the neon Toggle, one on and one off, both live. */
+function Toggles() {
+  const [on, setOn] = useState(true);
+  const [off, setOff] = useState(false);
+  return (
+    <View>
+      <Toggle label="Toggle (on)" value={on} onChange={setOn} testID="gallery-toggle-on" />
+      <Toggle label="Toggle (off)" value={off} onChange={setOff} testID="gallery-toggle-off" />
+    </View>
   );
 }
 
@@ -346,7 +381,7 @@ function GalleryBody({
               icon={<Icon name="ArrowLeft" />}
               accessibilityLabel="Back"
               testID="gallery-back"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              onPress={goHome}
             />
             <GameText variant="title" accessibilityRole="header">
               Design Gallery
@@ -426,6 +461,14 @@ function GalleryBody({
 
           <Panel title="Choices" testID="gallery-panel-choices">
             <Choices />
+          </Panel>
+
+          <Panel title="Audio" testID="gallery-panel-audio">
+            <AudioPanel />
+          </Panel>
+
+          <Panel title="Tutorial" testID="gallery-panel-tutorial">
+            <TutorialReset />
           </Panel>
 
           <Panel title="Players" testID="gallery-panel-players">

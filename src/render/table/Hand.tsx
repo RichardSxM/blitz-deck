@@ -87,6 +87,7 @@ import {
   type Slot,
 } from './layout';
 import type { Timeline } from './timeline';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 
 const MD = size.card.md;
 const SHAKE = 6;
@@ -153,6 +154,7 @@ function HandCard({
 }: HandCardProps) {
   const scale = useScale();
   const motion = useMotion();
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget(`hand-card:${cardId}`);
   // Read once on mount: a card dealt or drawn into the hand starts at the pile.
   const [arrival] = useState(() => timeline.arrivalFor(cardId));
   const start = arrival?.from ?? slot;
@@ -277,7 +279,12 @@ function HandCard({
   return (
     <Animated.View style={[styles.card, { width: w, height: h, zIndex: order }, style]}>
       <GestureDetector gesture={gesture}>
-        <View style={StyleSheet.absoluteFill}>
+        <View
+          ref={spotRef}
+          onLayout={spotLayout}
+          collapsable={false}
+          style={StyleSheet.absoluteFill}
+        >
           {slam === 'twin' && <TwinGlow cardId={cardId} />}
           <Card
             cardId={cardId}

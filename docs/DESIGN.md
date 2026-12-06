@@ -42,6 +42,8 @@ colors:
   theme.galleryAlt.cardBack.logo: "#5cffb0"
   neutral.white: "#ffffff"
   neutral.black: "#000000"
+  tutorial.scrim: "#0b0820b3"
+  toggle.onColor: "#6c5cff"
 typography:
   families:
     display: "Chakra Petch"
@@ -243,6 +245,21 @@ In Blitz the active seat's chip also wears the **clock ring** (spec 0010, see Sh
 
 A long press (400 ms) on a rival's chip opens its **info card** below it: emblem, name, character and power, and the one liner, edged and glowing in the character's color. It closes on release or after 3 s. Screen readers get the same facts from the chip's label. Classic chips are unchanged.
 
+### Toggle (spec 0014)
+An on and off row for settings: the label on the left, a neon tube switch on the right, and the whole row (at least 44 tall) is the hit target. Never a system switch. Values live in `toggle`.
+
+| Piece | Value (`toggle`) | What you see |
+|---|---|---|
+| Tube | `trackWidth` 52, `trackHeight` 30, fully round | On: a `toggle.onColor` tube with its glow. Off: a `ui.inkDim` tube at `offOpacity` 0.6, no glow. |
+| Thumb | `thumbSize` 22 | On: filled `toggle.onColor` at the right, glowing. Off: `ui.inkDim` at the left. |
+
+- The state never reads by color alone: the thumb's side and the glow change too.
+- The thumb slides on the UI thread with the `snappy` spring; under Reduce Motion it moves with `quick` timing instead.
+- Role `switch` with its checked state, and the label as its spoken name. The toggle plays no sound itself; the screen using it plays the `tap` cue after the change.
+
+### Settings sheet (spec 0014)
+A `GearSix` icon button (Ink Dim, 44 square) sits in Home's top right corner inside the safe area and opens Settings as a form sheet like the character picker (detents 60% and full, grabber, 24 corner radius). On Indigo Surface: the title "Settings" with a round close button, then labelled groups in the `ChoiceChips` section label style: **Sound** (three Toggles), **Help** (How to play), **About** (Privacy policy and Terms of use, shown only once their pages exist), and a small Ink Dim version caption at the bottom. Row groups sit in a Panel style box: Indigo Surface, a 1 unit Violet Edge and the `panel` radius.
+
 ### Badge
 A small filled pill in one of four tones (`brand` is the theme frame, then success, warn, danger), with Card Body text on top. One line, at most 160 wide.
 
@@ -371,6 +388,20 @@ A lit bomb passes between players and blows on whoever holds it when its fuse ru
 - Urgency is never color alone: the digits show and the ring empties.
 - **Reduce Motion**: no flight (the token simply shows on the new chip), no token pulse (a steady halo instead) and no spark flicker. The heat glow holds steady and grows stronger as the fuse burns (`heatFloor` to full), so the cue never relies on motion. The blast drops the shake, the flash, the sparks and the ring, and shows a still `bomb.glow` burst glyph (`burstGlyphSize` 64) that fades over `burstGlyphMs` 700, plus the callout.
 - Pause freezes every bomb look: the ring, spark, digits, pulse and heat beat all read the fuse's active time.
+
+### Tutorial (spec 0013)
+
+Nova coaches five short drills on the real table. Values live in `tutorial`.
+
+| Piece | Value (`tutorial`) | What you see |
+|---|---|---|
+| Dim | `tutorial.scrim` (the table background at 70%) | Covers the whole screen except the spotlit control. It never takes a touch: the tutorial decides what passes. Hidden from screen readers, so the table's own labels stay. |
+| Cutout | `cutoutRadius` 14, `cutoutPad` 8 | A rounded hole around the control, 8 past its edges, with a `ui.focus` outline that pulses like a playable card (`playablePulse`). It glides to the next control over `base`. When the color picker opens, it moves onto the picker. |
+| Coach bubble | `ui.surface`, `ui.surfaceEdge`, `panel` radius | Nova's name, the line, and Next when the step waits for it. It sits at the top or the bottom of the screen, whichever is farther from the spotlit control. A watch step keeps the last line in `ui.inkDim`; a nudge shows under it in `ui.warn`. |
+| Skip | secondary text button | Top right, inside the safe area, on a first run only. Asks once: "Skip the tutorial? You can replay it from Home anytime." |
+
+- **Reduce Motion**: the cutout cross fades to the next control instead of gliding, and the outline holds steady instead of pulsing.
+- Pause hides the dim, the bubble and Skip; the pause panel offers Resume, Skip tutorial and Leave.
 
 ## Names
 

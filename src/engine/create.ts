@@ -7,7 +7,7 @@ import { isCharacterId, type CharacterId } from './characters';
 import { randInt, seedRng, shuffle } from './rng';
 import { emit, type Ctx } from './rules/context';
 import { unbuiltTwists } from './rules/twists';
-import type { CardId, EngineEvent, MatchState, Setup, SeatState } from './types';
+import type { CardId, Deal, EngineEvent, MatchState, Setup, SeatState } from './types';
 import { ENGINE_VERSION } from './version';
 
 function emptySeat(characterId: CharacterId | null): SeatState {
@@ -32,6 +32,53 @@ function emptySeat(characterId: CharacterId | null): SeatState {
   };
 }
 
+/** Spec 0013 AC-1: an exact deal. Every failure is a programmer error. */
+function assertValidDeal(setup: Setup): void {
+  const { rules, characters } = setup;
+  const deal = setup.deal as Deal;
+  const deck = new Set(deckFor(rules));
+  if (!Array.isArray(deal.hands) || deal.hands.length !== rules.seats) {
+    throw new RangeError(`createMatch: deal.hands must have one hand per seat (${rules.seats})`);
+  }
+  for (const hand of deal.hands) {
+    if (!Array.isArray(hand) || hand.length < 1 || hand.length > 20) {
+      throw new RangeError('createMatch: each dealt hand must hold 1 to 20 cards');
+    }
+  }
+  if (!Array.isArray(deal.drawTop))
+    throw new RangeError('createMatch: deal.drawTop must be a list');
+  const used = [...deal.hands.flat(), deal.start, ...deal.drawTop];
+  for (const id of used) {
+    if (!deck.has(id)) throw new RangeError(`createMatch: card ${String(id)} is not in this deck`);
+  }
+  if (new Set(used).size !== used.length) {
+    throw new RangeError('createMatch: a card may be dealt only once');
+  }
+  if (!isNumberCard(cardOf(deal.start))) {
+    throw new RangeError('createMatch: the dealt start card must be a number card');
+  }
+  if (!Number.isInteger(deal.first) || deal.first < 0 || deal.first >= rules.seats) {
+    throw new RangeError(`createMatch: deal.first must be a seat, got ${deal.first}`);
+  }
+  if (used.length >= deck.size) {
+    throw new RangeError('createMatch: the deal must leave at least 1 card in the deck');
+  }
+  if (deal.meters !== undefined) {
+    if (!rules.twists.meter) throw new RangeError('createMatch: deal.meters needs the meter twist');
+    if (!Array.isArray(deal.meters) || deal.meters.length !== rules.seats) {
+      throw new RangeError(`createMatch: deal.meters must have one entry per seat`);
+    }
+    deal.meters.forEach((m, seat) => {
+      if (!Number.isInteger(m) || m < 0 || m > rules.meterMax) {
+        throw new RangeError(`createMatch: meter ${m} is outside 0 to ${rules.meterMax}`);
+      }
+      if (m === rules.meterMax && (characters?.[seat] ?? null) === null) {
+        throw new RangeError('createMatch: a full meter needs a character at that seat');
+      }
+    });
+  }
+}
+
 /** Throws on an invalid setup: a programmer error, never a player mistake. */
 function assertValidSetup(setup: Setup): void {
   const { seed, rules, characters } = setup;
@@ -41,11 +88,17 @@ function assertValidSetup(setup: Setup): void {
   if (rules.seats !== 2 && rules.seats !== 3 && rules.seats !== 4) {
     throw new RangeError(`createMatch: seats must be 2, 3 or 4, got ${rules.seats}`);
   }
-  if (!Number.isInteger(rules.handSize) || rules.handSize < 1) {
-    throw new RangeError(`createMatch: handSize must be a positive integer, got ${rules.handSize}`);
-  }
-  if (rules.seats * rules.handSize > 64) {
-    throw new RangeError('createMatch: the deal would leave too few cards to start');
+  if (setup.deal !== undefined) {
+    assertValidDeal(setup);
+  } else {
+    if (!Number.isInteger(rules.handSize) || rules.handSize < 1) {
+      throw new RangeError(
+        `createMatch: handSize must be a positive integer, got ${rules.handSize}`,
+      );
+    }
+    if (rules.seats * rules.handSize > 64) {
+      throw new RangeError('createMatch: the deal would leave too few cards to start');
+    }
   }
   if (characters !== undefined && characters.length !== rules.seats) {
     throw new RangeError(`createMatch: characters must have one entry per seat (${rules.seats})`);
@@ -90,28 +143,49 @@ export function createMatch(setup: Setup): { state: MatchState; events: EngineEv
   assertValidSetup(setup);
   const { seed, rules } = setup;
   const rng = seedRng(seed);
-
-  const drawPile = shuffle(rng, deckFor(rules));
   const seats = Array.from({ length: rules.seats }, (_, i) =>
     emptySeat(setup.characters?.[i] ?? null),
   );
-  for (let round = 0; round < rules.handSize; round++) {
-    for (const seat of seats) seat.hand.push(drawPile.pop() as CardId);
-  }
 
-  const flipped: CardId[] = [];
+  let drawPile: CardId[];
   let start: CardId | undefined;
-  while (start === undefined) {
-    const card = drawPile.pop();
-    if (card === undefined) throw new Error('Engine bug: no number card left to start');
-    if (isNumberCard(cardOf(card))) start = card;
-    else flipped.push(card);
+  let current: number;
+  const flipped: CardId[] = [];
+  const deal = setup.deal;
+  if (deal !== undefined) {
+    // Spec 0013 AC-1: the named cards go exactly where the deal says; the rest shuffle once
+    // under `drawTop`, whose first card is drawn first (the pile's top is its last element).
+    deal.hands.forEach((hand, i) => {
+      (seats[i] as SeatState).hand = [...hand];
+    });
+    const used = new Set([...deal.hands.flat(), deal.start, ...deal.drawTop]);
+    const rest = shuffle(
+      rng,
+      deckFor(rules).filter((id) => !used.has(id)),
+    );
+    drawPile = [...rest, ...[...deal.drawTop].reverse()];
+    start = deal.start;
+    current = deal.first;
+    deal.meters?.forEach((m, i) => {
+      (seats[i] as SeatState).meter = m;
+    });
+  } else {
+    drawPile = shuffle(rng, deckFor(rules));
+    for (let round = 0; round < rules.handSize; round++) {
+      for (const seat of seats) seat.hand.push(drawPile.pop() as CardId);
+    }
+    while (start === undefined) {
+      const card = drawPile.pop();
+      if (card === undefined) throw new Error('Engine bug: no number card left to start');
+      if (isNumberCard(cardOf(card))) start = card;
+      else flipped.push(card);
+    }
+    if (flipped.length > 0) {
+      drawPile.push(...flipped);
+      shuffle(rng, drawPile);
+    }
+    current = randInt(rng, rules.seats);
   }
-  if (flipped.length > 0) {
-    drawPile.push(...flipped);
-    shuffle(rng, drawPile);
-  }
-  const current = randInt(rng, rules.seats);
 
   const state: MatchState = {
     engineVersion: ENGINE_VERSION,

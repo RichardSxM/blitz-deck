@@ -10,9 +10,35 @@ import type { MatchRunner } from '@/match/runner';
 import { PICKER, pickerPoints, PILES } from '@/render/table/layout';
 import { useMatchStore } from '@/stores/matchStore';
 import { GameText } from '@/ui/GameText';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 import { color, names, symbol, useScale, useTheme } from '@/ui/theme';
 
 const PROMPT_WIDTH = 160;
+/** Half the side of the square that holds all four buttons, around the discard. */
+const PICKER_HALF = PICKER.radius * Math.SQRT1_2 + PICKER.button / 2;
+
+/** The picker's buttons as one box, for the tutorial's spotlight (spec 0013 AC-8). */
+function PickerSpot() {
+  const scale = useScale();
+  const { setNode: spotRef, onLayout: spotLayout } = useSpotlightTarget('color-picker');
+  return (
+    <View
+      ref={spotRef}
+      onLayout={spotLayout}
+      collapsable={false}
+      pointerEvents="none"
+      style={[
+        styles.spot,
+        {
+          left: (PILES.discard.x - PICKER_HALF) * scale,
+          top: (PILES.discard.y - PICKER_HALF) * scale,
+          width: PICKER_HALF * 2 * scale,
+          height: PICKER_HALF * 2 * scale,
+        },
+      ]}
+    />
+  );
+}
 
 export function ColorPicker({ runner }: { runner: MatchRunner }) {
   const open = useMatchStore((s) => s.overlay === 'colorPicker');
@@ -31,6 +57,7 @@ export function ColorPicker({ runner }: { runner: MatchRunner }) {
         onPress={() => runner.cancelColor()}
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.table.vignette }]}
       />
+      <PickerSpot />
       <GameText
         variant="label"
         align="center"
@@ -85,4 +112,5 @@ export function ColorPicker({ runner }: { runner: MatchRunner }) {
 const styles = StyleSheet.create({
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   prompt: { position: 'absolute' },
+  spot: { position: 'absolute' },
 });

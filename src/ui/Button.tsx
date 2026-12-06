@@ -2,7 +2,8 @@
  * `Button` (AC-6): a neon tube outline with a glowing label. On press it flares (glow 0.55 to
  * 1.0, outline 1.5 to 2.5), fills with its dim tint and scales to 0.96, all animated on the UI
  * thread through `useMotion()`. `blitz` is bigger and pulses. Disabled dims to 0.4.
- * Hit area is at least 44 × 44 (design units, and never under 44 points).
+ * Hit area is at least 44 × 44 (design units, and never under 44 points). A press plays its
+ * `cue` (spec 0012 AC-17): `ui.tap` by default, `ui.go` for Play, never while disabled.
  */
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -18,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { GameText } from '@/ui/GameText';
+import { playPressCue, type PressCue } from '@/ui/pressCue';
 import { flareLevel, usePressFlare } from '@/ui/pressFlare';
 import { color, press, radius, size, space, useMotion, useScale } from '@/ui/theme';
 
@@ -40,6 +42,13 @@ interface CommonProps {
   selected?: boolean;
   /** Overrides the pulse. By default only `blitz` pulses, and only while enabled. */
   pulse?: boolean;
+  /**
+   * `switch` makes it an on/off toggle (spec 0012 AC-19; Settings #15 reuses it): `selected`
+   * is the on state, reported to screen readers as `checked`.
+   */
+  role?: 'button' | 'switch';
+  /** The sound and haptic on press (spec 0012 AC-17). Defaults to `tap`. */
+  cue?: PressCue;
 }
 
 type ButtonProps =
@@ -61,6 +70,8 @@ const DISABLED_OPACITY = 0.4;
 
 export function Button(props: ButtonProps) {
   const { variant, onPress, disabled = false, testID, icon, selected = false } = props;
+  const role = props.role ?? 'button';
+  const cue = props.cue ?? 'tap';
   const scale = useScale();
   const motion = useMotion();
   const tube = TUBES[variant];
@@ -103,12 +114,18 @@ export function Button(props: ButtonProps) {
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ disabled, selected }}
+      accessibilityState={
+        role === 'switch' ? { disabled, checked: selected } : { disabled, selected }
+      }
       disabled={disabled}
       hitSlop={hitSlop}
-      onPress={onPress}
+      onPress={() => {
+        // Pressable never calls this while disabled, so a disabled button stays silent.
+        playPressCue(cue);
+        onPress();
+      }}
       onPressIn={flare.onPressIn}
       onPressOut={flare.onPressOut}
       style={[

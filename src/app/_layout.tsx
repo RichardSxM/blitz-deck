@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { bakeGlowSprites } from '@/render/effects/glowSprites';
 import { glowSpriteStore } from '@/render/effects/glowStore';
+import { startAudio } from '@/services/audio';
 import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
 import { ThemeProvider, themes, useStore } from '@/ui/theme';
@@ -40,7 +41,10 @@ function RootLayout() {
   const ready = (fonts.ready && baked && readerKnown) || timedOut;
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+    if (!ready) return;
+    SplashScreen.hideAsync().catch(() => undefined);
+    // Spec 0012 AC-20: SFX decode after the splash and never gate play. Always resolves.
+    void startAudio();
   }, [ready]);
 
   if (!ready) return null;
@@ -58,9 +62,22 @@ function RootLayout() {
         >
           {/* The match table: no swipe back mid match (spec 0004, AC-12). */}
           <Stack.Screen name="match" options={{ gestureEnabled: false }} />
+          {/* The tutorial plays on the same table (spec 0013): no swipe back either. */}
+          <Stack.Screen name="tutorial" options={{ gestureEnabled: false }} />
           {/* The character picker (spec 0008 AC-10). */}
           <Stack.Screen
             name="characters"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              animation: 'default',
+            }}
+          />
+          {/* Settings (spec 0014 AC-2): the same sheet as the character picker. */}
+          <Stack.Screen
+            name="settings"
             options={{
               presentation: 'formSheet',
               sheetAllowedDetents: [0.6, 1],

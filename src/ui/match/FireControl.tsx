@@ -29,6 +29,7 @@ import { Button } from '@/ui/Button';
 import { CharacterEmblem } from '@/ui/CharacterEmblem';
 import { GameText } from '@/ui/GameText';
 import { HexRing } from '@/ui/PowerStatus';
+import { useSpotlightTarget } from '@/ui/tutorial/spotlightTargets';
 import { characters, color, powerWords, space, useMotion, useScale, useStore } from '@/ui/theme';
 
 import { meterGlow } from './chainFx';
@@ -66,6 +67,9 @@ export function FireControl({ runner, meterWidth }: { runner: MatchRunner; meter
   const power = useYourPower();
   const shielded = useMatchStore((s) => s.view?.shielded ?? false);
   const [reason, setReason] = useState<string | null>(null);
+  // Spec 0013 AC-8: the meter alone, and the whole control (emblem and meter) for Fire.
+  const { setNode: meterRef, onLayout: meterLayout } = useSpotlightTarget('blitz-meter');
+  const { setNode: fireRef, onLayout: fireLayout } = useSpotlightTarget('fire-power');
   const reasonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -94,7 +98,12 @@ export function FireControl({ runner, meterWidth }: { runner: MatchRunner; meter
   if (!blitz || max <= 0) return null;
 
   const meter = (
-    <View style={{ width: meterWidth * scale }}>
+    <View
+      ref={meterRef}
+      onLayout={meterLayout}
+      collapsable={false}
+      style={{ width: meterWidth * scale }}
+    >
       <BlitzMeter value={value} max={max} glowKey={glowKey} testID="blitz-meter" />
     </View>
   );
@@ -128,7 +137,7 @@ export function FireControl({ runner, meterWidth }: { runner: MatchRunner; meter
   );
 
   return (
-    <Animated.View style={shakeStyle}>
+    <Animated.View ref={fireRef} onLayout={fireLayout} collapsable={false} style={shakeStyle}>
       {/* Spec 0008 AC-15: your shield rings your meter. */}
       <HexRing active={shielded} testID="your-shield" />
       {canFire || blocked ? (
