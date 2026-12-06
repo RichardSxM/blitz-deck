@@ -46,7 +46,9 @@ export type StepInput =
   | { blitz: true }
   | { slam: true }
   | { fire: PowerArgs | null }
-  | { next: true };
+  | { next: true }
+  /** Waits until this event arrives, then goes on (a tap timed to the table, like a slam). */
+  | { after: EngineEventType };
 
 /** A spotlight key (spec 0013 AC-8), such as `hand-card:12` or `blitz-button`. */
 export type SpotlightKey = string;
@@ -64,6 +66,12 @@ export interface Step {
   do: StepInput[];
   /** The line for a blocked input; defaults to `DEFAULT_NUDGE`. */
   nudge?: string;
+  /**
+   * With a screen reader on, the runner holds when this event arrives while the step is
+   * current, and the step's first passing input releases it, so no timed tap is ever needed
+   * (spec 0013 AC-16: the real speed slam stays held).
+   */
+  screenReaderHoldOn?: EngineEventType;
 }
 
 export interface Scene {

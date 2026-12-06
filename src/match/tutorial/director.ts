@@ -46,7 +46,7 @@ export interface DirectorDeps {
   announce?(text: string): void;
   breadcrumb?(message: string, data: Record<string, unknown>): void;
   /** A step's goal was met (the `tutorial.step` cue, AC-17). */
-  onStepDone?(): void;
+  onStepDone?(step: Step): void;
 }
 
 export interface Director {
@@ -174,7 +174,8 @@ export function createDirector(deps: DirectorDeps): Director {
 
   /** The current step's goal was met. */
   function complete(): void {
-    deps.onStepDone?.();
+    const s = step();
+    if (s) deps.onStepDone?.(s);
     enter(stepIndex + 1);
   }
 
@@ -197,6 +198,10 @@ export function createDirector(deps: DirectorDeps): Director {
         return;
       }
       const s = step();
+      // AC-16: on a screen reader a timed step holds, inside this listener, before any timer.
+      if (s?.screenReaderHoldOn === e.type && deps.matchStore.getState().relaxedClock) {
+        setHold(true);
+      }
       if (s && isEventGoal(s.goal) && matches(s.goal, e)) {
         complete();
         changed = true;
@@ -234,7 +239,9 @@ export function createDirector(deps: DirectorDeps): Director {
     if (!s || sceneOver) return;
     // The input may already have completed this step through its own batch.
     if (shown !== stepIndex) return;
-    if (s.hold) setHold(false);
+    // A held step, or a screen reader hold, lets go at the first passing input. Panels never
+    // reach here (their inputs are silent), so this never drops a skip panel's hold.
+    if (held) setHold(false);
     const goal = s.goal;
     if (typeof goal === 'object' && 'input' in goal && goal.input === input) {
       complete();

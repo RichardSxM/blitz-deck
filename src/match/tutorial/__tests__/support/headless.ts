@@ -107,6 +107,7 @@ export function makeHeadless(
 export function perform(h: Headless, input: StepInput): void {
   const r = h.runner();
   const now = h.sched.now;
+  if ('after' in input) return;
   if ('next' in input) h.director.next();
   else if (!r) return;
   else if ('tap' in input) r.tapCard(input.tap, now);
@@ -134,6 +135,8 @@ export function playDrill(
   let lastShown = '';
   let actAt: number | null = null;
   let pending: StepInput[] = [];
+  /** Events seen when the step showed: an `after` input waits for a newer one. */
+  let seen = 0;
   while (h.sched.now < end) {
     const c = h.coach.getState();
     if (c.panel === 'drillDone' || h.ends.length > 0) return;
@@ -145,11 +148,24 @@ export function playDrill(
       const step = steps?.find((s) => s.id === c.stepId);
       pending = step && !opts.idle?.(step.id) ? [...step.do] : [];
       actAt = h.sched.now + react;
+      seen = h.events.length;
     }
     if (actAt !== null && h.sched.now >= actAt) {
-      for (const input of pending) perform(h, input);
-      pending = [];
-      actAt = null;
+      while (pending.length > 0) {
+        const input = pending[0] as StepInput;
+        if ('after' in input) {
+          const i = h.events.slice(seen).findIndex((e) => e.type === input.after);
+          if (i < 0) break;
+          // React to the event as to a new step.
+          seen += i + 1;
+          pending.shift();
+          actAt = h.sched.now + react;
+          break;
+        }
+        perform(h, input);
+        pending.shift();
+      }
+      if (pending.length === 0) actAt = null;
     }
     h.sched.advance(10);
   }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders Blitz Deck's 37 sound effects (spec 0012, AC-18) from code.
+"""Renders Blitz Deck's 38 sound effects (spec 0012, AC-18) from code.
 
 Every cue is synthesized here from one shared palette (key of A major, FM plucks, supersaw
 stabs, sub thumps, filtered noise, a small room reverb), so the set sounds like one game.
@@ -574,6 +574,14 @@ def cue_ui_go(rng):
     return reverb(body, 0.15), "hit", -2
 
 
+def cue_tutorial_step(rng):
+    # Spec 0013 AC-17: a soft two note rise, a fourth up, done in well under 250 ms.
+    a = mul(bell(0.12, E6, 0.05), env(0.12, 0.004, 0.05))
+    b = mul(bell(0.16, A6, 0.07), env(0.16, 0.004, 0.07))
+    body = mix(0.22, (a, 0, 0.55), (b, 0.07, 0.6))
+    return reverb(body, 0.12), "hit", -8
+
+
 CUES = {
     "deal": cue_deal,
     "card.play": cue_card_play,
@@ -612,6 +620,7 @@ CUES = {
     "match.lose": cue_match_lose,
     "ui.tap": cue_ui_tap,
     "ui.go": cue_ui_go,
+    "tutorial.step": cue_tutorial_step,
 }
 
 CAPS = {"hit": 1.0, "stinger": 2.5, "loop": 2.0}

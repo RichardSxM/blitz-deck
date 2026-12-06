@@ -137,6 +137,7 @@ Constants (`src/services/audio/mix.ts`): `BOT_GAIN` 0.5, `BOT_DETUNE_CENTS` 50, 
 | `matchOver` | otherwise | match loop fades, `match.lose` | full | `warning` | yes |
 | UI press | `Button`, `ChoiceChips` | `ui.tap` | full | `tick` | |
 | UI press | Play (`cue="go"`) | `ui.go` | full | `medium` | |
+| Tutorial step done (spec 0013 AC-17) | the director's step goal met | `tutorial.step` | full | `light` | |
 | Silent | `matchCreated`, `drawSkipped`, `slamWindowClosed`, `moveHeld`, `meterChanged`, `frozen`, `shieldUp` | | | | |
 
 Together with the mapped rows, this covers all 32 members of `EngineEvent['type']` today. `frozen` and `shieldUp` are silent because the matching `power.*` cue already covers them. Any event added later must be placed in a row or in the silent set (AC-2).

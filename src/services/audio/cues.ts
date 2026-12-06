@@ -1,4 +1,4 @@
-// The cue registry (spec 0012, Cue table and AC-18): the 37 SFX files, one per cue id. `kind`
+// The cue registry (spec 0012, Cue table and AC-18): the 38 SFX files, one per cue id. `kind`
 // sets the length cap the asset was cut to, and `haptic` is the haptic the cue carries when it
 // is your own move (the dev panel's "Play every cue" fires it; the match cue map has the full
 // rules per event). Credits for every file live in `assets/sounds/CREDITS.md`.
@@ -166,6 +166,12 @@ const REGISTRY = {
     asset: require('../../../assets/sounds/sfx/ui.go.wav'),
     kind: 'hit',
     haptic: 'medium',
+  },
+  // Spec 0013 AC-17: a tutorial step's goal was met.
+  'tutorial.step': {
+    asset: require('../../../assets/sounds/sfx/tutorial.step.wav'),
+    kind: 'hit',
+    haptic: 'light',
   },
 } as const satisfies Record<string, CueEntry>;
 

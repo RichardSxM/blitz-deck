@@ -47,5 +47,6 @@ These replace the earlier Kenney CC0 shortlist (2026-12-05), which sounded too r
 | sfx/match.lose.wav | `cue_match_lose` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | sfx/ui.tap.wav | `cue_ui_tap` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | sfx/ui.go.wav | `cue_ui_go` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
+| sfx/tutorial.step.wav | `cue_tutorial_step` in scripts/synth-sfx.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | music/menu.m4a | `menu` in scripts/synth-music.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
 | music/match.m4a | `match` in scripts/synth-music.py | Blitz Deck synth set | Blitz Deck | CC0 | https://creativecommons.org/publicdomain/zero/1.0/ |
