@@ -230,11 +230,11 @@ Sound, music and haptics toggles, a replay tutorial option (a row opening `/tuto
 **Done when:** every setting persists across app restarts and takes effect immediately.
 spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hidden until #19 sets their URLs) · code in `src/app/settings.tsx`, `src/ui/settings/`, `src/ui/Toggle.tsx`, `src/ui/navigation.ts`, `src/services/legal.ts`, `src/services/appInfo.ts`, `src/stores/setupStore.ts`, `e2e/settings.yaml`
 - [x] Design it (spec): `/architect settings`
-- [ ] Build it: `/develop settings`
+- [x] Build it: `/develop settings`
   - [x] Settings you can use: Home gear, `/settings` sheet, neon Toggle, audio rows, How to play, shared `goHome` (AC-1 to AC-5)
   - [x] Remembered setup: persist `setupStore` with per field sanitize, test reset helper, restart tests (AC-8)
   - [x] About group: hidden legal rows with the in app browser, version line (AC-6, AC-7)
-  - [ ] Proof: Jest, `e2e/settings.yaml`, iPhone check in Expo Go; the on device restart check waits for the dev build (AC-9) · 2026-12-06: Jest written (1481 of 1482 passing outside the arena, 1 skipped), `e2e/settings.yaml` passes `maestro check-syntax`; the skip tutorial subflow now taps the setup back to its defaults. Your iPhone check in Expo Go is still owed
+  - [x] Proof: Jest, `e2e/settings.yaml`, iPhone check in Expo Go; the on device restart check waits for the dev build (AC-9) · 2026-12-06: Jest written (1481 of 1482 passing outside the arena, 1 skipped), `e2e/settings.yaml` passes `maestro check-syntax`; the skip tutorial subflow now taps the setup back to its defaults; the iPhone check in Expo Go confirmed by you. The on device restart check and the Maestro run wait for the dev build (spec 0014 Follow-up)
 - [ ] Verify it: `/check verify settings`
 - [ ] Test it: `/test settings`
 
