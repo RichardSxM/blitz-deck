@@ -30,6 +30,8 @@ import { Toggle } from '@/ui/Toggle';
 import {
   cardState,
   color,
+  defaultTheme,
+  galleryAlt,
   names,
   space,
   ThemeProvider,
@@ -38,7 +40,6 @@ import {
   useTheme,
   type CardSize,
   type CardStateName,
-  type ThemeName,
   type TypeVariant,
 } from '@/ui/theme';
 
@@ -361,7 +362,7 @@ function GalleryBody({
   onStress: () => void;
   onToggleTheme: () => void;
   onReset: () => void;
-  themeName: ThemeName;
+  themeName: GalleryThemeName;
 }) {
   const scale = useScale();
   const theme = useTheme();
@@ -497,8 +498,12 @@ function GalleryBody({
   );
 }
 
+/** The gallery composes its own look (spec 0015): the default, or the throwaway `galleryAlt`. */
+type GalleryThemeName = 'neonGrid' | 'galleryAlt';
+const GALLERY_THEMES = { neonGrid: defaultTheme, galleryAlt } as const;
+
 export function DesignGallery() {
-  const [themeName, setThemeName] = useState<ThemeName>('neonGrid');
+  const [themeName, setThemeName] = useState<GalleryThemeName>('neonGrid');
   const [stress, setStress] = useState(false);
   const [stats, setStats] = useState<JankStats | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -511,7 +516,7 @@ export function DesignGallery() {
   const toggleTheme = () => setThemeName((t) => (t === 'neonGrid' ? 'galleryAlt' : 'neonGrid'));
 
   return (
-    <ThemeProvider name={themeName}>
+    <ThemeProvider theme={GALLERY_THEMES[themeName]}>
       <View style={styles.fill} testID="design-gallery">
         <JankMonitor onStats={setStats} resetKey={resetKey} />
         {stress ? (

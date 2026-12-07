@@ -28,7 +28,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 13 | Sound, music & haptics | Release 3 | in-progress |
 | 14 | Tutorial | Release 3 | in-progress |
 | 15 | Settings | Release 3 | in-progress |
-| 16 | Profile, XP & unlocks | Release 4 | planned |
+| 16 | Profile, XP & unlocks | Release 4 | in-progress |
 | 17 | Analytics & crash reporting | Release 5 | planned |
 | 18 | Ads & remove ads purchase | Release 5 | planned |
 | 19 | Store listing & legal | Release 5 | planned |
@@ -240,10 +240,19 @@ spec [0014](../specs/0014-settings/index.md) (the Privacy and Terms rows stay hi
 
 ## Release 4: Progression
 
-### 16. Profile, XP & unlocks · needs a decision
+### 16. Profile, XP & unlocks · in-progress
 Earn XP from matches, level up, and unlock characters and cosmetics (card backs, table themes). Saved on the device.
 **Done when:** XP and level survive restarts; unlocks show clearly on level up; and the progression curve keeps the first hour rewarding.
-- [ ] Design it (spec): `/architect profile, XP & unlocks`
+spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in `art-concepts.html` beside it) · code in `src/match/progression.ts`, `src/stores/profileStore.ts`, `src/match/runner.ts` (award, pool), `src/ui/progress/`, `src/ui/home/LevelBadge.tsx`, `src/ui/profile/`, `src/app/profile.tsx`, `assets/art/` (sources in `src/`), `scripts/bake-art.mjs`
+- [x] Design it (spec): `/architect profile, XP & unlocks`
+- [ ] Build it: `/develop profile, XP & unlocks`
+  - [x] Progression loop, plain: progression module, profile store, runner award with the saved pool, plain result XP and unlock cards, Home level badge, locked characters, dev reset (AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19)
+  - [x] Tutorial reward: first run grant, the bar and the Glitch card on the last done card (AC-7)
+  - [x] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14) · 2026-12-06: built and proven in Jest (`src/ui/profile/__tests__/profile.test.tsx`); `looks.cardBack` and `looks.table` replace `themes`, with placeholder colors from the concept sheet for the six new items (tokens, DESIGN.md, drift and contrast tests updated now). The iPhone check in Expo Go is yours
+  - [x] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15) · 2026-12-06: the six pieces are baked from `assets/art/src/` (deterministic, 41 s, 3.6 MB) and drawn by `CardBack`, `TableBackground` and the locker, proven in Jest (`src/render/effects/__tests__/lookArt.test.tsx`). The backs use an even odd margin instead of a clipPath, since resvg 2.6 panics on those clipped layers. Rooftop's `bgCenter` is now the floor color, and the contrast test also checks each table's center. Your iPhone sign off on all six is still owed
+  - [ ] Feel and proof: animated reveal, cues and haptic, Reduce Motion, curve simulation, Deep Tide perf run, Maestro flow, Impeccable critique (AC-8, AC-9, AC-16, AC-17, AC-20) · 2026-12-07: the reveal (`src/ui/progress/reveal.ts`, `useAwardReveal.ts`), the `progress.levelUp` and `progress.unlock` cues, the success haptic, Reduce Motion and the announcement are built and proven in Jest (`src/ui/progress/__tests__/reveal.test.tsx`). The curve suite (`src/match/__tests__/arenaCurve.test.ts`) missed AC-17 (level 9 in 21 to 35 min), so the curve was retuned with your approval to `40 + 200(n − 2) + 60(n − 2)(n − 3)` (`CURVE` in `progression.ts`); all 12 simulated players now land in the windows; spec 0015 AC-2 now records it. `e2e/profile.yaml` written and syntax checked. Dev tools gained Level down / Level up (`setLevelForDev`, AC-19). 2026-12-07: your iPhone check passed. Owed: the Deep Tide perf run, the Maestro run (dev build) and the Impeccable critique (simulator)
+- [ ] Verify it: `/check verify profile, XP & unlocks`
+- [x] Test it: `/test profile, XP & unlocks` · 2026-12-07: 1642 of 1643 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the progression words (`words.ts`: the multiplier tier from the award, the badge and to next labels, the announcement, every track item named). AC-1, AC-16, AC-18 and AC-20 stay manual for `/check verify` on a dev build
 
 ## Release 5: Launch
 

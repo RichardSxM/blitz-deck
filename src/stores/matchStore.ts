@@ -9,6 +9,8 @@ import type { CardId, LegalPlays, MatchEndReason, PlayerView, Seat } from '@/eng
 import type { ChainMap } from '@/match/chainMap';
 import type { MatchMode } from '@/match/params';
 
+import type { AwardResult } from './profileStore';
+
 export type { ChainMap, Difficulty, MatchMode };
 
 export type MatchStatus = 'dealing' | 'playing' | 'paused' | 'over' | 'error';
@@ -38,6 +40,11 @@ export interface ResultSummary {
   turnCount: number;
   reason: MatchEndReason;
   youWon: boolean;
+  /**
+   * Spec 0015 AC-8: what this match earned, set by the runner in the same batch as the result.
+   * Null for a drill, or when the runner has no profile (tests).
+   */
+  award: AwardResult | null;
 }
 
 /** Your part in a slam window (spec 0009, State transitions). */

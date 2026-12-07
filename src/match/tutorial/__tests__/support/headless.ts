@@ -32,6 +32,8 @@ export interface Headless {
   /** Steps shown, as `drill/scene/stepId`. */
   shownSteps: string[];
   stepsDone: number;
+  /** `onFirstRunComplete` calls (spec 0015 AC-7). */
+  firstRunCompletes: number;
   /** Every event of every scene, in order. */
   events: FilteredEvent[];
 }
@@ -57,6 +59,7 @@ export function makeHeadless(
     announced: [],
     shownSteps: [],
     stepsDone: 0,
+    firstRunCompletes: 0,
     events: [],
   };
   const progress: ProgressWriter = {
@@ -97,6 +100,9 @@ export function makeHeadless(
     breadcrumb: (message, data) => h.crumbs.push({ message, data }),
     onStepDone: () => {
       h.stepsDone += 1;
+    },
+    onFirstRunComplete: () => {
+      h.firstRunCompletes += 1;
     },
   });
   h.director = director;

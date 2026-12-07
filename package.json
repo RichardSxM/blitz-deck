@@ -40,6 +40,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
@@ -70,7 +71,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
-    "prepare": "husky"
+    "prepare": "husky",
+    "bake:art": "node scripts/bake-art.mjs"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [

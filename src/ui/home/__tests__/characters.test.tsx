@@ -4,6 +4,8 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { UNLOCK_TRACK } from '@/match/progression';
+import { profileStore, resetProfileForTests } from '@/stores/profileStore';
 import { resetSetupForTests, setupStore } from '@/stores/setupStore';
 import { powerWords, size } from '@/ui/theme';
 
@@ -27,6 +29,10 @@ jest.mock('@/services/sentry', () => ({
 beforeEach(() => {
   resetSetupForTests();
   resetIntroForTests();
+  // These are spec 0008's picks with every character owned; spec 0015's locks have their own
+  // suite (progress.test.tsx).
+  resetProfileForTests();
+  profileStore.setState({ owned: UNLOCK_TRACK.flat() });
 });
 
 describe('Home character tile (AC-9)', () => {

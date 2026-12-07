@@ -267,27 +267,100 @@ export const jank = {
   badWindows: 3,
 } as const;
 
+/** A baked art image (`require` of a PNG with `@2x` and `@3x` beside it). */
+export type LookImage = number;
+
+export interface TableLook {
+  bg: string;
+  bgCenter: string;
+  grid: string;
+  vignette: string;
+  /** The baked table art, drawn cover fit under the vignette. Absent for `neonGrid`. */
+  image?: LookImage;
+}
+
+export interface CardBackLook {
+  body: string;
+  frame: string;
+  logo: string;
+  /** The baked back art, drawn over the whole card. Absent for `blitz`. */
+  image?: LookImage;
+}
+
+/** The active look: one card back and one table, composed by `composeTheme` (spec 0015). */
 export interface Theme {
-  table: { bg: string; bgCenter: string; grid: string; vignette: string };
-  cardBack: { body: string; frame: string; logo: string };
+  table: TableLook;
+  cardBack: CardBackLook;
 }
 
 /**
- * Swappable themes. `neonGrid` is the default. `galleryAlt` is the Design Gallery's
- * throwaway second theme that proves the theme seam (AC-12); it never ships to players.
+ * The card backs and tables you can equip (spec 0015 AC-14, AC-15). `blitz` and `neonGrid` are the
+ * defaults, drawn in code. The six others draw baked art (`assets/art/src/*.svg`, `pnpm bake:art`);
+ * their colors match the art and fill in while the image loads. A table's `bg` is its darkest
+ * ground and `bgCenter` the middle where the piles sit, so the contrast test covers both.
  */
-export const themes = {
-  neonGrid: {
-    table: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
-    cardBack: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
+export const looks = {
+  cardBack: {
+    blitz: { body: '#0e0a22', frame: '#8b7bff', logo: '#8b7bff' },
+    circuit: {
+      body: '#062530',
+      frame: '#22e4ff',
+      logo: '#22e4ff',
+      image: require('../../../assets/art/backs/circuit.png') as LookImage,
+    },
+    afterglow: {
+      body: '#1c0628',
+      frame: '#ff2bd6',
+      logo: '#ff2bd6',
+      image: require('../../../assets/art/backs/afterglow.png') as LookImage,
+    },
+    arcadeToken: {
+      body: '#0b1306',
+      frame: '#b6ff2e',
+      logo: '#b6ff2e',
+      image: require('../../../assets/art/backs/arcadeToken.png') as LookImage,
+    },
   },
-  galleryAlt: {
-    table: { bg: '#04161a', bgCenter: '#0a2e33', grid: '#22e4ff1f', vignette: '#0000009e' },
-    cardBack: { body: '#061417', frame: '#5cffb0', logo: '#5cffb0' },
+  table: {
+    neonGrid: { bg: '#0b0820', bgCenter: '#140f38', grid: '#7c6cff21', vignette: '#0000008c' },
+    rooftop: {
+      bg: '#0b0820',
+      bgCenter: '#0d0824',
+      grid: '#ff2bd61f',
+      vignette: '#0000008c',
+      image: require('../../../assets/art/tables/rooftop.png') as LookImage,
+    },
+    deepTide: {
+      bg: '#020f14',
+      bgCenter: '#07363f',
+      grid: '#22e4ff1f',
+      vignette: '#0000009e',
+      image: require('../../../assets/art/tables/deepTide.png') as LookImage,
+    },
+    copperLounge: {
+      bg: '#120603',
+      bgCenter: '#36180a',
+      grid: '#ffb0201a',
+      vignette: '#0000008c',
+      image: require('../../../assets/art/tables/copperLounge.png') as LookImage,
+    },
   },
-} as const satisfies Record<string, Theme>;
+} as const satisfies {
+  cardBack: Record<string, CardBackLook>;
+  table: Record<string, TableLook>;
+};
 
-export type ThemeName = keyof typeof themes;
+export type CardBackLookId = keyof typeof looks.cardBack;
+export type TableLookId = keyof typeof looks.table;
+
+/**
+ * The Design Gallery's throwaway second look that proves the theme seam (spec 0003 AC-12). It
+ * never ships to players.
+ */
+export const galleryAlt = {
+  table: { bg: '#04161a', bgCenter: '#0a2e33', grid: '#22e4ff1f', vignette: '#0000009e' },
+  cardBack: { body: '#061417', frame: '#5cffb0', logo: '#5cffb0' },
+} as const satisfies Theme;
 
 /**
  * Player facing names. Every user visible color and action name comes from here (AC-15).
@@ -492,6 +565,85 @@ export const powerWords = {
 };
 
 /**
+ * Progression words (spec 0015 AC-8, AC-10 to AC-13). `{n}`, `{l}`, `{m}` are numbers, `{name}`
+ * an item's name. Item names live in `looks` (the card backs and tables) and `characters`.
+ */
+export const progressWords = {
+  lines: {
+    finished: 'Finished',
+    place: 'Place',
+    win: 'Win',
+    chains: 'Chains',
+    slams: 'Slams',
+    powers: 'Powers',
+  },
+  /** The multiplier line, Normal and Hard only: `{difficulty}` and `{x}` (1.25, 1.5). */
+  multiplier: '{difficulty} ×{x}',
+  total: '+{n} XP',
+  xp: '{n} XP',
+  level: 'Level {l}',
+  levelUp: 'Level {l}!',
+  toNext: '{n} XP to level {l}',
+  unlocked: 'Unlocked',
+  kinds: { character: 'Character', cardBack: 'Card back', table: 'Table' },
+  equip: 'Equip',
+  equipped: 'Equipped',
+  use: 'Use {name}',
+  inUse: 'Playing as {name}',
+  next: 'Next',
+  fresh: 'NEW',
+  /** The Home badge (AC-10): `{l}` level, `{n}` XP into it, `{m}` XP it needs. */
+  badge: 'Level {l}, {n} of {m} XP to the next level, open profile',
+  badgeFresh: 'new unlocks',
+  /** One screen reader announcement per reveal (AC-8). */
+  announce: 'Plus {n} XP. Level {l}.',
+  announceUnlock: 'Unlocked {name}.',
+  locked: 'Level {l}',
+  maxed: 'Everything unlocked. Your level keeps counting.',
+  /** The profile screen (AC-11, AC-12). */
+  profile: {
+    title: 'Profile',
+    back: 'Back',
+    sections: { level: 'Level', track: 'Unlock track', locker: 'Locker', stats: 'Stats' },
+    /** A track row's mark, never color alone: the word carries it. */
+    track: { got: 'Got', next: 'Next', later: 'Later' },
+    /** A track row's label: `{l}` level, `{mark}`, `{items}` the item names. */
+    trackRow: 'Level {l}, {mark}: {items}',
+    lockerRows: { cardBack: 'Card backs', table: 'Tables' },
+    previewing: 'Previewing',
+    /** The mini table's label: `{back}` and `{table}` are the previewed names. */
+    preview: 'Preview: {back} card back on the {table} table',
+    stats: {
+      matches: 'Matches',
+      wins: 'Wins',
+      winRate: 'Win rate',
+      bestChain: 'Best chain',
+      slams: 'Slams',
+      powersFired: 'Powers fired',
+      byCharacter: 'Wins by character',
+      none: 'None yet',
+      percent: '{n}%',
+    },
+  },
+} as const;
+
+/** Player facing names of the card backs and tables (spec 0015). Colors join in task 6. */
+export const lookNames = {
+  cardBack: {
+    blitz: 'BLITZ!',
+    circuit: 'Circuit',
+    afterglow: 'Afterglow',
+    arcadeToken: 'Arcade Token',
+  },
+  table: {
+    neonGrid: 'Neon Grid',
+    rooftop: 'Rooftop',
+    deepTide: 'Deep Tide',
+    copperLounge: 'Copper Lounge',
+  },
+} as const;
+
+/**
  * Power feel timings (spec 0008 AC-14, AC-16). The cut in and the landing effect share the
  * `powerFired` budget (1000 ms); the bounce owns `penaltyBounced` (600 ms).
  */
@@ -656,10 +808,13 @@ export const tokens = {
   motion,
   effects,
   jank,
-  themes,
+  looks,
+  galleryAlt,
   names,
   characters,
   powerWords,
+  progressWords,
+  lookNames,
   powerFx,
   slamWords,
   slamFx,

@@ -291,6 +291,7 @@ describe('result line (AC-18)', () => {
     turnCount: 20,
     reason: 'out',
     youWon: true,
+    award: null,
   });
 
   it('shows Powers fired in Blitz', async () => {

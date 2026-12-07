@@ -3,7 +3,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, ThemeProvider, themes, type ThemeName } from '@/ui/theme';
+import { color, composeTheme, looks, ThemeProvider, type CardBackLookId } from '@/ui/theme';
 
 import { Badge } from '../Badge';
 import { Icon, ICON_NAMES } from '../Icon';
@@ -31,8 +31,8 @@ describe('Panel', () => {
 });
 
 describe('Icon', () => {
-  it('allows exactly the fifteen approved icons (spec 0008 adds the five emblems)', () => {
-    expect(ICON_NAMES).toHaveLength(15);
+  it('allows exactly the sixteen approved icons (spec 0008 adds the five emblems, spec 0015 the lock)', () => {
+    expect(ICON_NAMES).toHaveLength(16);
   });
 
   it.each(ICON_NAMES)('%s renders hidden from screen readers', async (name) => {
@@ -62,15 +62,15 @@ describe('Badge', () => {
     },
   );
 
-  it.each(Object.keys(themes) as ThemeName[])(
-    'fills the brand badge from the %s theme',
-    async (name) => {
+  it.each(Object.keys(looks.cardBack) as CardBackLookId[])(
+    'fills the brand badge from the %s card back',
+    async (back) => {
       await render(
-        <ThemeProvider name={name}>
+        <ThemeProvider theme={composeTheme(back, 'neonGrid')}>
           <Badge label="x" tone="brand" testID="badge" />
         </ThemeProvider>,
       );
-      expect(fillOf('badge')).toBe(themes[name].cardBack.frame);
+      expect(fillOf('badge')).toBe(looks.cardBack[back].frame);
     },
   );
 

@@ -281,6 +281,7 @@ describe('MatchEnd', () => {
       turnCount: 30,
       reason: 'out',
       youWon,
+      award: null,
     };
   }
 

@@ -3,17 +3,19 @@
  * your stats (plus "Longest chain" in Blitz, spec 0007 AC-17, "Timeouts" when you had any,
  * spec 0010 AC-14, and "Blasts" when a bomb blew on you, spec 0011 AC-15), the match time and
  * turn count,
- * with Rematch and Home. It rises over the table
- * about 1.5 s after the match ends (the runner opens the `result` overlay).
+ * what the match earned (spec 0015 AC-8), and Rematch and Home. It rises over the table
+ * about 1.5 s after the match ends (the runner opens the `result` overlay). It scrolls when it
+ * is taller than the screen.
  */
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useMatchStore, type ResultSummary } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
 import { Panel } from '@/ui/Panel';
+import { AwardBlock } from '@/ui/progress/AwardBlock';
 import {
   animateTo,
   color,
@@ -93,93 +95,109 @@ function ResultBody({
     <View
       style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: theme.table.vignette }]}
     >
-      <Animated.View style={[{ width: '100%', paddingHorizontal: space[5] * scale }, style]}>
-        <Panel testID="result-panel">
-          <GameText
-            variant="title"
-            align="center"
-            color={accent}
-            glow={{ color: accent, radius: 10 }}
-            accessibilityRole="header"
-          >
-            {resultHeading(result)}
-          </GameText>
+      <Animated.View
+        style={[{ width: '100%', maxHeight: '100%', paddingHorizontal: space[5] * scale }, style]}
+      >
+        <ScrollView
+          style={styles.shrink}
+          contentContainerStyle={{ paddingVertical: space[5] * scale }}
+          showsVerticalScrollIndicator={false}
+          testID="result-scroll"
+        >
+          <Panel testID="result-panel">
+            <GameText
+              variant="title"
+              align="center"
+              color={accent}
+              glow={{ color: accent, radius: 10 }}
+              accessibilityRole="header"
+            >
+              {resultHeading(result)}
+            </GameText>
 
-          <View style={{ gap: space[2] * scale }}>
-            {rows.map((row) => (
-              <View
-                key={row.seat}
-                accessible
-                accessibilityLabel={`${ordinal(row.place)}, ${row.name}, ${cards(row.cardsLeft)} left`}
-                testID={`result-row-${row.seat}`}
-                style={[
-                  styles.row,
-                  {
-                    gap: space[3] * scale,
-                    paddingVertical: space[2] * scale,
-                    paddingHorizontal: space[3] * scale,
-                    borderRadius: space[3] * scale,
-                    backgroundColor: row.seat === 0 ? color.ui.cardBody : undefined,
-                  },
-                ]}
-              >
-                <GameText variant="heading" family="display" style={{ minWidth: 48 * scale }}>
-                  {ordinal(row.place)}
-                </GameText>
-                <GameText variant="body" numberOfLines={1} style={styles.grow}>
-                  {row.name}
-                </GameText>
-                <GameText variant="label" family="ui" tabular color={color.ui.inkDim}>
-                  {cards(row.cardsLeft)} left
-                </GameText>
-              </View>
-            ))}
-          </View>
+            <View style={{ gap: space[2] * scale }}>
+              {rows.map((row) => (
+                <View
+                  key={row.seat}
+                  accessible
+                  accessibilityLabel={`${ordinal(row.place)}, ${row.name}, ${cards(row.cardsLeft)} left`}
+                  testID={`result-row-${row.seat}`}
+                  style={[
+                    styles.row,
+                    {
+                      gap: space[3] * scale,
+                      paddingVertical: space[2] * scale,
+                      paddingHorizontal: space[3] * scale,
+                      borderRadius: space[3] * scale,
+                      backgroundColor: row.seat === 0 ? color.ui.cardBody : undefined,
+                    },
+                  ]}
+                >
+                  <GameText variant="heading" family="display" style={{ minWidth: 48 * scale }}>
+                    {ordinal(row.place)}
+                  </GameText>
+                  <GameText variant="body" numberOfLines={1} style={styles.grow}>
+                    {row.name}
+                  </GameText>
+                  <GameText variant="label" family="ui" tabular color={color.ui.inkDim}>
+                    {cards(row.cardsLeft)} left
+                  </GameText>
+                </View>
+              ))}
+            </View>
 
-          <View style={[styles.stats, { gap: space[2] * scale }]}>
-            <Stat label="Cards played" value={String(result.you.cardsPlayed)} />
-            <Stat label="Penalties passed" value={String(result.you.stacksPassed)} />
-            <Stat label="BLITZ! misses" value={String(result.you.blitzMisses)} />
-            {result.longestChain !== null && (
-              <Stat
-                label="Longest chain"
-                value={String(result.longestChain)}
-                testID="result-longest-chain"
-              />
-            )}
-            {result.powersFired !== null && (
-              <Stat
-                label={powerWords.powersFired}
-                value={String(result.powersFired)}
-                testID="result-powers-fired"
-              />
-            )}
-            {result.slams !== null && (
-              <Stat label={slamWords.slams} value={String(result.slams)} testID="result-slams" />
-            )}
-            {result.timeouts !== null && result.timeouts > 0 && (
-              <Stat
-                label={names.clock.timeouts}
-                value={String(result.timeouts)}
-                testID="result-timeouts"
-              />
-            )}
-            {result.blasts !== null && result.blasts > 0 && (
-              <Stat
-                label={names.bomb.blasts}
-                value={String(result.blasts)}
-                testID="result-blasts"
-              />
-            )}
-            <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
-            <Stat label="Turns" value={String(result.turnCount)} />
-          </View>
+            <View style={[styles.stats, { gap: space[2] * scale }]}>
+              <Stat label="Cards played" value={String(result.you.cardsPlayed)} />
+              <Stat label="Penalties passed" value={String(result.you.stacksPassed)} />
+              <Stat label="BLITZ! misses" value={String(result.you.blitzMisses)} />
+              {result.longestChain !== null && (
+                <Stat
+                  label="Longest chain"
+                  value={String(result.longestChain)}
+                  testID="result-longest-chain"
+                />
+              )}
+              {result.powersFired !== null && (
+                <Stat
+                  label={powerWords.powersFired}
+                  value={String(result.powersFired)}
+                  testID="result-powers-fired"
+                />
+              )}
+              {result.slams !== null && (
+                <Stat label={slamWords.slams} value={String(result.slams)} testID="result-slams" />
+              )}
+              {result.timeouts !== null && result.timeouts > 0 && (
+                <Stat
+                  label={names.clock.timeouts}
+                  value={String(result.timeouts)}
+                  testID="result-timeouts"
+                />
+              )}
+              {result.blasts !== null && result.blasts > 0 && (
+                <Stat
+                  label={names.bomb.blasts}
+                  value={String(result.blasts)}
+                  testID="result-blasts"
+                />
+              )}
+              <Stat label="Time" value={formatMatchTime(result.matchTimeMs)} />
+              <Stat label="Turns" value={String(result.turnCount)} />
+            </View>
 
-          <View style={{ gap: space[3] * scale }}>
-            <Button variant="primary" label="Rematch" testID="rematch-button" onPress={onRematch} />
-            <Button variant="secondary" label="Home" testID="home-button" onPress={onHome} />
-          </View>
-        </Panel>
+            {result.award && <AwardBlock award={result.award} />}
+
+            <View style={{ gap: space[3] * scale }}>
+              <Button
+                variant="primary"
+                label="Rematch"
+                testID="rematch-button"
+                onPress={onRematch}
+              />
+              <Button variant="secondary" label="Home" testID="home-button" onPress={onHome} />
+            </View>
+          </Panel>
+        </ScrollView>
       </Animated.View>
     </View>
   );
@@ -210,4 +228,5 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   stat: { alignItems: 'center', minWidth: '30%' },
+  shrink: { flexGrow: 0 },
 });

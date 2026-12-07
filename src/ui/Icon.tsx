@@ -1,7 +1,8 @@
 /**
  * `Icon`: UI control icons from Phosphor (MIT). Only the names below are allowed, and each is
- * imported on its own (never from the package root) so the bundle carries only these fifteen
- * (the last five are the character emblems, spec 0008). Decorative by default: the control
+ * imported on its own (never from the package root) so the bundle carries only these sixteen
+ * (Shuffle and the four before it are the character emblems, spec 0008; Lock marks a locked
+ * item, spec 0015). Decorative by default: the control
  * around it carries the accessible label.
  */
 import type { IconWeight } from 'phosphor-react-native';
@@ -10,6 +11,7 @@ import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 import { FireIcon } from 'phosphor-react-native/src/icons/Fire';
 import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 import { HandGrabbingIcon } from 'phosphor-react-native/src/icons/HandGrabbing';
+import { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
 import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 import { QuestionIcon } from 'phosphor-react-native/src/icons/Question';
@@ -40,6 +42,7 @@ const ICONS = {
   HandGrabbing: HandGrabbingIcon,
   ShieldChevron: ShieldChevronIcon,
   Shuffle: ShuffleIcon,
+  Lock: LockSimpleIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -54,6 +54,7 @@ import {
   type SlamCue,
   type SlamMine,
 } from '@/stores/matchStore';
+import type { AwardResult, MatchAwardInput } from '@/stores/profileStore';
 
 import {
   batchDurations,
@@ -73,6 +74,7 @@ import { buildChainMap } from './chainMap';
 import { resolveCharacters } from './characters';
 import { filterEvents, type EventBatch } from './events';
 import { isCharacterPick, isMatchMode, type CharacterPick, type MatchMode } from './params';
+import { matchXpInputFrom, ownedCharacters, playablePick, type UnlockId } from './progression';
 
 /** The human seat (Key invariants). Only this seat's view leaves `src/match/`. */
 export const HUMAN_SEAT = 0;
@@ -95,6 +97,12 @@ export interface MatchSetup {
   character?: CharacterPick;
   /** Spec 0008 AC-11: the session's resolved characters by seat. Set by the runner. */
   characters?: (CharacterId | null)[];
+  /**
+   * Spec 0015 AC-13: your owned characters at this session's start, which Random draws from.
+   * Set by the runner when it has a profile, so a replay deals the same characters later.
+   * Absent means the full roster.
+   */
+  pool?: CharacterId[];
   /**
    * Spec 0010 AC-7: a screen reader was on at this Blitz session's start, so its clocks are
    * relaxed. Set by the runner, absent otherwise, so a replay rebuilds the same ruleset.
@@ -193,6 +201,22 @@ export interface RunnerDeps {
    * means off.
    */
   screenReaderOn?(): boolean;
+  /**
+   * Spec 0015 AC-3, AC-13: the profile. Gives the owned pool at each session start and takes
+   * the award at the first non drill `matchOver`. Absent or null (tests): no award, and the
+   * full roster plays.
+   */
+  profile?: RunnerProfile | null;
+  /**
+   * Spec 0015 AC-8: your saved character pick, read again at every session after the first, so
+   * an unlock card's Use plays from the very next match. Absent: the setup's pick every time.
+   */
+  currentPick?(): CharacterPick;
+}
+
+export interface RunnerProfile {
+  owned(): UnlockId[];
+  awardMatch(input: MatchAwardInput): AwardResult;
 }
 
 export type PauseReason = 'button' | 'back' | 'appState';
@@ -316,6 +340,8 @@ interface Session {
   clockCrumb: ClockCrumb | null;
   /** Spec 0013 AC-3: a scripted seat that waited, asked again only on a later turn. */
   drillWait: { seat: number; turn: number } | null;
+  /** Spec 0015 AC-4: at most one award per session. */
+  award: 'pending' | 'awarded';
 }
 
 /** A turn decision, a late BLITZ! call (AC-9), or a slam (spec 0009 AC-8). */
@@ -398,6 +424,7 @@ function resultSummary(
   state: MatchState,
   names: readonly string[],
   mode: MatchMode,
+  award: AwardResult | null,
 ): ResultSummary {
   const stats = event.stats[HUMAN_SEAT];
   const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
@@ -432,6 +459,7 @@ function resultSummary(
     turnCount: state.turnCount,
     reason: event.reason,
     youWon: mine?.place === 1,
+    award,
   };
 }
 
@@ -736,7 +764,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     );
     if (overEvent) {
       const names = prev.seatMeta.map((m) => m.name);
-      result = resultSummary(overEvent, s.state, names, s.setup.mode);
+      result = resultSummary(overEvent, s.state, names, s.setup.mode, awardOnce(s, overEvent));
     }
 
     store.setState({
@@ -1327,6 +1355,38 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   // ---------------------------------------------------------------------------
   // Sessions
 
+  /**
+   * Spec 0015 AC-3, AC-4, AC-5: the first `matchOver` of a non drill session awards once.
+   * Leaving early never reaches here, and a Rematch is a new session with its own guard.
+   */
+  function awardOnce(
+    s: Session,
+    event: Extract<EngineEvent, { type: 'matchOver' }>,
+  ): AwardResult | null {
+    const profile = deps.profile;
+    if (!profile || s.setup.drill !== undefined || s.award !== 'pending') return null;
+    // Marked first, so a throw never awards twice. A throw reports but never costs the match its
+    // result panel: the panel then shows no XP block.
+    s.award = 'awarded';
+    const mine = event.stats[HUMAN_SEAT];
+    try {
+      return profile.awardMatch({
+        ...matchXpInputFrom(event, HUMAN_SEAT, s.setup.mode, s.setup.difficulty),
+        longestChain: mine?.longestChain ?? 0,
+        character: s.setup.characters?.[HUMAN_SEAT] ?? null,
+      });
+    } catch (error) {
+      deps.report(error instanceof Error ? error : new Error(String(error)), {
+        where: 'award',
+        seed: s.seed,
+        setup: s.setup,
+        engineVersion: ENGINE_VERSION,
+        moves: [...s.moves],
+      });
+      return null;
+    }
+  }
+
   function peekHands(s: Session): CardId[][] | null {
     if (!deps.allowPeek) return null;
     return s.state.seats.map((seat) => [...seat.hand]);
@@ -1349,15 +1409,27 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     }
     // Spec 0010 AC-7: read at each session start; a change mid match waits for the next one.
     const relaxed = setup.mode === 'blitz' && deps.screenReaderOn?.() === true;
-    const sessionSetup: MatchSetup = { ...setup, difficulty, lineup: [...seated], character };
+    // Spec 0015 AC-8, AC-13: the saved pick again after the first session, made playable
+    // against the owned pool, which travels in the session's setup for an exact replay.
+    const asked = !drill && generation > 1 && deps.currentPick ? deps.currentPick() : character;
+    const owned = !drill && deps.profile ? deps.profile.owned() : null;
+    const pick = owned ? playablePick(asked, owned) : asked;
+    const pool = owned ? ownedCharacters(owned) : setup.pool;
+    const sessionSetup: MatchSetup = {
+      ...setup,
+      difficulty,
+      lineup: [...seated],
+      character: pick,
+    };
     delete sessionSetup.relaxedClock;
     if (relaxed) sessionSetup.relaxedClock = true;
+    if (pool) sessionSetup.pool = [...pool];
     const rules = rulesFor(sessionSetup);
     // Spec 0008 AC-8, AC-11: resolved from each session's seed, so restart and rematch re-pick.
     // A drill seats exactly the characters it names (spec 0013 AC-3).
     const characters = drill
       ? [...(setup.characters ?? [])]
-      : resolveCharacters(seed, setup.mode, character, seated);
+      : resolveCharacters(seed, setup.mode, pick, seated, pool);
     const created = createMatch(
       drill ? { seed, rules, characters, deal: drill.deal } : { seed, rules, characters },
     );
@@ -1388,6 +1460,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       deadlineFire: { lateMs: 0, yielded: false },
       clockCrumb: null,
       drillWait: null,
+      award: 'pending',
     };
     session = s;
     store.setState(

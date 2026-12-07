@@ -98,6 +98,13 @@
       "source": "andreev-danila/skills",
       "sourceType": "github"
     },
+    "resvg": {
+      "commit": "dd7222c343fe6e99a923ccedbcae3d92f02fd2df",
+      "computedHash": "34d9a70b5d4f76464af9957b22aae72ed6ef4149323700d9dc4eb627a8cadb01",
+      "skillPath": ".claude/skills/resvg/SKILL.md",
+      "source": "yankeeinlondon/rusty-biscuit",
+      "sourceType": "github"
+    },
     "sentry-sdk-setup": {
       "commit": "9e5e851780c97bfe188c5b15382cd373c15127fb",
       "computedHash": "8f8e683976b5a99efaf9c0b11715013319e2ef2b9694ae5d6c517ae2ceedbc41",

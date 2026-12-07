@@ -1,0 +1,79 @@
+# Profile (spec 0015 AC-10 to AC-12). The level badge on Home opens /profile at level 1; the
+# level, track, locker and stats sections show; a locked locker tile reports its level and
+# ignores taps; Equip stays disabled while the preview matches what is equipped; then back
+# lands on Home.
+#
+# A fresh install owns only the starter looks, and an unlockable look first arrives at level 3
+# (240 XP, three or four matches), so equipping an unlocked look is proven in Jest
+# (`src/ui/profile/__tests__/profile.test.tsx`) and in the iPhone check, not here.
+#
+#   maestro test e2e/profile.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - profile
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/skip-tutorial.yaml
+
+# AC-10: the badge sits top left and opens the profile.
+- extendedWaitUntil:
+    visible:
+      id: profile-button
+    timeout: 10000
+- tapOn:
+    id: profile-button
+- extendedWaitUntil:
+    visible:
+      id: profile-screen
+    timeout: 5000
+
+# AC-11: the level section, then the track, locker and stats, top to bottom.
+- assertVisible:
+    id: profile-level
+    text: '1'
+- assertVisible:
+    id: profile-xp-bar
+- assertVisible:
+    id: profile-xp-bar-to-next
+    text: '40 XP to level 2'
+- assertVisible:
+    id: track-level-2-mark
+    text: 'Next'
+- scrollUntilVisible:
+    element:
+      id: profile-locker
+    direction: DOWN
+
+# AC-12: the starters are equipped, a locked tile shows its level and ignores taps.
+- assertVisible:
+    id: locker-blitz-equipped
+- assertVisible:
+    id: locker-circuit-locked
+    text: 'Level 3'
+- tapOn:
+    id: locker-circuit
+- assertVisible:
+    id: locker-blitz-equipped
+- assertVisible:
+    id: locker-equip
+    enabled: false
+
+# The stats read None yet before any match.
+- scrollUntilVisible:
+    element:
+      id: stat-win-rate-value
+    direction: DOWN
+- assertVisible:
+    id: stat-win-rate-value
+    text: 'None yet'
+
+# Back lands on Home with the badge.
+- tapOn:
+    id: profile-back
+- extendedWaitUntil:
+    visible:
+      id: profile-button
+    timeout: 5000
+- assertNotVisible:
+    id: profile-screen

@@ -81,12 +81,25 @@ export default function Home() {
     }
   }, []);
 
+  // Spec 0015 AC-10: the profile screen from the level badge. Shares the Play guard too.
+  const onOpenProfile = useCallback(() => {
+    if (pressed.current) return;
+    pressed.current = true;
+    try {
+      router.push('/profile');
+    } catch (error) {
+      pressed.current = false;
+      reportError(error, { area: 'home', action: 'profile' });
+    }
+  }, []);
+
   return (
     <HomeScreen
       onPlay={onPlay}
       onPickCharacter={onPickCharacter}
       onHowToPlay={onHowToPlay}
       onOpenSettings={onOpenSettings}
+      onOpenProfile={onOpenProfile}
     />
   );
 }

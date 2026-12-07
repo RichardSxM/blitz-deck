@@ -11,6 +11,7 @@ import { setupStore } from '@/stores/setupStore';
 import { firstRunDrill, tutorialStore } from '@/stores/tutorialStore';
 import { MatchCrashScreen } from '@/ui/match/ErrorPanel';
 import { goHome } from '@/ui/navigation';
+import { EquippedTableProvider } from '@/ui/progress/EquippedLook';
 import { DrillList } from '@/ui/tutorial/DrillList';
 import { TutorialScreen } from '@/ui/tutorial/TutorialScreen';
 import { useMusicScene } from '@/ui/useMusicScene';
@@ -79,12 +80,15 @@ function Drill({
   if (!runner || !director) return null;
   return (
     <View style={styles.root} testID="tutorial-screen">
-      <TutorialScreen
-        runner={runner}
-        sceneKey={key}
-        director={director}
-        onLeave={() => director.leave()}
-      />
+      {/* Spec 0015 AC-14: the drills play on your equipped table. */}
+      <EquippedTableProvider>
+        <TutorialScreen
+          runner={runner}
+          sceneKey={key}
+          director={director}
+          onLeave={() => director.leave()}
+        />
+      </EquippedTableProvider>
     </View>
   );
 }
