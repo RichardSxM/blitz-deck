@@ -30,18 +30,18 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [x] Equip BLITZ! and Neon Grid again → the match table and card backs look exactly as before this feature → AC-14
 
 ## Value sourcing
-- [ ] Your place, rivals beaten and win come from `matchOver.result` at seat 0: finish 2nd with a tie for 3rd → Place is 20 per rival strictly below you → AC-3
-- [ ] Chains, slams, powers come from `matchOver.stats[0]`: compare with the result panel's Longest chain, Slams and Powers fired rows; Classic shows none of these lines → AC-3
-- [ ] Multiplier comes from the setup difficulty: the same match outcome at Easy, Normal and Hard gives ×1, ×1.25, ×1.5 → AC-3
-- [ ] `bestChain` is the max of `longestChain`; `winsByCharacter` counts your resolved character on Blitz wins only (Classic wins count in `wins` only) → AC-5
-- [ ] Unlocks come from `unlocksBetween(levelOf(before), levelOf(after))` → AC-6
-- [ ] The owned pool comes from `profile.owned` at each session start and travels in `setup.pool`: a replay after later unlocks deals the same characters → AC-13
-- [ ] Badge ring and "N XP to level L + 1" come from `progressOf(profile.xp)`; NEW dot from `fresh.length > 0` → AC-10
-- [ ] The tutorial grant comes only from the director's `onFirstRunComplete` (first runs, last drill), guarded by `tutorialRewarded`; the done card reads `coachStore.tutorialAward`: finish an earlier drill, a replay or a skip → no grant → AC-7
-- [ ] Profile level, ring and "N XP to level L + 1" come from `progressOf(profile.xp)`: set XP to 300 → level 3, "260 XP to level 4" → AC-11
-- [ ] Win rate comes from `stats.wins / stats.matches`, whole percent, halves up: 5 of 8 → "63%" → AC-11
-- [ ] A locked tile's "Level N" comes from `unlockLevel(id)`: Deep Tide reads "Level 7", Copper Lounge "Level 9" → AC-12
-- [ ] The card back everywhere comes from `equipped.cardBack` → `looks.cardBack[id]`; the match and tutorial table from `equipped.table` → `looks.table[id]`, and only there → AC-14
+- [x] Your place, rivals beaten and win come from `matchOver.result` at seat 0: finish 2nd with a tie for 3rd → Place is 20 per rival strictly below you → AC-3
+- [x] Chains, slams, powers come from `matchOver.stats[0]`: compare with the result panel's Longest chain, Slams and Powers fired rows; Classic shows none of these lines → AC-3
+- [x] Multiplier comes from the setup difficulty: the same match outcome at Easy, Normal and Hard gives ×1, ×1.25, ×1.5 → AC-3
+- [x] `bestChain` is the max of `longestChain`; `winsByCharacter` counts your resolved character on Blitz wins only (Classic wins count in `wins` only) → AC-5
+- [x] Unlocks come from `unlocksBetween(levelOf(before), levelOf(after))` → AC-6
+- [x] The owned pool comes from `profile.owned` at each session start and travels in `setup.pool`: a replay after later unlocks deals the same characters → AC-13
+- [x] Badge ring and "N XP to level L + 1" come from `progressOf(profile.xp)`; NEW dot from `fresh.length > 0` → AC-10
+- [x] The tutorial grant comes only from the director's `onFirstRunComplete` (first runs, last drill), guarded by `tutorialRewarded`; the done card reads `coachStore.tutorialAward`: finish an earlier drill, a replay or a skip → no grant → AC-7
+- [x] Profile level, ring and "N XP to level L + 1" come from `progressOf(profile.xp)`: set XP to 300 → level 3, "260 XP to level 4" → AC-11
+- [x] Win rate comes from `stats.wins / stats.matches`, whole percent, halves up: 5 of 8 → "63%" → AC-11
+- [x] A locked tile's "Level N" comes from `unlockLevel(id)`: Deep Tide reads "Level 7", Copper Lounge "Level 9" → AC-12
+- [x] The card back everywhere comes from `equipped.cardBack` → `looks.cardBack[id]`; the match and tutorial table from `equipped.table` → `looks.table[id]`, and only there → AC-14
 
 ## Commands
 - [x] `npx jest src/match/__tests__/progression.test.ts src/stores/__tests__/profileStore.test.ts src/match/__tests__/runnerProfile.test.ts src/ui/home/__tests__/progress.test.tsx` → all pass → AC-1 to AC-6, AC-8, AC-10, AC-13, AC-18, AC-19
@@ -66,8 +66,8 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [x] Sign off on each of the six pieces against `art-concepts.html` (Arcade Token's ring text reads without overlap) → AC-15
 
 ### Value sourcing
-- [ ] The back image comes from `looks.cardBack[equipped.cardBack].image`, the table image from `looks.table[equipped.table].image`; `blitz` and `neonGrid` have none → AC-14
-- [ ] Each table's `bg` and `bgCenter` match its art (darkest ground, middle); ink and inkDim pass 4.5:1 on both → AC-15
+- [x] The back image comes from `looks.cardBack[equipped.cardBack].image`, the table image from `looks.table[equipped.table].image`; `blitz` and `neonGrid` have none → AC-14
+- [x] Each table's `bg` and `bgCenter` match its art (darkest ground, middle); ink and inkDim pass 4.5:1 on both → AC-15
 
 ### Commands
 - [x] `pnpm bake:art` twice, comparing `shasum assets/art/*/*.png` → identical → AC-15
@@ -95,10 +95,10 @@ The curve was retuned on 2026-12-07 (your call) to `xpToReach(n) = 40 + 200(n �
 - [ ] Impeccable critique of `/profile`, the locker and the result panel reveal on the new Mac's iOS simulator → every finding fixed or waived → AC-20
 
 ### Value sourcing
-- [ ] The reveal's beats come from `revealSteps(award, lineCount)`, read from `matchStore.result.award`: lines = the award's lines plus the multiplier line on Normal and Hard → AC-8
-- [ ] The fills come from `barFills(xpBefore, xpAfter, levelBefore)`: an award landing exactly on a threshold (the tutorial's 40) ends resting empty in the new level, never full under the old one → AC-8
-- [ ] Reduce Motion comes from `useMotion().reduced` (read at launch) → AC-8
-- [ ] The cues go through `playCue`, which follows `soundOn`; the haptic through `haptic`, which follows `hapticsOn` → AC-9
+- [x] The reveal's beats come from `revealSteps(award, lineCount)`, read from `matchStore.result.award`: lines = the award's lines plus the multiplier line on Normal and Hard → AC-8
+- [x] The fills come from `barFills(xpBefore, xpAfter, levelBefore)`: an award landing exactly on a threshold (the tutorial's 40) ends resting empty in the new level, never full under the old one → AC-8
+- [x] Reduce Motion comes from `useMotion().reduced` (read at launch) → AC-8
+- [x] The cues go through `playCue`, which follows `soundOn`; the haptic through `haptic`, which follows `hapticsOn` → AC-9
 
 ### Commands
 - [x] `npx jest src/ui/progress src/ui/home/__tests__/progress.test.tsx src/ui/tutorial/__tests__/coach.test.tsx` → all pass → AC-7, AC-8, AC-9
