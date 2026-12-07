@@ -1,9 +1,9 @@
-# Verify: Profile, XP and unlocks · spec 0015 · updated 2026-12-06
+# Verify: Profile, XP and unlocks · spec 0015 · updated 2026-12-07
 _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones. Milestones 1 (the plain progression loop), 2 (the tutorial reward) and 3 (the profile screen and locker) so far; later milestones add their steps here._
 
 ## UI / manual
 - [ ] Fresh install (or Home dev tools → **Reset profile**) → the Home badge (top left) shows `1`, no NEW dot; VoiceOver reads "Level 1, 0 of 40 XP to the next level, open profile" → AC-10, AC-19
-- [ ] Play an Easy, 1 rival Classic match and lose → result panel shows only "Finished +40", no multiplier line, **+40 XP**, "Level 2!", the bar at "Level 2" and "100 XP to level 3", then the Glitch unlock card → AC-3, AC-6, AC-8
+- [ ] Play an Easy, 1 rival Classic match and lose → result panel shows only "Finished +40", no multiplier line, **+40 XP**, "Level 2!", the bar at "Level 2" and "200 XP to level 3", then the Glitch unlock card → AC-3, AC-6, AC-8
 - [ ] On the Glitch card tap **Use Glitch** → it reads "Playing as Glitch"; tap Rematch in Blitz → you play as Glitch from that very match → AC-8
 - [ ] Win a Normal, 3 rival Blitz match → lines Finished 40, Place 60, Win 30, plus any Chains, Slams, Powers (capped 25, 30, 20), then "Normal ×1.25", and the total is the subtotal × 1.25 rounded, halves up → AC-3
 - [ ] Cross two levels in one match → both unlock cards show one at a time, Next moves on, Next on the last closes them; Rematch and Home work at every step → AC-6, AC-8
@@ -14,7 +14,7 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] Finish a tutorial drill → no XP block on any drill result → AC-4
 - [ ] Kill and relaunch the app on a dev build → level, owned items and equipped look are the same → AC-1
 - [ ] After a match, Sentry shows one `profile` breadcrumb with total, levelBefore, levelAfter, unlocked → AC-18
-- [ ] On a fresh install (or Home dev tools → **Reset profile**, then the design gallery's **Reset tutorial**), play the first run through the bomb drill → the last done card ("You're ready. Let's play for real!") shows **+40 XP**, "Level 2!", the bar at "Level 2" and "100 XP to level 3", and the Glitch card with **Use Glitch** above Next → AC-7
+- [ ] On a fresh install (or Home dev tools → **Reset profile**, then the design gallery's **Reset tutorial**), play the first run through the bomb drill → the last done card ("You're ready. Let's play for real!") shows **+40 XP**, "Level 2!", the bar at "Level 2" and "200 XP to level 3", and the Glitch card with **Use Glitch** above Next → AC-7
 - [ ] On that card tap **Use Glitch**, then Next → the first real match deals you Glitch; back on Home the badge reads `2` with no NEW dot (the card already showed Glitch) → AC-7
 - [ ] Skip the tutorial from a fresh profile → no XP, the badge stays at `1` → AC-7
 - [ ] Replay the bomb drill from the drill list after a first run → no XP block on its end, XP unchanged → AC-7
@@ -38,7 +38,7 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 - [ ] The owned pool comes from `profile.owned` at each session start and travels in `setup.pool`: a replay after later unlocks deals the same characters → AC-13
 - [ ] Badge ring and "N XP to level L + 1" come from `progressOf(profile.xp)`; NEW dot from `fresh.length > 0` → AC-10
 - [ ] The tutorial grant comes only from the director's `onFirstRunComplete` (first runs, last drill), guarded by `tutorialRewarded`; the done card reads `coachStore.tutorialAward`: finish an earlier drill, a replay or a skip → no grant → AC-7
-- [ ] Profile level, ring and "N XP to level L + 1" come from `progressOf(profile.xp)`: set XP to 150 → level 3, "130 XP to level 4" → AC-11
+- [ ] Profile level, ring and "N XP to level L + 1" come from `progressOf(profile.xp)`: set XP to 300 → level 3, "260 XP to level 4" → AC-11
 - [ ] Win rate comes from `stats.wins / stats.matches`, whole percent, halves up: 5 of 8 → "63%" → AC-11
 - [ ] A locked tile's "Level N" comes from `unlockLevel(id)`: Deep Tide reads "Level 7", Copper Lounge "Level 9" → AC-12
 - [ ] The card back everywhere comes from `equipped.cardBack` → `looks.cardBack[id]`; the match and tutorial table from `equipped.table` → `looks.table[id]`, and only there → AC-14
@@ -76,3 +76,37 @@ _Steps derived from spec 0015 acceptance criteria. `/check verify` runs these; `
 
 ### Acceptance-criteria coverage
 - AC-14 (art images) lookArt tests and the equip steps · AC-15 bake determinism and failure commands, drift and contrast tests, and your iPhone sign off
+
+## Feel and proof (build plan tasks 7 and 8) · updated 2026-12-07
+
+The curve was retuned on 2026-12-07 (your call) to `xpToReach(n) = 40 + 200(n − 2) + 60(n − 2)(n − 3)`: 40, 240, 560, 1000, 1560, 2240, 3040, 3960 for levels 2 to 9. The steps above now use these numbers.
+
+### UI / manual (iPhone)
+- [ ] Finish a Normal Blitz match → the XP lines tick in one by one, then "Normal ×1.25", then **+N XP** pops in, then the bar fills from your old total to the new one → AC-8
+- [ ] Cross a level in a match (Reset profile, then any finished match) → the bar fills to the end, flashes and swells, "Level 2!" pops in with the level up sound and a success haptic, the bar refills inside the new level, then the unlock card lands with its sparkle sound → AC-8, AC-9
+- [ ] Cross two levels in one reveal (a Hard win right after the tutorial's 40 XP is not enough, so play from about 200 XP) → two fills, two bursts, "Level N!" changes each time, two level up sounds → AC-8, AC-9
+- [ ] Tap Rematch, then Home, part way through a reveal → the panel closes at once and no level up or unlock sound plays afterwards → AC-8
+- [ ] Turn on Reduce Motion (Settings → Accessibility → Motion), relaunch, finish a match that levels up → all lines, the total, "Level N!" and the bar show at once with no tick or fill, the level up sound plays once, and the unlock cards still come one at a time → AC-8
+- [ ] Turn Sound off in Settings → the reveal plays silently; turn Haptics off → no haptic on "Level N!" → AC-9
+- [ ] With VoiceOver on, finish a match that unlocks something → one announcement, "Plus N XP. Level L. Unlocked X." (each unlock named once), and the bar reads the final value, not a frame of the fill → AC-8
+- [ ] Tutorial first run (Reset profile, then Reset tutorial) → the last done card shows **+40 XP**, the bar fills from empty to the end, bursts, "Level 2!" with the sound and haptic, rests at "200 XP to level 3", then the Glitch card → AC-7, AC-8, AC-9
+- [ ] Listen to the two new sounds in the design gallery's audio panel (`progress.levelUp`, `progress.unlock`) → they sit with the set: the level up is brighter than a chain stinger and gentler than the match win → AC-9
+- [ ] Perf run on the iPhone 11: Deep Tide table, Arcade Token backs, 3 rivals with full fans, a 7 card hand and a chain burst → stays within spec 0003's 60fps bar → AC-16
+- [ ] Impeccable critique of `/profile`, the locker and the result panel reveal on the new Mac's iOS simulator → every finding fixed or waived → AC-20
+
+### Value sourcing
+- [ ] The reveal's beats come from `revealSteps(award, lineCount)`, read from `matchStore.result.award`: lines = the award's lines plus the multiplier line on Normal and Hard → AC-8
+- [ ] The fills come from `barFills(xpBefore, xpAfter, levelBefore)`: an award landing exactly on a threshold (the tutorial's 40) ends resting empty in the new level, never full under the old one → AC-8
+- [ ] Reduce Motion comes from `useMotion().reduced` (read at launch) → AC-8
+- [ ] The cues go through `playCue`, which follows `soundOn`; the haptic through `haptic`, which follows `hapticsOn` → AC-9
+
+### Commands
+- [ ] `npx jest src/ui/progress src/ui/home/__tests__/progress.test.tsx src/ui/tutorial/__tests__/coach.test.tsx` → all pass → AC-7, AC-8, AC-9
+- [ ] `npx jest src/match/__tests__/arenaCurve.test.ts` → 13 pass; the printed rows show each player at level 5 or more by 25 min, 7 to 9 at 60 min, 9 by 80 min → AC-17
+- [ ] `npx jest src/match/__tests__/progression.test.ts` → every level from 2 to 9 adds an item → AC-17
+- [ ] `python3 scripts/synth-sfx.py --only progress.levelUp --only progress.unlock` twice, comparing `md5` → identical; `npx jest src/services/audio` → 40 cues, each credited → AC-9
+- [ ] `maestro test e2e/profile.yaml` on a dev build → passes → AC-10, AC-11, AC-12
+- [ ] `pnpm check` → clean
+
+### Acceptance-criteria coverage
+- AC-8 reveal tests (timeline, ticks, fills, cards last, unmount, Reduce Motion, announcement) and the reveal steps · AC-9 cue and haptic tests, credits test and the sound steps · AC-16 the perf step · AC-17 the curve suite and the track test · AC-20 the critique step
