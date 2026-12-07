@@ -51,6 +51,24 @@ describe('the match award (AC-3, AC-5)', () => {
     playUntil(h, isOver(h));
     expect(h.store.getState().result!.award).toBeNull();
   });
+
+  it('keeps the result panel when the award throws, and reports it once', () => {
+    const profile: RunnerProfile = {
+      owned: () => profileStore.getState().owned,
+      awardMatch: () => {
+        throw new Error('sentry down');
+      },
+    };
+    const h = makeHarness({ seed: 42, mode: 'blitz' }, { profile });
+    h.runner.start();
+    playUntil(h, isOver(h));
+    const s = h.store.getState();
+    expect(s.status).toBe('over');
+    expect(s.result).not.toBeNull();
+    expect(s.result!.award).toBeNull();
+    expect(h.reports).toHaveLength(1);
+    expect(h.reports[0]!.context.where).toBe('award');
+  });
 });
 
 describe('at most once (AC-4)', () => {

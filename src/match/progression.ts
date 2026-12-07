@@ -36,7 +36,7 @@ function wholeAtLeast(value: number, min: number): number {
 
 /**
  * The curve's shape: level 2 sits at the smallest award, then each step grows by `growth`.
- * Retuned 2026-12-06 from 100 and 20 after the AC-17 simulation unlocked everything in about
+ * Retuned 2026-12-07 from 100 and 20 after the AC-17 simulation unlocked everything in about
  * half an hour; with these, an hour of play lands level 7 to 9.
  */
 export const CURVE = { base: 40, firstStep: 200, growth: 60 } as const;

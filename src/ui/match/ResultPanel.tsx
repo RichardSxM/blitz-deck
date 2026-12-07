@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { useMatchStore, type Difficulty, type ResultSummary } from '@/stores/matchStore';
+import { useMatchStore, type ResultSummary } from '@/stores/matchStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
 import { Panel } from '@/ui/Panel';
@@ -59,21 +59,16 @@ function cards(n: number): string {
 export function ResultPanel({ onRematch, onHome }: { onRematch: () => void; onHome: () => void }) {
   const open = useMatchStore((s) => s.overlay === 'result');
   const result = useMatchStore((s) => s.result);
-  const difficulty = useMatchStore((s) => s.difficulty);
   if (!open || !result) return null;
-  return (
-    <ResultBody result={result} difficulty={difficulty} onRematch={onRematch} onHome={onHome} />
-  );
+  return <ResultBody result={result} onRematch={onRematch} onHome={onHome} />;
 }
 
 function ResultBody({
   result,
-  difficulty,
   onRematch,
   onHome,
 }: {
   result: ResultSummary;
-  difficulty: Difficulty;
   onRematch: () => void;
   onHome: () => void;
 }) {
@@ -190,7 +185,7 @@ function ResultBody({
               <Stat label="Turns" value={String(result.turnCount)} />
             </View>
 
-            {result.award && <AwardBlock award={result.award} difficulty={difficulty} />}
+            {result.award && <AwardBlock award={result.award} />}
 
             <View style={{ gap: space[3] * scale }}>
               <Button

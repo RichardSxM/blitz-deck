@@ -113,7 +113,7 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
     });
 
   it('ticks the lines in, fills level by level, then shows the cards', async () => {
-    await render(<AwardBlock award={award()} difficulty="hard" />);
+    await render(<AwardBlock award={award()} />);
     expect(screen.queryByTestId('xp-line-finished')).toBeNull();
     expect(screen.queryByTestId('xp-total')).toBeNull();
     expect(screen.getByTestId('result-xp-bar-level')).toHaveTextContent('Level 1');
@@ -147,7 +147,7 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
   });
 
   it('makes one announcement for the whole award', async () => {
-    await render(<AwardBlock award={award()} difficulty="hard" />);
+    await render(<AwardBlock award={award()} />);
     await advance(10_000);
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith(
@@ -156,7 +156,7 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
   });
 
   it('keeps the screen reader value settled at the new total throughout', async () => {
-    await render(<AwardBlock award={award()} difficulty="hard" />);
+    await render(<AwardBlock award={award()} />);
     expect(screen.getByTestId('result-xp-bar').props.accessibilityValue).toMatchObject({
       now: 0,
       max: 320,
@@ -164,7 +164,7 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
   });
 
   it('fires nothing more once the panel closes mid reveal', async () => {
-    const view = await render(<AwardBlock award={award()} difficulty="hard" />);
+    const view = await render(<AwardBlock award={award()} />);
     await advance(REVEAL_MS.lead + REVEAL_MS.line * 3);
     await view.unmount();
     await advance(10_000);
@@ -175,7 +175,7 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
 
   it('opens in its final state under Reduce Motion, cards still one at a time', async () => {
     jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
-    await render(<AwardBlock award={award()} difficulty="hard" />);
+    await render(<AwardBlock award={award()} />);
     expect(screen.getByTestId('xp-line-powers')).toBeTruthy();
     expect(screen.getByTestId('xp-line-multiplier')).toBeTruthy();
     expect(screen.getByTestId('xp-total')).toHaveTextContent('+240 XP');

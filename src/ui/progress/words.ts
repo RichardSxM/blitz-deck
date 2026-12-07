@@ -2,7 +2,13 @@
 // built here from `progressWords`, `lookNames` and `characters`, never from the ids.
 
 import type { CharacterId } from '@/engine';
-import { progressOf, xpToReach, type UnlockId, type XpLine } from '@/match/progression';
+import {
+  progressOf,
+  XP_DIFFICULTY,
+  xpToReach,
+  type UnlockId,
+  type XpLine,
+} from '@/match/progression';
 import type { AwardResult } from '@/stores/profileStore';
 import type { Difficulty } from '@/stores/setupStore';
 import { difficultyLabel } from '@/ui/difficulty';
@@ -37,10 +43,17 @@ export function lineLabel(line: XpLine): string {
   return W.lines[line.key];
 }
 
-/** "Normal ×1.25", or null on Easy (no multiplier line, AC-3). */
-export function multiplierLabel(multiplier: number, difficulty: Difficulty): string | null {
+/**
+ * "Normal ×1.25", or null on Easy (no multiplier line, AC-3). The tier comes from the award's
+ * own multiplier, so the label always names the difficulty the award was earned on.
+ */
+export function multiplierLabel(multiplier: number): string | null {
   if (multiplier === 1) return null;
-  return fill(W.multiplier, { difficulty: difficultyLabel(difficulty), x: multiplier });
+  const tier = (Object.keys(XP_DIFFICULTY) as Difficulty[]).find(
+    (d) => XP_DIFFICULTY[d] === multiplier,
+  );
+  if (tier === undefined) return null;
+  return fill(W.multiplier, { difficulty: difficultyLabel(tier), x: multiplier });
 }
 
 export function levelLabel(level: number): string {

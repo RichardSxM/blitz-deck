@@ -72,6 +72,8 @@ export interface ProfileState extends ProfileRecord {
   /** Null when the tutorial was already rewarded (AC-7). */
   awardTutorial: () => AwardResult | null;
   equip: (slot: EquipSlot, id: CardBackId | TableThemeId) => void;
+  /** AC-12: the locker's Equip, both slots in one write. An unowned item keeps its slot. */
+  equipLook: (look: ProfileRecord['equipped']) => void;
   markSeen: (ids: readonly UnlockId[]) => void;
   resetForDev: () => void;
   /** Dev only (AC-19): jump to the start of `level`; see `applyDevLevel`. */
@@ -314,6 +316,17 @@ export const profileStore = createStore<ProfileState>()(
         if (!s.owned.includes(`${slot}:${id}` as UnlockId)) return;
         if (s.equipped[slot] === id) return;
         set({ equipped: { ...s.equipped, [slot]: id } });
+      },
+      equipLook: (look) => {
+        const s = get();
+        const next = {
+          cardBack: s.owned.includes(`cardBack:${look.cardBack}`)
+            ? look.cardBack
+            : s.equipped.cardBack,
+          table: s.owned.includes(`table:${look.table}`) ? look.table : s.equipped.table,
+        };
+        if (next.cardBack === s.equipped.cardBack && next.table === s.equipped.table) return;
+        set({ equipped: next });
       },
       markSeen: (ids) => {
         const s = get();

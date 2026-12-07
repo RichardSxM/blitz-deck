@@ -208,6 +208,25 @@ describe('equip, markSeen and reset', () => {
     expect(profileStore.getState().equipped.cardBack).toBe('circuit');
   });
 
+  it('equips a whole look in one write, keeping a slot whose item is not owned (AC-12)', () => {
+    profileStore.getState().awardMatch(win());
+    profileStore.getState().awardMatch(win());
+    const writes = jest.fn();
+    const stop = profileStore.subscribe(writes);
+    profileStore.getState().equipLook({ cardBack: 'circuit', table: 'rooftop' });
+    stop();
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(profileStore.getState().equipped).toEqual({ cardBack: 'circuit', table: 'neonGrid' });
+  });
+
+  it('writes nothing when the look is already equipped', () => {
+    const writes = jest.fn();
+    const stop = profileStore.subscribe(writes);
+    profileStore.getState().equipLook({ cardBack: 'blitz', table: 'neonGrid' });
+    stop();
+    expect(writes).not.toHaveBeenCalled();
+  });
+
   it('removes seen ids from fresh', () => {
     profileStore.getState().awardMatch(win());
     profileStore.getState().awardMatch(win());

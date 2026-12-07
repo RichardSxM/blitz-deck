@@ -259,9 +259,17 @@ export function Locker() {
   const owned = useProfile((s) => s.owned);
   const fresh = useProfile((s) => s.fresh);
   const equipped = useProfile((s) => s.equipped);
-  const equip = useProfile((s) => s.equip);
+  const equipLook = useProfile((s) => s.equipLook);
   const [back, setBack] = useState<CardBackId>(equipped.cardBack);
   const [table, setTable] = useState<TableThemeId>(equipped.table);
+  // When the equipped look changes under the screen (an unlock card's Equip, a dev level step),
+  // the preview follows it, so the mini table never disagrees with "Equipped".
+  const [seeded, setSeeded] = useState(equipped);
+  if (seeded !== equipped) {
+    setSeeded(equipped);
+    setBack(equipped.cardBack);
+    setTable(equipped.table);
+  }
   const unchanged = back === equipped.cardBack && table === equipped.table;
 
   const row = (slot: Slot) => {
@@ -301,10 +309,7 @@ export function Locker() {
         label={unchanged ? W.equipped : W.equip}
         disabled={unchanged}
         testID="locker-equip"
-        onPress={() => {
-          equip('cardBack', back);
-          equip('table', table);
-        }}
+        onPress={() => equipLook({ cardBack: back, table })}
       />
     </View>
   );

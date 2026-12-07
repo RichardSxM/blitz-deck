@@ -1365,13 +1365,26 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
   ): AwardResult | null {
     const profile = deps.profile;
     if (!profile || s.setup.drill !== undefined || s.award !== 'pending') return null;
+    // Marked first, so a throw never awards twice. A throw reports but never costs the match its
+    // result panel: the panel then shows no XP block.
     s.award = 'awarded';
     const mine = event.stats[HUMAN_SEAT];
-    return profile.awardMatch({
-      ...matchXpInputFrom(event, HUMAN_SEAT, s.setup.mode, s.setup.difficulty),
-      longestChain: mine?.longestChain ?? 0,
-      character: s.setup.characters?.[HUMAN_SEAT] ?? null,
-    });
+    try {
+      return profile.awardMatch({
+        ...matchXpInputFrom(event, HUMAN_SEAT, s.setup.mode, s.setup.difficulty),
+        longestChain: mine?.longestChain ?? 0,
+        character: s.setup.characters?.[HUMAN_SEAT] ?? null,
+      });
+    } catch (error) {
+      deps.report(error instanceof Error ? error : new Error(String(error)), {
+        where: 'award',
+        seed: s.seed,
+        setup: s.setup,
+        engineVersion: ENGINE_VERSION,
+        moves: [...s.moves],
+      });
+      return null;
+    }
   }
 
   function peekHands(s: Session): CardId[][] | null {

@@ -1,6 +1,6 @@
 // Spec 0015 AC-11, AC-12, AC-14: the profile screen's sections, the locker's preview and equip
 // rules, NEW clearing on close, and where the equipped looks apply.
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { STARTERS, xpToReach } from '@/match/progression';
@@ -141,6 +141,22 @@ describe('locker (AC-12)', () => {
       disabled: true,
     });
     expect(screen.getByTestId('locker-circuit-equipped')).toBeTruthy();
+  });
+
+  it('follows the equipped look when it changes while the locker is open', async () => {
+    profileStore.setState({ xp: xpToReach(4), owned: [...owned] });
+    await render(<ProfileScreen onClose={jest.fn()} />);
+    // An unlock card's Equip, say, while the screen is up.
+    await act(() => profileStore.getState().equip('table', 'rooftop'));
+    expect(screen.getByTestId('locker-preview').props.accessibilityLabel).toBe(
+      'Preview: BLITZ! card back on the Rooftop table',
+    );
+    expect(screen.getByTestId('locker-rooftop').props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    expect(screen.getByTestId('locker-equip').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
   });
 
   it('dims a locked tile with its level, reports disabled and ignores taps', async () => {

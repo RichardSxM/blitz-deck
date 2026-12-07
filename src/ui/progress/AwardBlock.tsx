@@ -16,7 +16,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { AwardResult } from '@/stores/profileStore';
-import type { Difficulty } from '@/stores/setupStore';
 import { GameText } from '@/ui/GameText';
 import { animateTo, color, progressWords, space, useMotion, useScale } from '@/ui/theme';
 
@@ -26,9 +25,9 @@ import { useAwardReveal } from './useAwardReveal';
 import { fill, lineLabel, multiplierLabel } from './words';
 import { XpBar } from './XpBar';
 
-export function AwardBlock({ award, difficulty }: { award: AwardResult; difficulty: Difficulty }) {
+export function AwardBlock({ award }: { award: AwardResult }) {
   const scale = useScale();
-  const multiplier = multiplierLabel(award.multiplier, difficulty);
+  const multiplier = multiplierLabel(award.multiplier);
   const lineCount = award.lines.length + (multiplier !== null ? 1 : 0);
   const reveal = useAwardReveal(award, lineCount);
   const [shown, setShown] = useState(0);
