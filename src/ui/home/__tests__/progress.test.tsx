@@ -110,6 +110,18 @@ describe('dev reset (AC-19)', () => {
     expect(profileStore.getState().xp).toBe(0);
     expect(profileStore.getState().owned).toEqual([...STARTERS]);
   });
+
+  it('steps the level up and down from the dev tools', async () => {
+    const user = userEvent.setup();
+    await render(<HomeScreen onPlay={jest.fn()} />);
+    await user.press(screen.getByTestId('dev-level-up'));
+    await user.press(screen.getByTestId('dev-level-up'));
+    expect(profileStore.getState().xp).toBe(240);
+    expect(screen.getByText('Profile set to level 3')).toBeTruthy();
+    await user.press(screen.getByTestId('dev-level-down'));
+    expect(profileStore.getState().xp).toBe(40);
+    expect(profileStore.getState().owned).toEqual([...STARTERS, 'character:glitch']);
+  });
 });
 
 function award(over: Partial<AwardResult> = {}): AwardResult {

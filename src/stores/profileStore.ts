@@ -16,6 +16,7 @@ import {
   STARTERS,
   TABLE_THEME_IDS,
   unlocksBetween,
+  xpToReach,
   type CardBackId,
   type MatchXpInput,
   type TableThemeId,
@@ -73,6 +74,8 @@ export interface ProfileState extends ProfileRecord {
   equip: (slot: EquipSlot, id: CardBackId | TableThemeId) => void;
   markSeen: (ids: readonly UnlockId[]) => void;
   resetForDev: () => void;
+  /** Dev only (AC-19): jump to the start of `level`; see `applyDevLevel`. */
+  setLevelForDev: (level: number) => void;
 }
 
 export const PROFILE_KEY = 'profile.v1';
@@ -244,6 +247,29 @@ export function applyTutorialAward(
   };
 }
 
+/**
+ * Dev only (AC-19): the record at exactly the start of `level`. XP lands on the level's
+ * threshold and `owned` becomes that level's items (so going down takes items back). Newly
+ * gained items are marked fresh, equipped items you no longer own fall back to the defaults,
+ * and stats and the tutorial flag are kept.
+ */
+export function applyDevLevel(record: ProfileRecord, level: number): ProfileRecord {
+  const xp = xpToReach(level);
+  const owned = [...STARTERS, ...unlocksBetween(1, levelOf(xp))];
+  const gained = owned.filter((id) => !record.owned.includes(id));
+  const fresh = [...record.fresh, ...gained].filter(
+    (id, i, all) => owned.includes(id) && all.indexOf(id) === i,
+  );
+  const base = defaultProfile().equipped;
+  const equipped = {
+    cardBack: owned.includes(`cardBack:${record.equipped.cardBack}`)
+      ? record.equipped.cardBack
+      : base.cardBack,
+    table: owned.includes(`table:${record.equipped.table}`) ? record.equipped.table : base.table,
+  };
+  return { ...record, xp, owned, fresh, equipped };
+}
+
 function recordOf(s: ProfileRecord): ProfileRecord {
   return {
     xp: s.xp,
@@ -295,6 +321,7 @@ export const profileStore = createStore<ProfileState>()(
         set({ fresh: s.fresh.filter((id) => !ids.includes(id)) });
       },
       resetForDev: () => set(defaultProfile()),
+      setLevelForDev: (level) => set(applyDevLevel(recordOf(get()), level)),
     }),
     {
       name: PROFILE_KEY,

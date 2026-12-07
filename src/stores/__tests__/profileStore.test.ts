@@ -228,6 +228,33 @@ describe('equip, markSeen and reset', () => {
       stats: s.stats,
     }).toEqual(defaultProfile());
   });
+
+  it('jumps to the start of a level on dev set level (AC-19)', () => {
+    profileStore.getState().setLevelForDev(5);
+    let s = profileStore.getState();
+    expect(s.xp).toBe(1000);
+    expect(s.owned).toEqual([...STARTERS, ...UNLOCK_TRACK.slice(1, 5).flat()]);
+    expect(s.fresh).toEqual(UNLOCK_TRACK.slice(1, 5).flat());
+
+    profileStore.getState().equip('table', 'rooftop');
+    profileStore.getState().setLevelForDev(3);
+    s = profileStore.getState();
+    expect(s.xp).toBe(240);
+    expect(s.owned).toEqual([...STARTERS, 'character:glitch', 'cardBack:circuit']);
+    expect(s.fresh).toEqual(['character:glitch', 'cardBack:circuit']);
+    // Rooftop (level 4) is gone, so the table falls back to the default.
+    expect(s.equipped.table).toBe('neonGrid');
+  });
+
+  it('keeps stats and the tutorial flag on dev set level', () => {
+    profileStore.getState().awardTutorial();
+    profileStore.getState().awardMatch(win());
+    const before = profileStore.getState().stats;
+    profileStore.getState().setLevelForDev(9);
+    expect(profileStore.getState().stats).toEqual(before);
+    expect(profileStore.getState().tutorialRewarded).toBe(true);
+    expect(profileStore.getState().xp).toBe(3960);
+  });
 });
 
 describe('restart (AC-1)', () => {

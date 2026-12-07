@@ -19,7 +19,7 @@ Every finished match now earns XP (experience points), shown line by line on the
 
 *Saving*
 - **AC-1**: Profile record. One record under the MMKV key `profile.v1` (version 1), saved through `kvStorage` with the fields in *Data model sketch*. It is sanitized field by field from both `migrate` and `merge`: a broken field falls back to its own default alone, unknown `UnlockId`s are dropped, `equipped` items not in `owned` fall back to the defaults, `fresh` is trimmed to `owned`, and the four starters are always in `owned`. A storage fault never throws to the UI (AGENTS.md rule). XP, `owned` and `equipped` survive a reload of the store from the same storage (Jest, through the memory map backend).
-- **AC-2**: Level curve. Level comes from total XP only: `xpToReach(1) = 0` and, for n ≥ 2, `xpToReach(n) = 40 + 100(n − 2) + 20(n − 2)(n − 3)` (so 40, 140, 280, 460, 680, 940, 1240, 1580 for levels 2 to 9). `levelOf(xp)` is the highest n with `xpToReach(n) ≤ xp`. There is no cap: the same formula keeps going past level 9. `progressOf(xp)` gives `{ level, into, needed }` (XP into this level, XP this level needs).
+- **AC-2**: Level curve. Level comes from total XP only: `xpToReach(1) = 0` and, for n ≥ 2, `xpToReach(n) = 40 + 200(n − 2) + 60(n − 2)(n − 3)` (so 40, 240, 560, 1000, 1560, 2240, 3040, 3960 for levels 2 to 9). This is the AC-17 retune of 2026-12-07; it replaced `40 + 100(n − 2) + 20(n − 2)(n − 3)` (40, 140, 280, 460, 680, 940, 1240, 1580). `levelOf(xp)` is the highest n with `xpToReach(n) ≤ xp`. There is no cap: the same formula keeps going past level 9. `progressOf(xp)` gives `{ level, into, needed }` (XP into this level, XP this level needs).
 
 *Earning*
 - **AC-3**: Match XP. A finished match (engine `matchOver`, any reason: `out`, `matchCap` or `turnCap`) that is not a drill session awards, in this order:
@@ -53,7 +53,7 @@ Every finished match now earns XP (experience points), shown line by line on the
 - **AC-16**: Performance. On the iPhone 11 perf run, the busiest scene (Deep Tide table, Arcade Token backs, 3 rivals with full fans, a 7 card hand, a chain burst) stays within spec 0003's 60fps bar. Table art is drawn once in the retained Skia canvas, and card back images are shared, cached bitmaps.
 - **AC-17**: Curve proof. A headless Jest suite (beside the bot arena, skipped while iterating) plays seeded matches with Nova's bot profile standing in for you at seat 0, picking Random from the owned pool (so the pool grows as it unlocks): the first 4 matches at Easy with 2 rivals, then Normal with 3 rivals, all Blitz, rivals at the setup difficulty. It adds the tutorial's 40 XP first. Time is the sum of each match's `matchTimeMs` (active time) plus 5 seconds between matches for the result panel and Rematch. It asserts level 5 or more within 25 minutes, level 7 to 9 at 60 minutes, and level 9 within 80 minutes. A pure test asserts every level from 2 to 9 adds at least one item.
 - **AC-18**: Breadcrumbs. Each award leaves one Sentry breadcrumb (category `profile`) with the total, level before and level after, and unlocked ids. Storage faults keep the existing `persist` breadcrumbs.
-- **AC-19**: Dev reset. The Home dev tools get **Reset profile** (testID `dev-reset-profile`), which restores the default record. It is hidden in the production variant.
+- **AC-19**: Dev reset. The Home dev tools get **Reset profile** (testID `dev-reset-profile`), which restores the default record, and **Level down** / **Level up** (testIDs `dev-level-down`, `dev-level-up`), which jump the profile to the start of the next level: XP set to that level's threshold, owned set to that level's items (going down takes items back), new items marked NEW, an equipped item no longer owned falls back to the default, stats and the tutorial flag kept. All of them are hidden in the production variant.
 - **AC-20**: Critique. Once the new Mac's iOS simulator is available, an Impeccable critique covers `/profile`, the locker and the result panel reveal, and every finding is fixed or explicitly waived.
 
 ## Decision
@@ -67,7 +67,7 @@ The runner awards XP exactly once per finished session through `profileStore`, t
 **The calls made here** (each with the runner up):
 - **Pure progression code lives in `src/match/progression.ts`**: curve, XP rules, unlock track, `playablePick`. It imports only `@/engine`, so it stays pure and fast to test, and it sits beside the runner that uses it. Runner up: `src/engine/`, which is purer, but the engine is the rules of a match, not meta progress.
 - **The award runs in the runner at `matchOver`**, never in the result panel. The runner already owns the session and the final stats, and a component that mounts twice can't double award. Runner up: awarding on the result panel's mount, which is simpler but ties saving to rendering.
-- **The numbers**: a last place Easy Classic match gives the smallest award, 40 XP. So level 2 sits at 40, and the tutorial reward is 40. The step to the next level grows by 40 each level, which lands about level 8 at an hour of Normal play (checked by AC-17, retuned there if not). Runner up: a doubling (exponential) curve, which stalls players by level 12.
+- **The numbers**: a last place Easy Classic match gives the smallest award, 40 XP. So level 2 sits at 40, and the tutorial reward is 40. The step to level 3 is 200, and each step after it grows by 120 (200, 320, 440, and so on), which lands level 7 to 9 at an hour of Normal play. AC-17 checks this; the first draft (step 100, growing by 40) was retuned to these numbers on 2026-12-07. Runner up: a doubling (exponential) curve, which stalls players by level 12.
 - **Theme split**: `ThemeProvider` takes a composed `Theme` value (`composeTheme(backId, tableId)`) instead of a name. `looks.cardBack` and `looks.table` in `tokens.ts` replace `themes`; `galleryAlt` stays as a gallery only look. The three current callers change together: `src/app/_layout.tsx` (the equipped back with `neonGrid`), `src/ui/gallery/DesignGallery.tsx` (its own composed value) and `src/ui/__tests__/PanelIconBadge.test.tsx`. The match and tutorial screens nest a provider that swaps in the equipped table. Runner up: two separate contexts, which would mean more providers and every reader changing.
 - **`/profile` is a full screen route**, not a sheet: it holds four sections and a live preview, too much for a 0.6 sheet detent. Runner up: the Settings style sheet.
 - **One back image per item at the `lg` design size** (120 by 168, with `@2x` and `@3x`), scaled down for `md` and `sm`. The concept sheet's hand size strip showed they read at 44 by 62. Runner up: one bake per card size, which triples the assets.
@@ -107,13 +107,13 @@ Derived, never saved: level, XP into the level, XP needed, win rate, and the pla
 |---|---|---|
 | 1 | 0 | `character:frostbyte`, `character:ember`, `cardBack:blitz`, `table:neonGrid` (the starters) |
 | 2 | 40 | `character:glitch` |
-| 3 | 140 | `cardBack:circuit` |
-| 4 | 280 | `table:rooftop` |
-| 5 | 460 | `character:aegis` |
-| 6 | 680 | `cardBack:afterglow` |
-| 7 | 940 | `table:deepTide` |
-| 8 | 1240 | `cardBack:arcadeToken` |
-| 9 | 1580 | `table:copperLounge` |
+| 3 | 240 | `cardBack:circuit` |
+| 4 | 560 | `table:rooftop` |
+| 5 | 1000 | `character:aegis` |
+| 6 | 1560 | `cardBack:afterglow` |
+| 7 | 2240 | `table:deepTide` |
+| 8 | 3040 | `cardBack:arcadeToken` |
+| 9 | 3960 | `table:copperLounge` |
 
 Player facing names come from `src/ui/theme/tokens.ts` (`names` or a new `looks` block), never from the ids.
 
@@ -135,6 +135,7 @@ Player facing names come from `src/ui/theme/tokens.ts` (`names` or a new `looks`
 | `profileStore.equip(slot, id)` | store action | `'cardBack' \| 'table'`, id | none | ignored when the id is not owned | none |
 | `profileStore.markSeen(ids)` | store action | `UnlockId[]` | none | removes the ids from `fresh` | none |
 | `profileStore.resetForDev()` | store action | none | none | dev only (AC-19) | none |
+| `profileStore.setLevelForDev(level)` | store action | level ≥ 1 | none | dev only (AC-19), via pure `applyDevLevel` | a bad level clamps to 1 |
 | `resolveCharacters(seed, mode, character, lineup, pool)` | pure, `src/match/characters.ts` (new last param) | `pool: CharacterId[]` from `setup.pool` | characters by seat | seat 0's random draws from `pool`; bots unchanged | an empty pool falls back to the starters (defensive only: sanitize keeps the starters owned) |
 | runner `matchOver` handler | `src/match/runner.ts` | final state, `setup`, `RunnerDeps.profile` | `ResultSummary.award: AwardResult \| null`, set in the same batch that sets `result` | AC-3, AC-4; `null` for drills or when `deps.profile` is null | none |
 | `RunnerDeps.profile` | new optional dep | `{ owned(): UnlockId[]; awardMatch(input): AwardResult }` | none | the app passes `profileStore`; tests default to `null` (no award, pool = all characters), so existing runner tests stay untouched | none |
@@ -239,7 +240,7 @@ Skateboard order: first a plain loop you can play end to end on your iPhone (ear
 - [ ] #17 Analytics: log `level_up` and `unlock` events from the same award point.
 - [ ] #18 Ads: the rewarded "bonus XP" adds an award line through a `grantBonus` action; nothing in the record changes.
 - [ ] Deferred Cosmetics shop: purchases add to `owned`; any item sold there needs its own art pass.
-- [ ] If AC-17's simulation misses its window, retune `XP_RULES` or the curve step there and note the change in this spec.
+- [x] AC-17 curve retune: done 2026-12-07 (your call). `CURVE` in `src/match/progression.ts` is now `{ base: 40, firstStep: 200, growth: 60 }`; AC-2 records the formula and the level 2 to 9 thresholds. `XP_RULES` did not change.
 
 ## Rationale
 
