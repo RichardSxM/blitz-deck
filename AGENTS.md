@@ -47,6 +47,8 @@ Tests: `pnpm test` runs Jest (jest-expo, RNTL, fast-check; tests in `__tests__/`
 
 Sounds: the sound effects and music loops are synthesized from code, not downloaded. `python3 scripts/synth-sfx.py` writes `assets/sounds/sfx/`, and `python3 scripts/synth-music.py` writes `assets/sounds/music/` (standard library only, deterministic). To change a sound, edit its function and render it again; credits live in `assets/sounds/CREDITS.md`.
 
+Art: the unlockable card backs and tables are SVG sources in `assets/art/src/`, baked to PNG at 1x, 2x and 3x in `assets/art/backs/` and `assets/art/tables/` by `pnpm bake:art` (`scripts/bake-art.mjs`, `@resvg/resvg-js`, deterministic). To change a look, edit its SVG and bake again, never the PNGs by hand; keep each table's `bg` and `bgCenter` tokens in step with its art.
+
 ## Git
 
 - integration: on
@@ -101,6 +103,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - [add-haptics](.agents/skills/add-haptics/): `khadinakbarlabs/expo-mobile-app-builder` (community), expo-haptics feedback
 - [react-native-mmkv](.agents/skills/react-native-mmkv/): `margelo/react-native-skills`, MMKV 4 instances, storage and the zustand integration
 - [zustand-persist-state](.agents/skills/zustand-persist-state/): `bkjain655/agent-skills` (community), Zustand `persist`, rehydration and migrations. Written for the web (localStorage): use only the parts that fit `kvStorage`
+- [resvg](.agents/skills/resvg/): `yankeeinlondon/rusty-biscuit` (community), SVG to PNG rendering with resvg, used by `pnpm bake:art`. Written for the Rust crate: use only what fits `@resvg/resvg-js`
 
 Declined: limrun-maestro-testing
 MCP servers: expo (connected), sentry (connected), maestro (connected)
