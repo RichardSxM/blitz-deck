@@ -29,10 +29,10 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 14 | Tutorial | Release 3 | in-progress |
 | 15 | Settings | Release 3 | in-progress |
 | 16 | Profile, XP & unlocks | Release 4 | in-progress |
+| 20 | Build & release pipeline | Release 5 | in-progress |
 | 17 | Analytics & crash reporting | Release 5 | planned |
 | 18 | Ads & remove ads purchase | Release 5 | planned |
 | 19 | Store listing & legal | Release 5 | planned |
-| 20 | Build & release pipeline | Release 5 | planned |
 
 ## Foundations
 
@@ -251,10 +251,25 @@ spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in 
   - [x] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14) · 2026-12-06: built and proven in Jest (`src/ui/profile/__tests__/profile.test.tsx`); `looks.cardBack` and `looks.table` replace `themes`, with placeholder colors from the concept sheet for the six new items (tokens, DESIGN.md, drift and contrast tests updated now). The iPhone check in Expo Go is yours
   - [x] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15) · 2026-12-06: the six pieces are baked from `assets/art/src/` (deterministic, 41 s, 3.6 MB) and drawn by `CardBack`, `TableBackground` and the locker, proven in Jest (`src/render/effects/__tests__/lookArt.test.tsx`). The backs use an even odd margin instead of a clipPath, since resvg 2.6 panics on those clipped layers. Rooftop's `bgCenter` is now the floor color, and the contrast test also checks each table's center. Your iPhone sign off on all six is still owed
   - [ ] Feel and proof: animated reveal, cues and haptic, Reduce Motion, curve simulation, Deep Tide perf run, Maestro flow, Impeccable critique (AC-8, AC-9, AC-16, AC-17, AC-20) · 2026-12-07: the reveal (`src/ui/progress/reveal.ts`, `useAwardReveal.ts`), the `progress.levelUp` and `progress.unlock` cues, the success haptic, Reduce Motion and the announcement are built and proven in Jest (`src/ui/progress/__tests__/reveal.test.tsx`). The curve suite (`src/match/__tests__/arenaCurve.test.ts`) missed AC-17 (level 9 in 21 to 35 min), so the curve was retuned with your approval to `40 + 200(n − 2) + 60(n − 2)(n − 3)` (`CURVE` in `progression.ts`); all 12 simulated players now land in the windows; spec 0015 AC-2 now records it. `e2e/profile.yaml` written and syntax checked. Dev tools gained Level down / Level up (`setLevelForDev`, AC-19). 2026-12-07: your iPhone check passed. Owed: the Deep Tide perf run, the Maestro run (dev build) and the Impeccable critique (simulator)
-- [ ] Verify it: `/check verify profile, XP & unlocks`
+- [ ] Verify it: `/check verify profile, XP & unlocks` · 2026-12-07: command steps and the Expo Go steps on your iPhone pass (`verify.md`); the restart, Sentry breadcrumb and dev build steps wait on #20's dev build. A fresh model review also ran (`docs/reviews/2026-12-07-feat-profile-xp-unlocks.md`, Approve with nits, all four fixed); merged in PR #9
 - [x] Test it: `/test profile, XP & unlocks` · 2026-12-07: 1642 of 1643 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the progression words (`words.ts`: the multiplier tier from the award, the badge and to next labels, the announcement, every track item named). AC-1, AC-16, AC-18 and AC-20 stay manual for `/check verify` on a dev build
 
 ## Release 5: Launch
+
+### 20. Build & release pipeline · in-progress
+Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
+**Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
+Moved first in Release 5 (replan 2026-12-07, your call): #5 and #7 to #16 are built, and their last proof (Maestro runs, restart checks, dev build perf runs, the held EAS dev build from spec 0012) waits on a dev build this feature makes. Keep it within the free EAS tier. Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
+spec [0016](../specs/0016-build-release-pipeline/index.md) (stages 1 to 4 are free and run now on the new Mac; store builds wait for the Apple Developer account, OTA for launch, Android for a device or the Play account)
+- [x] Design it (spec): `/architect build & release pipeline`
+- [ ] Build it: `/develop build & release pipeline`
+  - [ ] Identity, new Mac and local builds: `com.blitzdeck.game`, `setup:check`, dev and e2e simulator builds, freshness records and `devbuild:status` (AC-1 to AC-6)
+  - [ ] E2e runner and smoke run: flow fixes, `pnpm e2e:ios`, `e2e/match.yaml` passing on the new Mac (AC-7 to AC-9)
+  - [ ] CI: GitHub Actions checks and full Jest on every pull request and push to `main` (AC-10)
+  - [ ] Store builds and OTA: `pnpm release` to TestFlight, iPhone dev build, then `expo-updates` at launch (AC-11 to AC-14) · waits on the Apple Developer account
+  - [ ] Android: Play internal track and the mid range perf gate (AC-15) · waits on a device or the Play account
+- [ ] Verify it: `/check verify build & release pipeline`
+- [ ] Test it: `/test build & release pipeline`
 
 ### 17. Analytics & crash reporting · needs a decision
 Track sessions, match length, win rates, twist usage and tutorial drop off, and report crashes.
@@ -270,12 +285,6 @@ Between-match and optional rewarded ads (for example a bonus XP reward), plus a 
 Privacy policy, terms, age rating questionnaires, app icon, screenshots and store descriptions for both stores.
 **Done when:** both store listings are complete and the privacy disclosures match what analytics and ads actually collect.
 - [ ] Build it: `/develop store listing & legal`
-
-### 20. Build & release pipeline · needs a decision
-Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
-**Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
-Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
-- [ ] Design it (spec): `/architect build & release pipeline`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.
