@@ -14,6 +14,13 @@
       "source": "software-mansion-labs/skills",
       "sourceType": "github"
     },
+    "eas-app-stores": {
+      "commit": "73052129b6d06f19b5687235cda582ab8d085cf3",
+      "computedHash": "1e7f6e78962fee16491dc004a32656021c972f7f3500222b0e26a115ee3e868c",
+      "skillPath": "plugins/expo/skills/eas-app-stores/SKILL.md",
+      "source": "expo/skills",
+      "sourceType": "github"
+    },
     "eas-update": {
       "commit": "a857fb5364531d58c6e702b3398acfbf40bbaf4b",
       "computedHash": "e4b54b70ac607f3750f5518bed83bffee3c0d5a1195753058b84c0f42c21473a",
@@ -63,11 +70,32 @@
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github"
     },
+    "github-actions": {
+      "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
+      "computedHash": "ad180ec4e5dbc0b73695c269cd9e1bae465222ab7afb27ea4df2c162efcaadee",
+      "skillPath": "skills/github-actions/SKILL.md",
+      "source": "callstackincubator/agent-skills",
+      "sourceType": "github"
+    },
     "impeccable": {
       "commit": "3add5520cf13306c1a421e95aec7ceeebebf40c4",
       "computedHash": "ace556dd361b08bae4a5e363bb83a91d51b0b258d9b278384a9382d85c1aa411",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "ios-simulator": {
+      "commit": "8d90fd121a263355a4fb44fd082af1416a5c1c2a",
+      "computedHash": "70471700064ecc4838c1766c584ebb61af41038c0fb06544c3ba2c71dfcdf7d0",
+      "skillPath": "skills/ios-simulator/SKILL.md",
+      "source": "dpearson2699/swift-ios-skills",
+      "sourceType": "github"
+    },
+    "maestro-mobile-testing": {
+      "commit": "d4c0be2c1e75735712fa01398fa43d74bcf8ccc7",
+      "computedHash": "6de6f7ed0b50c259588256c9c0164ee0f2147c00b62059be0312c2e4a9ac6d1d",
+      "skillPath": "SKILL.md",
+      "source": "tovimx/maestro-mobile-testing-skill",
       "sourceType": "github"
     },
     "mobile-app-ui-design": {
