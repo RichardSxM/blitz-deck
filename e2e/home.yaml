@@ -10,6 +10,7 @@ tags:
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 # Spec 0013 AC-20: the tutorial is done before this flow starts.
 - runFlow: subflows/skip-tutorial.yaml
 # Cold launch defaults (AC-2).

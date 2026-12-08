@@ -17,6 +17,7 @@ tags:
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 - extendedWaitUntil:
     visible:
       id: play-button
@@ -116,6 +117,7 @@ tags:
 
 # The record is done: Play goes straight to a match (AC-11).
 - launchApp
+- runFlow: subflows/consent.yaml
 - extendedWaitUntil:
     visible:
       id: play-button

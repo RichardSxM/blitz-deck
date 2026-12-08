@@ -1,7 +1,7 @@
 # 0017. Analytics and consent: PostHog, opt in for everyone, crash reports with an off switch
 
 **Date**: 2026-12-08
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

@@ -16,6 +16,7 @@ tags:
 # Start from the defaults: every pref on (AC-1).
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 - tapOn:
     id: open-design-gallery
 - assertVisible:
@@ -47,6 +48,7 @@ tags:
 - launchApp:
     clearState: false
     stopApp: true
+- runFlow: subflows/consent.yaml
 - tapOn:
     id: open-design-gallery
 - scrollUntilVisible:

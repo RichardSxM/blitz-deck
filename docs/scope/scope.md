@@ -274,10 +274,10 @@ spec [0016](../specs/0016-build-release-pipeline/index.md) (stages 1 to 4 are fr
 ### 17. Analytics & crash reporting · in-progress
 Track sessions, match length, win rates, twist usage and tutorial drop off, and report crashes.
 **Done when:** key events show up in a dashboard; crashes arrive with readable stack traces; and tracking respects consent rules.
-spec [0017](../specs/0017-analytics-consent/index.md) (PostHog EU, off until a yes; most of it is checkable in Expo Go now, only the Maestro runs and the `Info.plist` check wait for #20's builds; UMP and ATT moved to #18)
+code in `src/services/analytics.ts`, `src/stores/privacyStore.ts`, `src/ui/privacy/` · spec [0017](../specs/0017-analytics-consent/index.md) (PostHog EU, off until a yes; most of it is checkable in Expo Go now, only the Maestro runs and the `Info.plist` check wait for #20's builds; UMP and ATT moved to #18)
 - [x] Design it (spec): `/architect analytics & crash reporting`
 - [ ] Build it: `/develop analytics & crash reporting`
-  - [ ] Consent and crash switch: privacy record, analytics service and lint rule, Sentry gate, consent card, Settings Privacy group, Maestro subflow and `e2e/consent.yaml` (AC-1 to AC-7, AC-13 to AC-15)
+  - [x] Consent and crash switch: privacy record, analytics service and lint rule, Sentry gate, consent card, Settings Privacy group, Maestro subflow and `e2e/consent.yaml` (AC-1 to AC-7, AC-13 to AC-15) · 2026-12-08: built and proven in Jest; the Maestro runs wait for a dev build. Two changes to settle in spec 0017 with `/architect`: the PostHog client is created only after a yes (your call, because SDK 5.0.2 fetches its remote config even while opted out), and since `reset()` keeps the event queue, a "no" empties it (`analyticsQueue.test.ts`, run against the real SDK)
   - [ ] First real data: your PostHog EU account (a production org and a test org, one project each), keys, `start:go:analytics`, match events, then the Expo Go proof (AC-8, AC-12, AC-17, AC-19)
   - [ ] Funnels and extras: tutorial, progression, settings, picker and screen events (AC-9 to AC-11)
   - [ ] Dashboard and checks: "Blitz Deck health" through the PostHog MCP, the IP discard check, the no tracking check (AC-16 to AC-18) · the `Info.plist` part waits on #20

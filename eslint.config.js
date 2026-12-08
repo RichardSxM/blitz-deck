@@ -17,6 +17,13 @@ const APPLY_MESSAGE =
 const CLOCK_MESSAGE =
   'The engine is deterministic (spec 0001, rule 1). Take time as an input; the match runner owns clocks and timers.';
 
+// Spec 0017 AC-6: analytics goes through one service and its typed catalogue.
+const POSTHOG_PATH = {
+  name: 'posthog-react-native',
+  message:
+    'Only src/services/analytics.ts imports posthog-react-native (spec 0017, AC-6). Call track() or screen() from @/services/analytics.',
+};
+
 const COLOR_MESSAGE =
   'Colors live only in src/ui/theme (spec 0003). Use a token from @/ui/theme instead of a color literal.';
 
@@ -86,6 +93,13 @@ module.exports = defineConfig([
     rules: { 'import/no-restricted-paths': ['error', { zones: restrictedZones() }] },
   },
   {
+    // Spec 0017 AC-6: the SDK stays inside the analytics service (and its own tests). The
+    // render/ui block below repeats the path, because a later config's rule options replace these.
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/services/analytics.ts', 'src/services/__tests__/analytics*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: [POSTHOG_PATH] }] },
+  },
+  {
     // Engine purity: no packages, no wall clock, no timers, no unseeded randomness.
     files: ['src/engine/**/*.{js,jsx,ts,tsx}', 'src/bots/**/*.{js,jsx,ts,tsx}'],
     rules: {
@@ -149,6 +163,7 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
+          paths: [POSTHOG_PATH],
           patterns: [
             {
               regex: '^(@/|(\\.\\./)+)engine(/|$)',

@@ -14,6 +14,7 @@ tags:
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 - runFlow: subflows/skip-tutorial.yaml
 
 # AC-10: the badge sits top left and opens the profile.

@@ -1,15 +1,24 @@
 /**
  * The Settings sheet (spec 0014 AC-2 to AC-5): the title with a close button, then the Sound
- * group (three neon toggles over `settingsStore`), the Help group (How to play) and the About
+ * group (three neon toggles over `settingsStore`), the Help group (How to play), the Privacy
+ * group (spec 0017 AC-4: the analytics and crash report switches, and the analytics ID) and the About
  * group (the legal rows once #19 sets their URLs, AC-6, and the version line, AC-7). Each
  * toggle writes its pref first, then plays the `tap` cue, so turning Sound on is heard and
  * turning it off is silent. Navigation stays in the route.
  */
-import { Children, useRef, type ReactNode } from 'react';
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import {
+  analyticsId,
+  answerAnalytics,
+  CONSENT_VERSION,
+  consentSettled,
+} from '@/services/analytics';
 import { getAppInfo } from '@/services/appInfo';
 import { isLegalUrl, LEGAL_URLS, openLegalPage, type LegalKind } from '@/services/legal';
+import { setCrashReportsEnabled } from '@/services/sentry';
+import { usePrivacy } from '@/stores/privacyStore';
 import { useSettings } from '@/stores/settingsStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
@@ -101,8 +110,83 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
         />
       </Group>
 
+      <Privacy />
+
       <About />
     </ScrollView>
+  );
+}
+
+export const ANALYTICS_ID_HINT = 'Quote this ID to have your stats deleted.';
+export const ANALYTICS_ID_NONE = 'Not sending from this build.';
+
+/**
+ * The Privacy group (spec 0017 AC-4, AC-5). Turning analytics on counts as consent and writes
+ * the same record as "Sure"; off writes the same as "No thanks". The ID row shows only while
+ * analytics is allowed, as selectable text, and refreshes once each answer has been applied
+ * (a no resets the ID). The privacy toggles play `tap` but never send a `setting_changed`.
+ */
+function Privacy() {
+  const scale = useScale();
+  const allowed = usePrivacy(
+    (s) => s.analytics === 'granted' && s.consentVersion === CONSENT_VERSION,
+  );
+  const crashReports = usePrivacy((s) => s.crashReports);
+  const [id, setId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    // Reads after any answer still being applied (the consent calls are serialized).
+    void consentSettled().then(() => {
+      if (live) setId(allowed ? analyticsId() : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [allowed]);
+
+  return (
+    <Group label="Privacy">
+      <Toggle
+        label="Share gameplay stats"
+        testID="setting-analytics"
+        value={allowed}
+        onChange={(next) => {
+          void answerAnalytics(next);
+          playPressCue('tap');
+        }}
+      />
+      <Toggle
+        label="Send crash reports"
+        testID="setting-crash-reports"
+        value={crashReports}
+        onChange={(next) => {
+          setCrashReportsEnabled(next);
+          playPressCue('tap');
+        }}
+      />
+      {allowed && (
+        <View
+          testID="setting-analytics-id"
+          style={{ paddingVertical: space[2] * scale, gap: space[1] * scale }}
+        >
+          <GameText variant="body" color={color.ui.ink}>
+            Analytics ID
+          </GameText>
+          <GameText
+            variant="caption"
+            color={color.ui.ink}
+            selectable
+            testID="setting-analytics-id-value"
+          >
+            {id ?? ANALYTICS_ID_NONE}
+          </GameText>
+          <GameText variant="caption" color={color.ui.inkDim}>
+            {ANALYTICS_ID_HINT}
+          </GameText>
+        </View>
+      )}
+    </Group>
   );
 }
 

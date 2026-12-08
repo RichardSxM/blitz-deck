@@ -5,7 +5,9 @@ import Constants from 'expo-constants';
  * Crash reporting, set up per spec 0001 (Quality row):
  * one DSN per variant (from app.config.ts `extra.sentryDsn`),
  * tracing and session replay OFF so it costs no frame time.
- * Consent gating (UMP/ATT) is owned by feature #17.
+ * Spec 0017 AC-5: on by default, with an off switch (`privacyStore.crashReports`). Off at launch,
+ * Sentry never starts. While running, a `beforeSend` gate drops every event whenever the switch
+ * is off, so it works at once both ways without closing and starting Sentry again.
  */
 const extra = Constants.expoConfig?.extra;
 const dsn: string | undefined = typeof extra?.sentryDsn === 'string' ? extra.sentryDsn : undefined;
@@ -14,17 +16,69 @@ const variant = String(extra?.appVariant ?? 'development');
 // Dev builds running Metro symbolicate locally; keep that noise out of the dashboard.
 export const sentryEnabled = Boolean(dsn) && (!__DEV__ || variant !== 'development');
 
+type PrivacyModule = typeof import('@/stores/privacyStore');
+
+/**
+ * The crash switch, read on every call. A lazy `require`, never a top level import:
+ * `privacyStore` imports `persist.ts`, which imports this file (an import cycle). Reading it at
+ * module load is safe because `kvStorage` is synchronous, so the store has its saved value.
+ * Any fault reads as on, the default.
+ */
+function crashReportsOn(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- breaks the import cycle, see above.
+    const { privacyStore } = require('@/stores/privacyStore') as PrivacyModule;
+    return privacyStore.getState().crashReports;
+  } catch {
+    return true;
+  }
+}
+
+let started = false;
+
+/** Drops every event while crash reports are off (AC-5). */
+export function crashGate<T>(event: T): T | null {
+  return crashReportsOn() ? event : null;
+}
+
 export function initSentry(): void {
-  if (!dsn || !sentryEnabled) return;
-  Sentry.init({
-    dsn,
-    environment: variant,
-    // No performance tracing, no profiling, no session replay.
-    tracesSampleRate: 0,
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 0,
-    sendDefaultPii: false,
-  });
+  if (started || !dsn || !sentryEnabled || !crashReportsOn()) return;
+  try {
+    Sentry.init({
+      dsn,
+      environment: variant,
+      // No performance tracing, no profiling, no session replay.
+      tracesSampleRate: 0,
+      replaysSessionSampleRate: 0,
+      replaysOnErrorSampleRate: 0,
+      sendDefaultPii: false,
+      beforeSend: crashGate,
+    });
+    started = true;
+  } catch (error) {
+    if (__DEV__) console.warn('[sentry] init failed', error);
+  }
+}
+
+/**
+ * The Settings crash switch (AC-5): writes the record, which the gate follows at once. Turning it
+ * on when Sentry never started this launch (it was off at launch) starts it now. Never throws.
+ */
+export function setCrashReportsEnabled(on: boolean): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- breaks the import cycle, see crashReportsOn.
+    const { privacyStore } = require('@/stores/privacyStore') as PrivacyModule;
+    privacyStore.getState().setCrashReports(on);
+  } catch (error) {
+    if (__DEV__) console.warn('[sentry] crash switch failed', error);
+    return;
+  }
+  if (on) initSentry();
+}
+
+/** Test only: forget that Sentry started. */
+export function resetSentryForTests(): void {
+  started = false;
 }
 
 /** Wraps the root component so native crashes and JS errors are captured. */
