@@ -23,6 +23,7 @@ import {
   type UnlockId,
   type XpLine,
 } from '@/match/progression';
+import { track } from '@/services/analytics';
 import { addBreadcrumb } from '@/services/sentry';
 
 import { kvStorage, setKeyValueForTests } from './persist';
@@ -283,7 +284,10 @@ function recordOf(s: ProfileRecord): ProfileRecord {
   };
 }
 
-/** AC-18: one breadcrumb per award. */
+/**
+ * AC-18: one breadcrumb per award. Spec 0017 AC-10: beside it, one `level_up` for any level
+ * gain (even several levels at once) and one `unlock_earned` per unlock.
+ */
 function crumb(kind: 'match' | 'tutorial', award: AwardResult): void {
   addBreadcrumb('profile', `${kind} award`, {
     total: award.total,
@@ -291,6 +295,15 @@ function crumb(kind: 'match' | 'tutorial', award: AwardResult): void {
     levelAfter: award.levelAfter,
     unlocked: award.unlocked,
   });
+  if (award.levelAfter > award.levelBefore) {
+    track({
+      name: 'level_up',
+      props: { level_before: award.levelBefore, level_after: award.levelAfter },
+    });
+  }
+  for (const unlock of award.unlocked) {
+    track({ name: 'unlock_earned', props: { unlock, source: kind } });
+  }
 }
 
 /** The one profile store. The match runner awards; Home, the result panel and Profile read. */

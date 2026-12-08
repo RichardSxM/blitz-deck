@@ -12,6 +12,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CHARACTER_IDS, type CharacterId } from '@/engine';
 import type { CharacterPick } from '@/match/params';
 import { characterUnlock, playablePick, unlockLevel, type UnlockId } from '@/match/progression';
+import { track } from '@/services/analytics';
 import { profileStore, useProfile } from '@/stores/profileStore';
 import { useSetupStore } from '@/stores/setupStore';
 import { Badge } from '@/ui/Badge';
@@ -93,6 +94,8 @@ export function CharacterPicker({ onDone }: { onDone: () => void }) {
               disabled={locked !== null}
               onPress={() => {
                 setCharacter(id);
+                // Spec 0017 AC-11: the confirmed pick.
+                track({ name: 'character_picked', props: { character: id } });
                 onDone();
               }}
               style={({ pressed }) => [

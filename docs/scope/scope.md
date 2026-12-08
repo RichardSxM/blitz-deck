@@ -278,9 +278,9 @@ code in `src/services/analytics.ts`, `src/stores/privacyStore.ts`, `src/ui/priva
 - [x] Design it (spec): `/architect analytics & crash reporting`
 - [ ] Build it: `/develop analytics & crash reporting`
   - [x] Consent and crash switch: privacy record, analytics service and lint rule, Sentry gate, consent card, Settings Privacy group, Maestro subflow and `e2e/consent.yaml` (AC-1 to AC-7, AC-13 to AC-15) · 2026-12-08: built and proven in Jest; the Maestro runs wait for a dev build. Two changes to settle in spec 0017 with `/architect`: the PostHog client is created only after a yes (your call, because SDK 5.0.2 fetches its remote config even while opted out), and since `reset()` keeps the event queue, a "no" empties it (`analyticsQueue.test.ts`, run against the real SDK)
-  - [ ] First real data: your PostHog EU account (a production org and a test org, one project each), keys, `start:go:analytics`, match events, then the Expo Go proof (AC-8, AC-12, AC-17, AC-19)
-  - [ ] Funnels and extras: tutorial, progression, settings, picker and screen events (AC-9 to AC-11)
-  - [ ] Dashboard and checks: "Blitz Deck health" through the PostHog MCP, the IP discard check, the no tracking check (AC-16 to AC-18) · the `Info.plist` part waits on #20
+  - [ ] First real data: your PostHog EU account (a production org and a test org, one project each), keys, `start:go:analytics`, match events, then the Expo Go proof (AC-8, AC-12, AC-17, AC-19) · 2026-12-08: keys per variant, `start:go:analytics` and the match events are built and proven in Jest (`runnerAnalytics.test.ts`). Owed: the AC-19 Expo Go run on your iPhone, and connecting the PostHog MCP (it needs authorizing in your claude.ai connector settings)
+  - [x] Funnels and extras: tutorial, progression, settings, picker and screen events (AC-9 to AC-11) · 2026-12-08: built and proven in Jest
+  - [ ] Dashboard and checks: "Blitz Deck health" through the PostHog MCP, the IP discard check, the no tracking check (AC-16 to AC-18) · the `Info.plist` part waits on #20 · 2026-12-08: the AC-18 check of `package.json`, `app.config.ts` and the new packages found nothing. The dashboard and the country check wait for the PostHog MCP
 - [ ] Verify it: `/check verify analytics & crash reporting`
 - [ ] Test it: `/test analytics & crash reporting`
 

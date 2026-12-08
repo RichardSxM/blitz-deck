@@ -14,6 +14,7 @@ import {
   answerAnalytics,
   CONSENT_VERSION,
   consentSettled,
+  track,
 } from '@/services/analytics';
 import { getAppInfo } from '@/services/appInfo';
 import { isLegalUrl, LEGAL_URLS, openLegalPage, type LegalKind } from '@/services/legal';
@@ -49,11 +50,16 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
   const setMusicOn = useSettings((s) => s.setMusicOn);
   const setHapticsOn = useSettings((s) => s.setHapticsOn);
 
-  /** The setter runs first, so the cue already reads the new prefs (AC-4). */
-  const withCue = (set: (on: boolean) => void) => (next: boolean) => {
-    set(next);
-    playPressCue('tap');
-  };
+  /**
+   * The setter runs first, so the cue already reads the new prefs (AC-4). Spec 0017 AC-11: each
+   * Sound group toggle also sends `setting_changed`.
+   */
+  const withCue =
+    (set: (on: boolean) => void, setting: 'sound' | 'music' | 'haptics') => (next: boolean) => {
+      set(next);
+      playPressCue('tap');
+      track({ name: 'setting_changed', props: { setting, value: next } });
+    };
 
   return (
     <ScrollView
@@ -84,19 +90,19 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
           label="Sound effects"
           testID="setting-sound"
           value={soundOn}
-          onChange={withCue(setSoundOn)}
+          onChange={withCue(setSoundOn, 'sound')}
         />
         <Toggle
           label="Music"
           testID="setting-music"
           value={musicOn}
-          onChange={withCue(setMusicOn)}
+          onChange={withCue(setMusicOn, 'music')}
         />
         <Toggle
           label="Haptics"
           testID="setting-haptics"
           value={hapticsOn}
-          onChange={withCue(setHapticsOn)}
+          onChange={withCue(setHapticsOn, 'haptics')}
         />
       </Group>
 

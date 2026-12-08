@@ -12,6 +12,7 @@ import { startAudio } from '@/services/audio';
 import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
 import { EquippedBackProvider } from '@/ui/progress/EquippedLook';
+import { useScreenTracking } from '@/ui/screenTracking';
 import { looks, useStore } from '@/ui/theme';
 import { useAppFonts } from '@/ui/theme/fonts';
 
@@ -33,6 +34,8 @@ function RootLayout() {
   const [timedOut, setTimedOut] = useState(false);
   // Spec 0010 AC-7: a deep linked match must not start before the relaxed clock answer.
   const [readerKnown, setReaderKnown] = useState(false);
+  // Spec 0017 AC-11: `$screen` on every path or `replay` change (sends only after a yes).
+  useScreenTracking();
 
   useEffect(() => {
     // Bakes the three glow sprites once; on failure cards use the shadow fallback (AC-5).
