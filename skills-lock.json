@@ -105,6 +105,13 @@
       "source": "ceorkm/mobile-app-ui-design",
       "sourceType": "github"
     },
+    "posthog-instrumentation": {
+      "commit": "4122119322584efc7a3e483b9c1cc2e4903ebeec",
+      "computedHash": "b5cd0a9913c6cb0ddfe0a954fa1b1061dd81dd7d44fedb53db46ba8b14437368",
+      "skillPath": "skills/posthog-instrumentation/SKILL.md",
+      "source": "PostHog/posthog-for-claude",
+      "sourceType": "github"
+    },
     "react-native-mmkv": {
       "commit": "d774c5108c38ecf33dd9ecef5c55ee699ce268d0",
       "computedHash": "2c4aa70d398128b901d7a98bfbee3c2fb265f6df6b5ae8a2189845158eb85574",
