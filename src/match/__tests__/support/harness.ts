@@ -1,6 +1,7 @@
 // Test harness for the match runner: a manual wall clock, a timer queue, and a scripted human.
 
 import type { CardId } from '@/engine';
+import type { AnalyticsEvent } from '@/services/analyticsEvents';
 import { createMatchStore, type MatchStoreApi } from '@/stores/matchStore';
 
 import { nextFromMap } from '../../chainMap';
@@ -88,6 +89,7 @@ export function makeHarness(
     screenReaderOn?: () => boolean;
     profile?: RunnerProfile;
     currentPick?: () => CharacterPick;
+    track?: (event: AnalyticsEvent) => void;
   } = {},
 ): Harness {
   const sched = new FakeScheduler();
@@ -109,6 +111,7 @@ export function makeHarness(
       ...(opts.screenReaderOn && { screenReaderOn: opts.screenReaderOn }),
       ...(opts.profile && { profile: opts.profile }),
       ...(opts.currentPick && { currentPick: opts.currentPick }),
+      ...(opts.track && { track: opts.track }),
     },
   );
   const batches: EventBatch[] = [];

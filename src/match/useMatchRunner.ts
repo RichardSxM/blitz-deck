@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
+import { track } from '@/services/analytics';
 import { randomSeed } from '@/services/random';
 import { screenReaderOn } from '@/services/screenReader';
 import { addBreadcrumb, reportMatchError } from '@/services/sentry';
@@ -48,6 +49,8 @@ export function useMatchRunner(
       store: matchStore,
       report: (error, context) => reportMatchError(error, context),
       breadcrumb: (message, data) => addBreadcrumb('match', message, data),
+      // Spec 0017 AC-8: match_started and match_ended (the tutorial never passes it).
+      track,
       allowPeek: !isProduction,
       calibrateClock: calibrateUiClock,
       screenReaderOn,

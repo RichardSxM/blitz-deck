@@ -41,6 +41,7 @@ import type {
   CharacterId,
   Deal,
   Seat,
+  SeatStats,
   Twists,
 } from '@/engine';
 import {
@@ -54,6 +55,7 @@ import {
   type SlamCue,
   type SlamMine,
 } from '@/stores/matchStore';
+import type { AnalyticsEvent, MatchSetupProps, MatchStatsProps } from '@/services/analyticsEvents';
 import type { AwardResult, MatchAwardInput } from '@/stores/profileStore';
 
 import {
@@ -189,6 +191,11 @@ export interface RunnerDeps {
   /** A match breaking error (AC-14): freeze already happened, this sends it to Sentry. */
   report(error: Error, context: MatchErrorContext): void;
   breadcrumb?(message: string, data?: Record<string, unknown>): void;
+  /**
+   * Spec 0017 AC-8: product analytics. `match_started` and `match_ended` go out through it, at
+   * most once per match and never for a drill. Absent (tests, the tutorial): nothing is sent.
+   */
+  track?(event: AnalyticsEvent): void;
   /** False in the production variant: the dev peek returns null (AC-15). */
   allowPeek?: boolean;
   /**
@@ -342,6 +349,10 @@ interface Session {
   drillWait: { seat: number; turn: number } | null;
   /** Spec 0015 AC-4: at most one award per session. */
   award: 'pending' | 'awarded';
+  /** Spec 0017 AC-8: `match_started` went out, so a `match_ended` may follow. */
+  startedSent: boolean;
+  /** Spec 0017 AC-8: `match_ended` went out (once per match). */
+  endedSent: boolean;
 }
 
 /** A turn decision, a late BLITZ! call (AC-9), or a slam (spec 0009 AC-8). */
@@ -417,6 +428,21 @@ function seatMetaFor(lineup: readonly BotId[]): SeatMeta[] {
 function needsColorId(id: CardId): boolean {
   const face = cardOf(id).face;
   return face === 'wild' || face === 'wild4';
+}
+
+/** `SeatStats` to the snake_case analytics properties, one to one (spec 0017 AC-8). */
+function statsProps(stats: SeatStats | undefined): MatchStatsProps {
+  return {
+    cards_played: stats?.cardsPlayed ?? 0,
+    chains: stats?.chains ?? 0,
+    longest_chain: stats?.longestChain ?? 0,
+    slams: stats?.slams ?? 0,
+    stacks_passed: stats?.stacksPassed ?? 0,
+    bomb_blasts: stats?.bombBlasts ?? 0,
+    blitz_misses: stats?.blitzMisses ?? 0,
+    timeouts: stats?.timeouts ?? 0,
+    powers_fired: stats?.powersFired ?? 0,
+  };
 }
 
 function resultSummary(
@@ -765,6 +791,7 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     if (overEvent) {
       const names = prev.seatMeta.map((m) => m.name);
       result = resultSummary(overEvent, s.state, names, s.setup.mode, awardOnce(s, overEvent));
+      sendEnded(s, overEvent);
     }
 
     store.setState({
@@ -1392,6 +1419,72 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     return s.state.seats.map((seat) => [...seat.hand]);
   }
 
+  // ---------------------------------------------------------------------------
+  // Analytics (spec 0017 AC-8): once per match, never for a drill, never throws into the match.
+
+  function track(event: AnalyticsEvent): void {
+    try {
+      deps.track?.(event);
+    } catch {
+      // The analytics service never throws; a test double that does must not break the match.
+    }
+  }
+
+  function setupProps(s: Session): MatchSetupProps {
+    return {
+      mode: s.setup.mode,
+      seats: s.setup.seats,
+      difficulty: s.setup.difficulty,
+      character: s.setup.characters?.[HUMAN_SEAT] ?? null,
+      seed: s.seed,
+    };
+  }
+
+  function sendStarted(s: Session): void {
+    if (!deps.track || s.setup.drill !== undefined || s.startedSent) return;
+    s.startedSent = true;
+    track({ name: 'match_started', props: setupProps(s) });
+  }
+
+  function sendEnded(s: Session, event: Extract<EngineEvent, { type: 'matchOver' }>): void {
+    if (!s.startedSent || s.endedSent) return;
+    s.endedSent = true;
+    const mine = event.result.find((p) => p.seat === HUMAN_SEAT);
+    const placing = mine?.place ?? event.result.length;
+    track({
+      name: 'match_ended',
+      props: {
+        ...setupProps(s),
+        ...statsProps(event.stats[HUMAN_SEAT]),
+        result: placing === 1 ? 'win' : 'loss',
+        placing,
+        reason: event.reason,
+        // Engine time starts at 0 at create and counts active time only.
+        duration_ms: event.at,
+      },
+    });
+  }
+
+  /** A live session left by restart or dispose: a quit, with the time and stats so far. */
+  function sendQuit(s: Session, reason: 'restart' | 'quit'): void {
+    if (!s.startedSent || s.endedSent) return;
+    const { status } = store.getState();
+    if (status === 'over' || status === 'error') return;
+    s.endedSent = true;
+    track({
+      name: 'match_ended',
+      props: {
+        ...setupProps(s),
+        ...statsProps(s.state.seats[HUMAN_SEAT]?.stats),
+        result: 'quit',
+        placing: null,
+        reason,
+        // Pause and hold time are left out (the active clock).
+        duration_ms: Math.max(0, Math.round(activeNow(s))),
+      },
+    });
+  }
+
   function newSession(seed: number): void {
     generation += 1;
     if (!lineup) lineup = drawLineup(seed, (setup.seats - 1) as 1 | 2 | 3);
@@ -1461,6 +1554,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
       clockCrumb: null,
       drillWait: null,
       award: 'pending',
+      startedSent: false,
+      endedSent: false,
     };
     session = s;
     store.setState(
@@ -1483,6 +1578,8 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
         }),
       );
       const { total } = publish(s, 0, created.events, 'create');
+      // Spec 0017 AC-8: the deal is published, so the match has started.
+      sendStarted(s);
       setTimer(s, 'settle', 0 + total);
       armDeadline(s);
     });
@@ -1687,12 +1784,14 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     },
 
     restart() {
+      if (session) sendQuit(session, 'restart');
       endSession();
       // A drill always replays its own scene (spec 0013 AC-3).
       newSession(setup.drill && setup.seed !== undefined ? setup.seed : deps.randomSeed() >>> 0);
     },
 
     dispose() {
+      if (session) sendQuit(session, 'quit');
       endSession();
     },
 
