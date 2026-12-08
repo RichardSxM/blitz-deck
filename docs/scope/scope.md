@@ -30,7 +30,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 15 | Settings | Release 3 | in-progress |
 | 16 | Profile, XP & unlocks | Release 4 | in-progress |
 | 20 | Build & release pipeline | Release 5 | in-progress |
-| 17 | Analytics & crash reporting | Release 5 | planned |
+| 17 | Analytics & crash reporting | Release 5 | in-progress |
 | 18 | Ads & remove ads purchase | Release 5 | planned |
 | 19 | Store listing & legal | Release 5 | planned |
 
@@ -271,10 +271,18 @@ spec [0016](../specs/0016-build-release-pipeline/index.md) (stages 1 to 4 are fr
 - [ ] Verify it: `/check verify build & release pipeline`
 - [ ] Test it: `/test build & release pipeline`
 
-### 17. Analytics & crash reporting · needs a decision
+### 17. Analytics & crash reporting · in-progress
 Track sessions, match length, win rates, twist usage and tutorial drop off, and report crashes.
 **Done when:** key events show up in a dashboard; crashes arrive with readable stack traces; and tracking respects consent rules.
-- [ ] Design it (spec): `/architect analytics & crash reporting`
+spec [0017](../specs/0017-analytics-consent/index.md) (PostHog EU, off until a yes; most of it is checkable in Expo Go now, only the Maestro runs and the `Info.plist` check wait for #20's builds; UMP and ATT moved to #18)
+- [x] Design it (spec): `/architect analytics & crash reporting`
+- [ ] Build it: `/develop analytics & crash reporting`
+  - [ ] Consent and crash switch: privacy record, analytics service and lint rule, Sentry gate, consent card, Settings Privacy group, Maestro subflow and `e2e/consent.yaml` (AC-1 to AC-7, AC-13 to AC-15)
+  - [ ] First real data: your PostHog EU account (a production org and a test org, one project each), keys, `start:go:analytics`, match events, then the Expo Go proof (AC-8, AC-12, AC-17, AC-19)
+  - [ ] Funnels and extras: tutorial, progression, settings, picker and screen events (AC-9 to AC-11)
+  - [ ] Dashboard and checks: "Blitz Deck health" through the PostHog MCP, the IP discard check, the no tracking check (AC-16 to AC-18) · the `Info.plist` part waits on #20
+- [ ] Verify it: `/check verify analytics & crash reporting`
+- [ ] Test it: `/test analytics & crash reporting`
 
 ### 18. Ads & remove ads purchase · needs a decision · GA
 Between-match and optional rewarded ads (for example a bonus XP reward), plus a one time purchase that removes ads and can be restored.
