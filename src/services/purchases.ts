@@ -265,9 +265,119 @@ function scheduleRefundCheck(): void {
 // ---------------------------------------------------------------------------
 // The native adapter (`expo-iap`), loaded lazily so Expo Go never touches the native module.
 
-/** Filled in with the native SDK build step; until then a native build has no store. */
-function createNativePurchasesAdapter(): PurchasesAdapter | null {
-  return null;
+type IapSdk = typeof import('expo-iap');
+type IapPurchase = import('expo-iap').Purchase;
+
+/* eslint-disable @typescript-eslint/no-require-imports -- AC-1: the SDK loads lazily inside the native adapter, so Expo Go and Jest never load the native module. */
+function loadIapSdk(): IapSdk {
+  return require('expo-iap') as IapSdk;
+}
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+function toStorePurchase(purchase: IapPurchase): StorePurchase {
+  const transactionId = (purchase as { transactionId?: string | null }).transactionId;
+  return {
+    productId: purchase.productId,
+    transactionId: transactionId ?? purchase.id,
+    raw: purchase,
+  };
+}
+
+/** Exported for the adapter contract suite, which runs it on a mocked `expo-iap`. */
+export function createNativePurchasesAdapter(): PurchasesAdapter {
+  const iap = loadIapSdk();
+  const listeners = new Set<(update: PurchaseUpdate) => void>();
+  let subscriptions: { remove(): void }[] = [];
+  // expo-iap may report one failure twice (the error event and the rejected request), so the
+  // same failure code is passed on once per request.
+  let failedWith: string | null = null;
+
+  const emit = (update: PurchaseUpdate) => {
+    for (const listener of [...listeners]) listener(update);
+  };
+
+  const owned = async (): Promise<OwnedAnswer> => {
+    const list = await iap.getAvailablePurchases();
+    return {
+      // StoreKit 2 verified transactions and Play purchases in the PURCHASED state (AC-8).
+      purchases: (list ?? []).filter((p) => p.purchaseState === 'purchased').map(toStorePurchase),
+      fromStore: true,
+    };
+  };
+
+  const onError = (error: unknown) => {
+    const code = (error as { code?: string } | null)?.code;
+    const key = code ?? 'unknown';
+    if (failedWith === key) return;
+    failedWith = key;
+    if (iap.isUserCancelledError(error) || code === iap.ErrorCode.UserCancelled) {
+      emit({ kind: 'cancelled' });
+    } else if (code === iap.ErrorCode.Pending || code === iap.ErrorCode.DeferredPayment) {
+      emit({ kind: 'pending', productId: REMOVE_ADS_ID });
+    } else if (code === iap.ErrorCode.AlreadyOwned) {
+      // Already bought on this account: apply what the store holds instead of an error.
+      void owned()
+        .then((answer) => {
+          for (const purchase of answer.purchases) emit({ kind: 'purchased', purchase });
+        })
+        .catch((cause: unknown) => emit({ kind: 'error', error: cause }));
+    } else {
+      emit({ kind: 'error', error });
+    }
+  };
+
+  const subscribe = () => {
+    if (subscriptions.length > 0) return;
+    subscriptions = [
+      iap.purchaseUpdatedListener((purchase) => {
+        if (purchase.purchaseState === 'purchased') {
+          emit({ kind: 'purchased', purchase: toStorePurchase(purchase) });
+        } else if (purchase.purchaseState === 'pending') {
+          emit({ kind: 'pending', productId: purchase.productId });
+        }
+      }),
+      iap.purchaseErrorListener(onError),
+    ];
+  };
+
+  return {
+    kind: 'native',
+    connect: async () => {
+      const ready = await iap.initConnection();
+      if (ready === false) throw new Error('store connection refused');
+    },
+    fetchProduct: async (id) => {
+      const list = (await iap.fetchProducts({ skus: [id], type: 'in-app' })) as
+        { id: string; displayPrice: string }[] | null;
+      const product = (list ?? []).find((p) => p.id === id);
+      return product ? { id: product.id, displayPrice: product.displayPrice } : null;
+    },
+    requestPurchase: async (id) => {
+      failedWith = null;
+      try {
+        await iap.requestPurchase({
+          type: 'in-app',
+          request: { apple: { sku: id }, google: { skus: [id] } },
+        });
+      } catch (error) {
+        onError(error);
+      }
+    },
+    ownedPurchases: owned,
+    finish: async (purchase) => {
+      await iap.finishTransaction({ purchase: purchase.raw as IapPurchase, isConsumable: false });
+    },
+    onUpdate(listener) {
+      listeners.add(listener);
+      subscribe();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size > 0) return;
+        for (const subscription of subscriptions) subscription.remove();
+        subscriptions = [];
+      };
+    },
+  };
 }
 
 function pickAdapter(): PurchasesAdapter | null {

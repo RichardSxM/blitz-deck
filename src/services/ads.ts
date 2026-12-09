@@ -5,7 +5,13 @@
 // build and Jest. Every SDK call is wrapped: a fault reports once per session and means "no ad"
 // (AC-14). Nothing ad related starts before `canRequestAds()` is true and `sessions >= 2` (AC-3).
 
-import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native';
+import Constants from 'expo-constants';
+import {
+  AppState,
+  Platform,
+  type AppStateStatus,
+  type NativeEventSubscription,
+} from 'react-native';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
@@ -357,9 +363,122 @@ function onAppState(state: AppStateStatus): void {
 // ---------------------------------------------------------------------------
 // The native adapter (AdMob and UMP), loaded lazily so Expo Go never touches the native module.
 
-/** Filled in with the native SDK build step; until then a native build runs without ads. */
-function createNativeAdsAdapter(): AdsAdapter | null {
-  return null;
+type AdsSdk = typeof import('react-native-google-mobile-ads');
+
+interface AdUnits {
+  interstitial: string;
+  rewarded: string;
+}
+
+interface NativeAd {
+  load(): void;
+  show(): Promise<void>;
+  addAdEventListener(type: string, listener: (payload?: unknown) => void): () => void;
+}
+
+/* eslint-disable @typescript-eslint/no-require-imports -- AC-1: the SDK loads lazily inside the native adapter, so Expo Go and Jest never load the native module. */
+function loadAdsSdk(): AdsSdk {
+  return require('react-native-google-mobile-ads') as AdsSdk;
+}
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+/**
+ * AC-16: this platform's ad units from `VARIANTS` (`extra.adUnits`): real ones in production,
+ * Google's test units everywhere else. Null when missing, which means no ads.
+ */
+function adUnits(): AdUnits | null {
+  const all = Constants.expoConfig?.extra?.adUnits as Partial<Record<string, AdUnits>> | undefined;
+  const mine = all?.[Platform.OS];
+  return mine && typeof mine.interstitial === 'string' && typeof mine.rewarded === 'string'
+    ? mine
+    : null;
+}
+
+/**
+ * AC-20: the EEA debug mode for checking the form on a dev build. Dev builds only (`__DEV__` is
+ * false in every release build), and only with a test device ID set.
+ */
+function consentDebugOptions(sdk: AdsSdk) {
+  const device = process.env.EXPO_PUBLIC_ADS_DEBUG_DEVICE;
+  if (!__DEV__ || !device) return {};
+  return {
+    debugGeography: sdk.AdsConsentDebugGeography.EEA,
+    testDeviceIdentifiers: [device],
+  };
+}
+
+function toConsent(
+  sdk: AdsSdk,
+  info: { canRequestAds: boolean; privacyOptionsRequirementStatus: string },
+): AdConsent {
+  return {
+    canRequestAds: info.canRequestAds === true,
+    privacyOptionsRequired:
+      info.privacyOptionsRequirementStatus ===
+      sdk.AdsConsentPrivacyOptionsRequirementStatus.REQUIRED,
+  };
+}
+
+/** Exported for the adapter contract suite, which runs it on a mocked SDK. */
+export function createNativeAdsAdapter(): AdsAdapter | null {
+  const units = adUnits();
+  if (!units) return null;
+  const sdk = loadAdsSdk();
+  const consent = sdk.AdsConsent;
+  return {
+    kind: 'native',
+    requestConsentInfo: async () =>
+      toConsent(sdk, await consent.requestInfoUpdate(consentDebugOptions(sdk))),
+    showConsentFormIfRequired: async () =>
+      toConsent(sdk, await consent.loadAndShowConsentFormIfRequired()),
+    showPrivacyOptionsForm: async () => {
+      await consent.showPrivacyOptionsForm();
+      return toConsent(sdk, await consent.getConsentInfo());
+    },
+    initialize: async () => {
+      // AC-3: PG content, with no child directed or under age tag (the audience is 13 and up).
+      await sdk.default().setRequestConfiguration({
+        maxAdContentRating: sdk.MaxAdContentRating.PG,
+      });
+      await sdk.default().initialize();
+    },
+    createAd(format, callbacks) {
+      // Both ad classes share these members; one plain shape keeps the listeners simple.
+      const ad = (format === 'rewarded'
+        ? sdk.RewardedAd.createForAdRequest(units.rewarded)
+        : sdk.InterstitialAd.createForAdRequest(units.interstitial)) as unknown as NativeAd;
+      let showing = false;
+      const showFailed = (error: unknown) => {
+        if (!showing) return;
+        showing = false;
+        callbacks.onShowFailed(error);
+      };
+      if (format === 'rewarded') {
+        ad.addAdEventListener(sdk.RewardedAdEventType.LOADED, () => callbacks.onLoaded());
+        ad.addAdEventListener(sdk.RewardedAdEventType.EARNED_REWARD, () => callbacks.onEarned());
+      } else {
+        ad.addAdEventListener(sdk.AdEventType.LOADED, () => callbacks.onLoaded());
+      }
+      ad.addAdEventListener(sdk.AdEventType.OPENED, () => callbacks.onOpened());
+      ad.addAdEventListener(sdk.AdEventType.CLOSED, () => {
+        showing = false;
+        callbacks.onClosed();
+      });
+      ad.addAdEventListener(sdk.AdEventType.ERROR, (error) => {
+        // Branch on the phase, never the legacy code: a show error gets no CLOSED after it.
+        const phase = (error as { phase?: string } | undefined)?.phase;
+        if (showing || phase === 'show') showFailed(error);
+        else callbacks.onLoadFailed(error);
+      });
+      return {
+        load: () => ad.load(),
+        show: () => {
+          showing = true;
+          ad.show().catch(showFailed);
+        },
+      };
+    },
+  };
 }
 
 function pickAdapter(): AdsAdapter | null {
