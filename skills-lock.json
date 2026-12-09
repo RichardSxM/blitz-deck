@@ -7,6 +7,13 @@
       "source": "khadinakbarlabs/expo-mobile-app-builder",
       "sourceType": "github"
     },
+    "admob-ads-and-consent": {
+      "commit": "41a0e66d4d09de5b46e6537f59a97c7192473486",
+      "computedHash": "ccd20c985cbb56a825cb7ee343972d46e9e2e8f549d4b207aebc1a8edee0d4d6",
+      "skillPath": "skills/admob-ads-and-consent/SKILL.md",
+      "source": "zakariaf/ReactNative-Skills",
+      "sourceType": "github"
+    },
     "audio": {
       "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
       "computedHash": "33761b4b3ecdf916e00ee9a9044f7fb78995906830e3de931b9392d28c11a198",
@@ -77,11 +84,25 @@
       "source": "callstackincubator/agent-skills",
       "sourceType": "github"
     },
+    "google-mobile-ads-validate": {
+      "commit": "a7d165b0d1c11f0de1ed7cbc95443c586d40367c",
+      "computedHash": "7c21d9844109e5bf7d7b9573843b6fdfc8fe6c2f265221bd03f38a276072965b",
+      "skillPath": "skills/ads/google-mobile-ads-validate/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
     "impeccable": {
       "commit": "3add5520cf13306c1a421e95aec7ceeebebf40c4",
       "computedHash": "ace556dd361b08bae4a5e363bb83a91d51b0b258d9b278384a9382d85c1aa411",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "in-app-purchases": {
+      "commit": "41a0e66d4d09de5b46e6537f59a97c7192473486",
+      "computedHash": "c6d74bd7e721943106e05f15270fcbdfc8ae8da6ba957612289f21c9110b36e0",
+      "skillPath": "skills/in-app-purchases/SKILL.md",
+      "source": "zakariaf/ReactNative-Skills",
       "sourceType": "github"
     },
     "ios-simulator": {
@@ -103,6 +124,13 @@
       "computedHash": "a7f5257845f24d24195d41dd2be378dc30843e5a50536ad0e96ebd2c65021341",
       "skillPath": "SKILL.md",
       "source": "ceorkm/mobile-app-ui-design",
+      "sourceType": "github"
+    },
+    "openiap": {
+      "commit": "2e4dea5edd8f2fc8f2814d6149d1709624592415",
+      "computedHash": "dbfad897dd8521009952e25b9b33756b0147c244cdc6aed5fa9328909f4e6ea2",
+      "skillPath": "plugins/openiap/skills/openiap/SKILL.md",
+      "source": "hyodotdev/openiap",
       "sourceType": "github"
     },
     "posthog-instrumentation": {
