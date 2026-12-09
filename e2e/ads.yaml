@@ -1,0 +1,133 @@
+# Ads and Remove ads (spec 0018 AC-18), on the e2e build with the fake adapters
+# (`E2E_BUILD=1`). Seeds pacing from /dev/ads, finishes a seeded match and taps Home: the fake
+# ad shows, closes and lands on Home. On the next results the reward offer plays a fake
+# rewarded ad and the Ad bonus line joins the award. Then Remove ads is bought in Settings, and
+# the next eligible exit shows no ad.
+#
+# Running it waits for spec 0016's e2e build; `maestro check-syntax e2e/ads.yaml` passes now.
+#
+#   maestro test e2e/ads.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+tags:
+  - ads
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/consent.yaml
+- runFlow: subflows/skip-tutorial.yaml
+
+# Seed eligibility: session 2, 3 finished matches, 2 since the last ad, no recent ad.
+- tapOn:
+    id: open-dev-ads
+- extendedWaitUntil:
+    visible:
+      id: dev-ads
+    timeout: 5000
+- tapOn:
+    id: dev-ads-seed
+- tapOn:
+    id: dev-ads-home
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
+
+# AC-4: the exit after an eligible match shows the fake ad, which closes onto Home.
+- runFlow: subflows/finish-match.yaml
+- tapOn:
+    id: home-button
+- extendedWaitUntil:
+    visible:
+      id: fake-ad
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: fake-ad-close
+      enabled: true
+    timeout: 3000
+- tapOn:
+    id: fake-ad-close
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
+- assertNotVisible:
+    id: fake-ad
+
+# AC-6: the reward offer on the next results doubles the award.
+- runFlow: subflows/finish-match.yaml
+- scrollUntilVisible:
+    element:
+      id: result-double-xp
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: result-double-xp
+- extendedWaitUntil:
+    visible:
+      id: fake-ad-reward
+    timeout: 5000
+- tapOn:
+    id: fake-ad-reward
+- extendedWaitUntil:
+    visible:
+      id: xp-line-adBonus
+    timeout: 5000
+- assertNotVisible:
+    id: result-double-xp
+- tapOn:
+    id: home-button
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
+
+# AC-8: buy Remove ads in Settings through the fake store sheet.
+- tapOn:
+    id: settings-button
+- extendedWaitUntil:
+    visible:
+      id: settings-screen
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: setting-remove-ads
+    direction: DOWN
+- tapOn:
+    id: setting-remove-ads
+- extendedWaitUntil:
+    visible:
+      id: fake-store-buy
+    timeout: 5000
+- tapOn:
+    id: fake-store-buy
+- extendedWaitUntil:
+    visible:
+      id: purchase-status
+      text: 'Ads removed'
+    timeout: 5000
+- tapOn:
+    id: settings-close
+
+# AC-9: seeded eligible again, the next exit shows no ad and no Remove ads link.
+- tapOn:
+    id: open-dev-ads
+- extendedWaitUntil:
+    visible:
+      id: dev-ads
+    timeout: 5000
+- tapOn:
+    id: dev-ads-seed
+- tapOn:
+    id: dev-ads-home
+- runFlow: subflows/finish-match.yaml
+- assertNotVisible:
+    id: result-remove-ads
+- tapOn:
+    id: home-button
+- extendedWaitUntil:
+    visible:
+      id: play-button
+    timeout: 5000
+- assertNotVisible:
+    id: fake-ad
