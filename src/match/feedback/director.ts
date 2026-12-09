@@ -1,7 +1,8 @@
 // The feedback director (spec 0012, AC-3, AC-5, AC-7, AC-8): the one scheduler that owns every
 // match sound and haptic timer. It sees the runner's batches the way `Callouts.tsx` does and
 // fires each cue on its animation's beat. A new generation or a pause clears what is pending
-// (dropped for good, never replayed); a cue more than LATE_DROP_MS late is dropped. Countdowns
+// (dropped for good, never replayed); a sound more than LATE_DROP_MS late is dropped, while the
+// fuse ops and the match end still run. Countdowns
 // and "Too slow" follow the match store. Nothing here sets React state or Zustand per cue: it
 // calls the audio and haptics services straight away, and both swallow their own errors.
 
@@ -31,6 +32,11 @@ export interface FeedbackDeps {
 }
 
 type Timer = ReturnType<typeof setTimeout>;
+
+/** The stinger cue that also ends the match music (AC-9). */
+function endsMatch(cue: Cue): boolean {
+  return cue.kind === 'sound' && (cue.id === 'match.win' || cue.id === 'match.lose');
+}
 
 /**
  * Subscribes to the runner and the match store and plays the match's feedback. Subscribe it
@@ -96,7 +102,7 @@ export function startFeedback(
       return;
     }
     // AC-9: the match loop fades at `matchOver` whatever `soundOn` says; the stinger is an SFX.
-    if (cue.id === 'match.win' || cue.id === 'match.lose') endMatchMusic();
+    if (endsMatch(cue)) endMatchMusic();
     const detuneCents = cue.bot ? (random() * 2 - 1) * BOT_DETUNE_CENTS : 0;
     playCue(cue.id, {
       gain: cue.gain,
@@ -137,7 +143,13 @@ export function startFeedback(
     for (const cue of cuesFor(batch)) {
       const target = publishAt + cue.delayMs;
       later(cueTimers, cue.delayMs, () => {
-        if (now() - target > LATE_DROP_MS) return;
+        // A stale one shot sound is worse than silence (AC-3), so it drops. Cues that change
+        // state run however late: the fuse ops, and the match end that fades the loop (AC-9),
+        // or the fuse and the match music would play on under the result screen.
+        if (cue.kind === 'sound' && now() - target > LATE_DROP_MS) {
+          if (endsMatch(cue)) endMatchMusic();
+          return;
+        }
         fire(cue);
       });
     }

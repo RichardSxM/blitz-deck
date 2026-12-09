@@ -284,6 +284,32 @@ describe('the music hooks (AC-9, AC-12)', () => {
     expect(endMatchMusic).toHaveBeenCalledTimes(1);
   });
 
+  it(`still stops the fuse and ends the match loop when matchOver fires over ${LATE_DROP_MS} ms late`, () => {
+    publish([
+      { type: 'bombLit', at: 0, holder: 1, fuseMs: 18_000 } as FilteredEvent,
+      { type: 'bombPassed', at: 0, from: 1, to: 0 } as FilteredEvent,
+    ]);
+    advance(2000);
+    expect(startLoop).toHaveBeenCalledTimes(1);
+    publish([over(1)]);
+    // The final move stalls the JS thread, or the app comes back from the background late.
+    wall += 1000;
+    jest.advanceTimersByTime(5000);
+    expect(stopLoop).toHaveBeenCalledTimes(1);
+    expect(endMatchMusic).toHaveBeenCalledTimes(1);
+    // The stale stinger itself still drops (AC-3).
+    expect(playedIds()).not.toContain('match.win');
+  });
+
+  it(`applies a fuse gain change that runs over ${LATE_DROP_MS} ms late`, () => {
+    publish([{ type: 'bombLit', at: 0, holder: 0, fuseMs: 18_000 } as FilteredEvent]);
+    advance(2000);
+    publish([{ type: 'bombPassed', at: 0, from: 0, to: 2 }]);
+    wall += 1000;
+    jest.advanceTimersByTime(5000);
+    expect(setLoopGain).toHaveBeenLastCalledWith(BOT_GAIN);
+  });
+
   it('brings the match loop back on a new generation', () => {
     publish([chain(0)], 1);
     expect(restartMatchMusic).toHaveBeenCalledTimes(1);
