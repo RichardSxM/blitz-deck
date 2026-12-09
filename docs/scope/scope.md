@@ -31,7 +31,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 16 | Profile, XP & unlocks | Release 4 | in-progress |
 | 20 | Build & release pipeline | Release 5 | in-progress |
 | 17 | Analytics & crash reporting | Release 5 | in-progress |
-| 18 | Ads & remove ads purchase | Release 5 | planned |
+| 18 | Ads & remove ads purchase | Release 5 | in-progress |
 | 19 | Store listing & legal | Release 5 | planned |
 
 ## Foundations
@@ -284,10 +284,20 @@ code in `src/services/analytics.ts`, `src/stores/privacyStore.ts`, `src/ui/priva
 - [ ] Verify it: `/check verify analytics & crash reporting`
 - [ ] Test it: `/test analytics & crash reporting`
 
-### 18. Ads & remove ads purchase · needs a decision · GA
+### 18. Ads & remove ads purchase · GA · in-progress
 Between-match and optional rewarded ads (for example a bonus XP reward), plus a one time purchase that removes ads and can be restored.
 **Done when:** ads never interrupt a match; the purchase removes ads immediately and restores on reinstall; and the store's rules for ads and purchases are met.
-- [ ] Design it (spec): `/architect ads & remove ads purchase`
+spec [0018](../specs/0018-ads-remove-ads-purchase/index.md) (AdMob with Google's UMP form, no ATT, `expo-iap` for a $2.99 Remove ads, fake ads and store in Expo Go; real ads and purchases wait for #20's builds and the paid store accounts)
+- [x] Design it (spec): `/architect ads & remove ads purchase`
+- [ ] Build it: `/develop ads & remove ads purchase`
+  - [ ] Ad pacing and the reward with fake ads: stores, sessions, ads service, `/dev/ads`, double XP (AC-1, AC-2, AC-4 to AC-6, AC-14, AC-15, AC-17)
+  - [ ] Remove ads with the fake store, events and the Expo Go proof (AC-7 to AC-11, AC-13, AC-19)
+  - [ ] Real AdMob, UMP and `expo-iap`, plus your free AdMob account (AC-3, AC-12, AC-16, AC-21 part)
+  - [ ] Maestro, the dev build proof and launch readiness (AC-18, AC-20, AC-21) · waits on #20 and the paid store accounts
+- [ ] Verify it: `/check verify ads & remove ads purchase`
+- [ ] Test it: `/test ads & remove ads purchase`
+- [ ] Review it (fresh model): `/check review ads & remove ads purchase`
+- [ ] Document it: `/document`
 
 ### 19. Store listing & legal
 Privacy policy, terms, age rating questionnaires, app icon, screenshots and store descriptions for both stores.
