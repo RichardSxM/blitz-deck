@@ -1,4 +1,4 @@
-// Spec 0017 AC-4, AC-5: the Privacy group sits between Help and About. Its analytics toggle writes
+// Spec 0017 AC-4, AC-5: the Privacy group sits between Help and Purchases (spec 0018). Its analytics toggle writes
 // the same record as the card, the crash toggle drives the Sentry switch, both play `tap`, and the
 // analytics ID row shows only while analytics is allowed.
 import { act, render, screen, userEvent } from '@testing-library/react-native';
@@ -11,7 +11,7 @@ import * as pressCue from '@/ui/pressCue';
 import { ANALYTICS_ID_HINT, ANALYTICS_ID_NONE, SettingsScreen } from '../SettingsScreen';
 
 jest.mock('@/services/appInfo', () => ({
-  getAppInfo: () => ({ version: '1.0.0', build: '7', isExpoGo: false }),
+  getAppInfo: () => ({ version: '1.0.0', build: '7', isExpoGo: false, isE2eBuild: false }),
 }));
 
 beforeEach(() => {
@@ -23,10 +23,10 @@ beforeEach(() => {
 const renderSheet = () => render(<SettingsScreen onClose={jest.fn()} onHowToPlay={jest.fn()} />);
 
 describe('the Privacy group', () => {
-  it('sits between Help and About with both switches', async () => {
+  it('sits between Help and Purchases with both switches', async () => {
     await renderSheet();
     const headers = screen.getAllByRole('header').map((h) => h.props.children as string);
-    expect(headers.slice(1)).toEqual(['Sound', 'Help', 'Privacy', 'About']);
+    expect(headers.slice(1)).toEqual(['Sound', 'Help', 'Privacy', 'Purchases', 'About']);
     expect(screen.getByRole('switch', { name: 'Share gameplay stats' }).props.testID).toBe(
       'setting-analytics',
     );

@@ -90,6 +90,7 @@ export function makeHarness(
     profile?: RunnerProfile;
     currentPick?: () => CharacterPick;
     track?: (event: AnalyticsEvent) => void;
+    onMatchFinished?: () => void;
   } = {},
 ): Harness {
   const sched = new FakeScheduler();
@@ -112,6 +113,7 @@ export function makeHarness(
       ...(opts.profile && { profile: opts.profile }),
       ...(opts.currentPick && { currentPick: opts.currentPick }),
       ...(opts.track && { track: opts.track }),
+      ...(opts.onMatchFinished && { onMatchFinished: opts.onMatchFinished }),
     },
   );
   const batches: EventBatch[] = [];

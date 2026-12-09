@@ -24,6 +24,31 @@ const POSTHOG_PATH = {
     'Only src/services/analytics.ts imports posthog-react-native (spec 0017, AC-6). Call track() or screen() from @/services/analytics.',
 };
 
+// Spec 0018 AC-1: each ad and store SDK stays inside its one service.
+const ADS_PATH = {
+  name: 'react-native-google-mobile-ads',
+  message:
+    'Only src/services/ads.ts imports react-native-google-mobile-ads (spec 0018, AC-1). Use @/services/ads.',
+};
+const IAP_PATH = {
+  name: 'expo-iap',
+  message:
+    'Only src/services/purchases.ts imports expo-iap (spec 0018, AC-1). Use @/services/purchases.',
+};
+const SDK_PATHS = [POSTHOG_PATH, ADS_PATH, IAP_PATH];
+/** Each SDK's own service (and its tests) may import that SDK, and only that one. */
+const SDK_HOMES = [
+  {
+    files: ['src/services/analytics.ts', 'src/services/__tests__/analytics*.test.ts'],
+    own: POSTHOG_PATH,
+  },
+  { files: ['src/services/ads.ts', 'src/services/__tests__/ads*.test.ts'], own: ADS_PATH },
+  {
+    files: ['src/services/purchases.ts', 'src/services/__tests__/purchases*.test.ts'],
+    own: IAP_PATH,
+  },
+];
+
 const COLOR_MESSAGE =
   'Colors live only in src/ui/theme (spec 0003). Use a token from @/ui/theme instead of a color literal.';
 
@@ -93,12 +118,18 @@ module.exports = defineConfig([
     rules: { 'import/no-restricted-paths': ['error', { zones: restrictedZones() }] },
   },
   {
-    // Spec 0017 AC-6: the SDK stays inside the analytics service (and its own tests). The
-    // render/ui block below repeats the path, because a later config's rule options replace these.
+    // Spec 0017 AC-6, spec 0018 AC-1: each SDK stays inside its service (and its own tests). The
+    // render/ui block below repeats the paths, because a later config's rule options replace these.
     files: ['**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/services/analytics.ts', 'src/services/__tests__/analytics*.test.ts'],
-    rules: { 'no-restricted-imports': ['error', { paths: [POSTHOG_PATH] }] },
+    ignores: SDK_HOMES.flatMap((home) => home.files),
+    rules: { 'no-restricted-imports': ['error', { paths: SDK_PATHS }] },
   },
+  ...SDK_HOMES.map((home) => ({
+    files: home.files,
+    rules: {
+      'no-restricted-imports': ['error', { paths: SDK_PATHS.filter((path) => path !== home.own) }],
+    },
+  })),
   {
     // Engine purity: no packages, no wall clock, no timers, no unseeded randomness.
     files: ['src/engine/**/*.{js,jsx,ts,tsx}', 'src/bots/**/*.{js,jsx,ts,tsx}'],
@@ -163,7 +194,7 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: [POSTHOG_PATH],
+          paths: SDK_PATHS,
           patterns: [
             {
               regex: '^(@/|(\\.\\./)+)engine(/|$)',

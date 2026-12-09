@@ -3,7 +3,7 @@
 // the beats are tested without rendering. `useAwardReveal` steps it on JS timers (a handful of
 // state changes, never per frame); the bar's fill and burst themselves run in worklets.
 
-import { xpToReach } from '@/match/progression';
+import { levelOf, xpToReach } from '@/match/progression';
 import type { AwardResult } from '@/stores/profileStore';
 
 /** Beat lengths in ms. The panel rises for about `leadMs` before the first line ticks in. */
@@ -49,7 +49,11 @@ export function barFills(xpBefore: number, xpAfter: number, levelBefore: number)
 export interface RevealState {
   /** How many XP lines (and the multiplier line after them) are showing. */
   lines: number;
+  /** Spec 0018 AC-6: the reward ad's `adBonus` line is showing (appended mode only). */
+  bonus: boolean;
   total: boolean;
+  /** Bumps when the total lands again (the appended bonus), so it pops once more. */
+  totalKey: number;
   /** The bar's current fill, or null while it rests at the old total. */
   fill: BarFill | null;
   /** Bumps once per fill so the bar restarts even when two fills look alike. */
@@ -61,6 +65,7 @@ export interface RevealState {
 
 export type RevealStep =
   | { at: number; kind: 'line'; count: number }
+  | { at: number; kind: 'bonus' }
   | { at: number; kind: 'total' }
   | { at: number; kind: 'fill'; fill: BarFill }
   | { at: number; kind: 'levelUp'; level: number }
@@ -72,14 +77,25 @@ export function restFill(level: number, xp: number): BarFill {
 }
 
 export function startState(): RevealState {
-  return { lines: 0, total: false, fill: null, fillKey: 0, levelUp: null, cards: false };
+  return {
+    lines: 0,
+    bonus: false,
+    total: false,
+    totalKey: 0,
+    fill: null,
+    fillKey: 0,
+    levelUp: null,
+    cards: false,
+  };
 }
 
 /** Where the reveal ends: also the whole reveal under Reduce Motion (no tick, no fill). */
 export function finalState(award: AwardResult, lineCount: number): RevealState {
   return {
     lines: lineCount,
+    bonus: true,
     total: true,
+    totalKey: 0,
     // The bar at rest on the new total: a fill from the new total to itself.
     fill: restFill(award.levelAfter, award.xpAfter),
     fillKey: 1,
@@ -114,8 +130,10 @@ export function applyStep(state: RevealState, step: RevealStep): RevealState {
   switch (step.kind) {
     case 'line':
       return { ...state, lines: step.count };
+    case 'bonus':
+      return { ...state, bonus: true };
     case 'total':
-      return { ...state, total: true };
+      return { ...state, total: true, totalKey: state.total ? state.totalKey + 1 : state.totalKey };
     case 'fill':
       return { ...state, fill: step.fill, fillKey: state.fillKey + 1 };
     case 'levelUp':
@@ -123,4 +141,67 @@ export function applyStep(state: RevealState, step: RevealStep): RevealState {
     case 'cards':
       return { ...state, cards: true };
   }
+}
+
+// ---------------------------------------------------------------------------
+// Spec 0018 AC-6: the reward ad's bonus, appended to an award already shown. The old lines stay,
+// the `adBonus` line and the new total come in, the bar fills from the old total, and only the
+// levels and unlocks the bonus newly crossed burst and show.
+
+/** Where the award stood before the bonus, read from the combined award's last line. */
+export interface BonusSplit {
+  bonusXp: number;
+  xpFrom: number;
+  levelFrom: number;
+}
+
+export function bonusSplit(award: AwardResult): BonusSplit | null {
+  const last = award.lines[award.lines.length - 1];
+  if (last?.key !== 'adBonus') return null;
+  const xpFrom = award.xpAfter - last.xp;
+  return { bonusXp: last.xp, xpFrom, levelFrom: levelOf(xpFrom) };
+}
+
+/** The appended reveal's first frame: everything before the bonus already in place. */
+export function appendedStart(split: BonusSplit, lineCount: number): RevealState {
+  return {
+    ...startState(),
+    lines: lineCount,
+    total: true,
+    fill: restFill(split.levelFrom, split.xpFrom),
+  };
+}
+
+/** The appended reveal's end, also its whole reveal under Reduce Motion. */
+export function appendedFinal(
+  award: AwardResult,
+  split: BonusSplit,
+  lineCount: number,
+): RevealState {
+  return {
+    ...finalState(award, lineCount),
+    // The bonus total has landed.
+    totalKey: 1,
+    levelUp: award.levelAfter > split.levelFrom ? award.levelAfter : null,
+  };
+}
+
+/** The appended beats: the bonus line, the total again, the bar from the old total, the cards. */
+export function appendSteps(award: AwardResult, split: BonusSplit): RevealStep[] {
+  const steps: RevealStep[] = [];
+  let at = REVEAL_MS.lead;
+  steps.push({ at, kind: 'bonus' });
+  at += REVEAL_MS.line;
+  steps.push({ at, kind: 'total' });
+  at += REVEAL_MS.total;
+  for (const fill of barFills(split.xpFrom, award.xpAfter, split.levelFrom)) {
+    steps.push({ at, kind: 'fill', fill });
+    at += REVEAL_MS.fill;
+    if (fill.levelsUp) {
+      steps.push({ at, kind: 'levelUp', level: fill.level + 1 });
+      at += REVEAL_MS.burst;
+    }
+  }
+  steps.push({ at, kind: 'cards' });
+  return steps;
 }

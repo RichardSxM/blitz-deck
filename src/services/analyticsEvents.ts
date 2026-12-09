@@ -64,7 +64,20 @@ export type AnalyticsEvent =
       props: { setting: 'sound' | 'music' | 'haptics'; value: boolean };
     }
   | { name: 'character_picker_opened' }
-  | { name: 'character_picked'; props: { character: CharacterId | 'random' } };
+  | { name: 'character_picked'; props: { character: CharacterId | 'random' } }
+  // Spec 0018 AC-13: ads and Remove ads. No price, transaction ID, ad unit ID or receipt.
+  | { name: 'ad_shown'; props: AdShownProps }
+  | { name: 'ad_reward_earned'; props: { xp: number } }
+  | { name: 'remove_ads_viewed'; props: { source: RemoveAdsSource } }
+  | { name: 'remove_ads_purchased'; props: { source: RemoveAdsSource } }
+  | { name: 'remove_ads_restored'; props: { source: 'restore' | 'launch_check' } };
+
+/** Spec 0018 AC-13: interstitials leave by Rematch or Home; the reward ad is on the result. */
+export type AdShownProps =
+  | { format: 'interstitial'; placement: 'rematch' | 'home' }
+  | { format: 'rewarded'; placement: 'result' };
+
+export type RemoveAdsSource = 'settings' | 'results';
 
 export type AnalyticsEventName = AnalyticsEvent['name'];
 

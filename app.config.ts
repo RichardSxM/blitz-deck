@@ -135,6 +135,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     appVariant: variant,
     sentryDsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? current.sentryDsn,
     posthogKey: process.env.EXPO_PUBLIC_POSTHOG_KEY ?? current.posthogKey,
+    // Spec 0016 and spec 0018 AC-1: the e2e build swaps in the fake ads and store.
+    e2eBuild: process.env.E2E_BUILD === '1',
     eas: { projectId: '5161b2da-f395-400d-8279-90d1c6db2ce0' },
   },
 });

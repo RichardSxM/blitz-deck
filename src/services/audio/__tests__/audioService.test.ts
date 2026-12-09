@@ -6,10 +6,13 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   backendName,
   CUE_IDS,
+  duck,
   playCue,
   resetAudioForTests,
+  setLoopGain,
   startAudio,
   startLoop,
+  unduck,
   type CueId,
 } from '../index';
 import { SAME_CUE_GAP_MS } from '../mix';
@@ -224,5 +227,47 @@ describe('the same cue gap', () => {
     playCue('deal', {}, 1000);
     playCue('skip', {}, 1000);
     expect(web.played).toEqual(['deal', 'skip']);
+  });
+});
+
+describe('ducking for an ad (spec 0018 AC-5)', () => {
+  it('silences the loop, the cues and the music, then puts the saved loop gain back', async () => {
+    const web = fakeEngine('webaudio');
+    mockWeb = () => web;
+    mockGo = () => fakeEngine('expoaudio');
+    await startAudio();
+    startLoop('bomb.fuse', 0.6);
+    const setMusicGain = web.setMusicGain as jest.Mock;
+    const setLoop = web.setLoopGain as jest.Mock;
+
+    duck();
+    duck();
+    expect(setLoop.mock.calls).toEqual([[0]]);
+    expect(setMusicGain).toHaveBeenLastCalledWith(0, 0);
+
+    // The director changes the fuse gain while the ad shows: saved, not applied.
+    setLoopGain(0.9);
+    expect(setLoop.mock.calls).toEqual([[0]]);
+    playCue('card.play');
+    expect(web.play).not.toHaveBeenCalled();
+
+    unduck();
+    unduck();
+    expect(setLoop.mock.calls).toEqual([[0], [0.9]]);
+    expect(setMusicGain.mock.lastCall![0]).toBeGreaterThan(0);
+    playCue('card.play');
+    expect(web.played).toEqual(['card.play']);
+  });
+
+  it('a loop started while ducked starts silent', async () => {
+    const web = fakeEngine('webaudio');
+    mockWeb = () => web;
+    mockGo = () => fakeEngine('expoaudio');
+    await startAudio();
+    duck();
+    startLoop('bomb.fuse', 0.6);
+    expect(web.startLoop).toHaveBeenLastCalledWith('bomb.fuse', 0);
+    unduck();
+    expect(web.setLoopGain).toHaveBeenLastCalledWith(0.6);
   });
 });

@@ -44,6 +44,8 @@ let matchEnded = false;
 let otherAudio = false;
 let reader = false;
 let ducked = false;
+/** Spec 0018 AC-5: an ad is on screen, so the music bus is silent. */
+let adMuted = false;
 let loadsOpen = false;
 const loading = new Set<MusicId>();
 const holds = new Set<Hold>();
@@ -112,6 +114,7 @@ export function wakeAudio(): void {
 // The music.
 
 function busGain(): number {
+  if (adMuted) return 0;
   return MUSIC_BUS_GAIN * (reader ? READER_MUSIC_GAIN : 1) * (ducked ? DUCK_GAIN : 1);
 }
 
@@ -201,6 +204,13 @@ export function duckMusic(): void {
   }, DUCK_ATTACK_MS + DUCK_HOLD_MS);
 }
 
+/** Spec 0018 AC-5: silence the music bus while an ad shows, and bring it back after. */
+export function muteMusicForAd(on: boolean): void {
+  if (adMuted === on) return;
+  adMuted = on;
+  setBus(on ? 0 : MUSIC_TOGGLE_FADE_MS);
+}
+
 export function musicScene(): MusicScene {
   return scene;
 }
@@ -259,7 +269,7 @@ export function resetMusicForTests(): void {
   duckTimer = idleTimer = null;
   engine = null;
   scene = 'none';
-  matchEnded = otherAudio = reader = ducked = loadsOpen = suspended = false;
+  matchEnded = otherAudio = reader = ducked = adMuted = loadsOpen = suspended = false;
   loading.clear();
   holds.clear();
   contextOp = Promise.resolve();

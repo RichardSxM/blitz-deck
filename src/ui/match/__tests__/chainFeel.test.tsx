@@ -318,6 +318,7 @@ describe('Longest chain result line (AC-17)', () => {
       reason: 'out',
       youWon: true,
       award: null,
+      bonusClaimed: false,
     };
   }
 

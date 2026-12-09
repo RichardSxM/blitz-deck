@@ -15,28 +15,46 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { unlocksBetween } from '@/match/progression';
 import type { AwardResult } from '@/stores/profileStore';
 import { GameText } from '@/ui/GameText';
 import { animateTo, color, progressWords, space, useMotion, useScale } from '@/ui/theme';
 
-import { restFill } from './reveal';
+import { bonusSplit, restFill } from './reveal';
 import { UnlockCard } from './UnlockCard';
 import { useAwardReveal } from './useAwardReveal';
 import { fill, lineLabel, multiplierLabel } from './words';
 import { XpBar } from './XpBar';
 
-export function AwardBlock({ award }: { award: AwardResult }) {
+/**
+ * `appended` (spec 0018 AC-6): the reward ad's bonus was added to an award already shown. The
+ * old lines stay as they were, the `adBonus` line and the new total come in, the bar fills from
+ * the old total, and only the unlocks the bonus newly crossed show.
+ */
+export function AwardBlock({
+  award,
+  appended = false,
+}: {
+  award: AwardResult;
+  appended?: boolean;
+}) {
   const scale = useScale();
+  const split = appended ? bonusSplit(award) : null;
+  const baseLines = split ? award.lines.slice(0, -1) : award.lines;
+  const bonusLine = split ? award.lines[award.lines.length - 1] : undefined;
   const multiplier = multiplierLabel(award.multiplier);
-  const lineCount = award.lines.length + (multiplier !== null ? 1 : 0);
-  const reveal = useAwardReveal(award, lineCount);
+  const lineCount = baseLines.length + (multiplier !== null ? 1 : 0);
+  const reveal = useAwardReveal(award, lineCount, split !== null);
   const [shown, setShown] = useState(0);
-  const card = reveal.cards ? award.unlocked[shown] : undefined;
+  const cardList = split
+    ? unlocksBetween(split.levelFrom, award.levelAfter).filter((id) => award.unlocked.includes(id))
+    : award.unlocked;
+  const card = reveal.cards ? cardList[shown] : undefined;
 
   return (
     <View testID="award-block" style={{ gap: space[2] * scale }}>
       <View style={[styles.lines, { columnGap: space[3] * scale }]}>
-        {award.lines.slice(0, reveal.lines).map((line) => (
+        {baseLines.slice(0, reveal.lines).map((line) => (
           <XpRow
             key={line.key}
             label={lineLabel(line)}
@@ -44,11 +62,18 @@ export function AwardBlock({ award }: { award: AwardResult }) {
             testID={`xp-line-${line.key}`}
           />
         ))}
-        {multiplier !== null && reveal.lines > award.lines.length && (
+        {multiplier !== null && reveal.lines > baseLines.length && (
           <XpRow label={multiplier} value="" testID="xp-line-multiplier" />
         )}
+        {bonusLine !== undefined && reveal.bonus && (
+          <XpRow
+            label={lineLabel(bonusLine)}
+            value={`+${bonusLine.xp}`}
+            testID={`xp-line-${bonusLine.key}`}
+          />
+        )}
       </View>
-      <Pop show={reveal.total} popKey={0}>
+      <Pop show={reveal.total} popKey={reveal.totalKey}>
         <GameText
           variant="heading"
           family="display"
@@ -56,13 +81,21 @@ export function AwardBlock({ award }: { award: AwardResult }) {
           color={color.card.b.base}
           testID="xp-total"
         >
-          {fill(progressWords.total, { n: award.total })}
+          {fill(progressWords.total, {
+            // Appended: the old total until the bonus total lands.
+            n: split && reveal.totalKey === 0 ? award.total - split.bonusXp : award.total,
+          })}
         </GameText>
       </Pop>
       <LevelUp level={reveal.levelUp} testID="xp-level-up" />
       <XpBar
         xp={award.xpAfter}
-        fill={reveal.fill ?? restFill(award.levelBefore, award.xpBefore)}
+        fill={
+          reveal.fill ??
+          (split
+            ? restFill(split.levelFrom, split.xpFrom)
+            : restFill(award.levelBefore, award.xpBefore))
+        }
         fillKey={reveal.fillKey}
         testID="result-xp-bar"
       />

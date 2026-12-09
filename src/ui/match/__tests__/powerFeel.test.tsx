@@ -292,6 +292,7 @@ describe('result line (AC-18)', () => {
     reason: 'out',
     youWon: true,
     award: null,
+    bonusClaimed: false,
   });
 
   it('shows Powers fired in Blitz', async () => {

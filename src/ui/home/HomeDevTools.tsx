@@ -2,7 +2,8 @@
  * Dev tools below Play on home (spec 0006, AC-8). Only rendered outside the production
  * variant: the design gallery, the render spike, the two Sentry checks, Reset profile
  * (spec 0015 AC-19), which restores the default profile record, and Level down / Level up,
- * which jump the profile to the start of the next level (`setLevelForDev`).
+ * which jump the profile to the start of the next level (`setLevelForDev`), and the ad pacing
+ * controls (spec 0018 AC-17).
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -44,6 +45,12 @@ export function HomeDevTools() {
         label="Open render spike"
         testID="open-render-spike"
         onPress={() => router.push('/dev/render-spike')}
+      />
+      <Button
+        variant="secondary"
+        label="Open ad pacing"
+        testID="open-dev-ads"
+        onPress={() => router.push('/dev/ads')}
       />
       <Button
         variant="secondary"

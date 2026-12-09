@@ -6,6 +6,7 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import Home from '@/app/index';
+import * as ads from '@/services/ads';
 import { reportError } from '@/services/sentry';
 import { defaultPrivacy, privacyStore } from '@/stores/privacyStore';
 import { resetSetupForTests } from '@/stores/setupStore';
@@ -105,6 +106,28 @@ describe('the consent card (spec 0017 AC-1)', () => {
     // Play is not locked, and the next focus tries the card again.
     await act(async () => mockFocus.current?.());
     expect(mockPush).toHaveBeenLastCalledWith('/consent');
+  });
+});
+
+describe("Google's ad consent form (spec 0018 AC-3)", () => {
+  it('is tried on focus once the #17 card is answered', async () => {
+    const form = jest.spyOn(ads, 'maybeShowConsentForm').mockResolvedValue();
+    await render(<Home />);
+    expect(form).toHaveBeenCalledTimes(1);
+    form.mockRestore();
+  });
+
+  it('is skipped while the #17 card is opening, and tried on the focus after it closes', async () => {
+    privacyStore.setState({ ...defaultPrivacy });
+    const form = jest.spyOn(ads, 'maybeShowConsentForm').mockResolvedValue();
+    await render(<Home />);
+    expect(mockPush).toHaveBeenCalledWith('/consent');
+    expect(form).not.toHaveBeenCalled();
+    // The card answered, then Home focuses again.
+    privacyStore.setState({ analytics: 'denied', consentVersion: 1, answeredAt: 1 });
+    await act(async () => mockFocus.current?.());
+    expect(form).toHaveBeenCalledTimes(1);
+    form.mockRestore();
   });
 });
 

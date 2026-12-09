@@ -95,7 +95,8 @@ export const XP_DIFFICULTY: Readonly<Record<XpDifficulty, number>> = {
   hard: 1.5,
 };
 
-export type XpLineKey = 'finished' | 'place' | 'win' | 'chains' | 'slams' | 'powers';
+/** `adBonus` is the reward ad's line (spec 0018 AC-6), added after the match's own lines. */
+export type XpLineKey = 'finished' | 'place' | 'win' | 'chains' | 'slams' | 'powers' | 'adBonus';
 
 export interface XpLine {
   key: XpLineKey;

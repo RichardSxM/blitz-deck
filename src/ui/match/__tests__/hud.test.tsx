@@ -282,6 +282,7 @@ describe('MatchEnd', () => {
       reason: 'out',
       youWon,
       award: null,
+      bonusClaimed: false,
     };
   }
 

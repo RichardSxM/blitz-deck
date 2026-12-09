@@ -7,10 +7,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { bakeGlowSprites } from '@/render/effects/glowSprites';
 import { glowSpriteStore } from '@/render/effects/glowStore';
+import { initAds } from '@/services/ads';
 import { initAnalytics } from '@/services/analytics';
 import { startAudio } from '@/services/audio';
+import { initPurchases } from '@/services/purchases';
 import { screenReaderKnown, watchScreenReader } from '@/services/screenReader';
 import { initSentry, withSentry } from '@/services/sentry';
+import { FakeAdHost } from '@/ui/ads/FakeAdHost';
+import { FakeStoreHost } from '@/ui/ads/FakeStoreHost';
 import { EquippedBackProvider } from '@/ui/progress/EquippedLook';
 import { useScreenTracking } from '@/ui/screenTracking';
 import { looks, useStore } from '@/ui/theme';
@@ -52,6 +56,11 @@ function RootLayout() {
     SplashScreen.hideAsync().catch(() => undefined);
     // Spec 0012 AC-20: SFX decode after the splash and never gate play. Always resolves.
     void startAudio();
+    // Spec 0018 AC-2, AC-3: count the session and start the consent info update after the
+    // first screen renders. A second call does nothing.
+    initAds();
+    // Spec 0018 AC-10: the purchase listener, then the silent check.
+    initPurchases();
   }, [ready]);
 
   if (!ready) return null;
@@ -100,6 +109,9 @@ function RootLayout() {
             }}
           />
         </Stack>
+        {/* Spec 0018 AC-17: the fake ad (Expo Go, the e2e build); draws nothing otherwise. */}
+        <FakeAdHost />
+        <FakeStoreHost />
       </EquippedBackProvider>
     </GestureHandlerRootView>
   );

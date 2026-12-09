@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
+import { noteMatchFinished } from '@/services/ads';
 import { track } from '@/services/analytics';
 import { randomSeed } from '@/services/random';
 import { screenReaderOn } from '@/services/screenReader';
@@ -51,6 +52,8 @@ export function useMatchRunner(
       breadcrumb: (message, data) => addBreadcrumb('match', message, data),
       // Spec 0017 AC-8: match_started and match_ended (the tutorial never passes it).
       track,
+      // Spec 0018 AC-5: finished matches count toward the next between match ad.
+      onMatchFinished: noteMatchFinished,
       allowPeek: !isProduction,
       calibrateClock: calibrateUiClock,
       screenReaderOn,

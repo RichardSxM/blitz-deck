@@ -576,6 +576,8 @@ export const progressWords = {
     chains: 'Chains',
     slams: 'Slams',
     powers: 'Powers',
+    /** Spec 0018 AC-6: the reward ad's doubled XP. */
+    adBonus: 'Ad bonus',
   },
   /** The multiplier line, Normal and Hard only: `{difficulty}` and `{x}` (1.25, 1.5). */
   multiplier: '{difficulty} ×{x}',

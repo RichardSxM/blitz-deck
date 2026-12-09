@@ -5,6 +5,8 @@ import { reportError } from '@/services/sentry';
 import type { CharacterPick, Difficulty, MatchMode } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
+import { maybeShowConsentForm } from '@/services/ads';
+import { needsConsent } from '@/services/analytics';
 import { presentConsentIfNeeded } from '@/ui/privacy/consentGate';
 import { useMusicScene } from '@/ui/useMusicScene';
 
@@ -24,7 +26,10 @@ export default function Home() {
     useCallback(() => {
       pressed.current = false;
       // Spec 0017 AC-1: the consent card comes first, holding the guard so nothing else opens.
-      presentConsentIfNeeded(pressed, () => router.push('/consent'));
+      const cardOpening = presentConsentIfNeeded(pressed, () => router.push('/consent'));
+      // Spec 0018 AC-3: Google's ad consent form, from session 2, only with no card pending.
+      // A skipped focus keeps the session's one try (closing the card refocuses Home).
+      if (!cardOpening && !needsConsent() && !pressed.current) void maybeShowConsentForm();
     }, []),
   );
 

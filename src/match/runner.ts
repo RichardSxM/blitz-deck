@@ -196,6 +196,11 @@ export interface RunnerDeps {
    * most once per match and never for a drill. Absent (tests, the tutorial): nothing is sent.
    */
   track?(event: AnalyticsEvent): void;
+  /**
+   * Spec 0018 AC-5: a non tutorial match finished and was awarded (the ad pacing counts it).
+   * Never called for a quit, a restart mid match, a drill or a runner with no profile.
+   */
+  onMatchFinished?(): void;
   /** False in the production variant: the dev peek returns null (AC-15). */
   allowPeek?: boolean;
   /**
@@ -486,6 +491,7 @@ function resultSummary(
     reason: event.reason,
     youWon: mine?.place === 1,
     award,
+    bonusClaimed: false,
   };
 }
 
@@ -1395,6 +1401,11 @@ export function createMatchRunner(setup: MatchSetup, deps: RunnerDeps): MatchRun
     // Marked first, so a throw never awards twice. A throw reports but never costs the match its
     // result panel: the panel then shows no XP block.
     s.award = 'awarded';
+    try {
+      deps.onMatchFinished?.();
+    } catch {
+      // The ads service never throws; a test double that does must not break the match.
+    }
     const mine = event.stats[HUMAN_SEAT];
     try {
       return profile.awardMatch({

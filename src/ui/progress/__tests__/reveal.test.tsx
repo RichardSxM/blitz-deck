@@ -12,7 +12,16 @@ import { announce } from '@/services/screenReader';
 import { profileStore, resetProfileForTests, type AwardResult } from '@/stores/profileStore';
 
 import { AwardBlock } from '../AwardBlock';
-import { barFills, finalState, REVEAL_MS, revealSteps } from '../reveal';
+import {
+  appendedFinal,
+  appendedStart,
+  appendSteps,
+  barFills,
+  bonusSplit,
+  finalState,
+  REVEAL_MS,
+  revealSteps,
+} from '../reveal';
 
 jest.mock('@/services/audio', () => ({ playCue: jest.fn() }));
 jest.mock('@/services/haptics', () => ({ haptic: jest.fn() }));
@@ -185,5 +194,58 @@ describe('AwardBlock reveal (AC-8, AC-9)', () => {
     // The level up cue and haptic still mark the moment, once.
     expect(levelUpCalls()).toBe(1);
     expect(haptic).toHaveBeenCalledWith('success');
+  });
+});
+
+describe('the appended bonus (spec 0018 AC-6)', () => {
+  /** The match award (40 XP from 0) plus a 40 XP ad bonus, crossing into level 2. */
+  const combined: AwardResult = {
+    lines: [
+      { key: 'finished', xp: 40 },
+      { key: 'adBonus', xp: 40 },
+    ],
+    multiplier: 1,
+    total: 80,
+    xpBefore: 0,
+    xpAfter: 80,
+    levelBefore: 1,
+    levelAfter: 2,
+    unlocked: ['character:glitch'],
+  };
+
+  it('reads where the award stood before the bonus', () => {
+    expect(bonusSplit(combined)).toEqual({ bonusXp: 40, xpFrom: 40, levelFrom: 2 });
+    expect(bonusSplit(award())).toBeNull();
+  });
+
+  it('starts with the old award in place and plays only the bonus beats', () => {
+    const split = { bonusXp: 40, xpFrom: 20, levelFrom: 1 };
+    const crossing = { ...combined, xpAfter: 60 };
+    expect(appendedStart(split, 1)).toMatchObject({
+      lines: 1,
+      bonus: false,
+      total: true,
+      totalKey: 0,
+      fill: { level: 1, fromXp: 20, toXp: 20 },
+    });
+    const steps = appendSteps(crossing, split);
+    expect(steps.map((s) => s.kind)).toEqual([
+      'bonus',
+      'total',
+      ...barFills(20, 60, 1).flatMap((f) => (f.levelsUp ? ['fill', 'levelUp'] : ['fill'])),
+      'cards',
+    ]);
+    expect(steps[0]!.at).toBe(REVEAL_MS.lead);
+  });
+
+  it('bursts only for a level the bonus crossed', () => {
+    const notCrossed = { bonusXp: 40, xpFrom: 40, levelFrom: 2 };
+    expect(appendedFinal(combined, notCrossed, 1).levelUp).toBeNull();
+    const crossed = { bonusXp: 40, xpFrom: 20, levelFrom: 1 };
+    expect(appendedFinal({ ...combined, xpAfter: 60 }, crossed, 1)).toMatchObject({
+      levelUp: 2,
+      bonus: true,
+      totalKey: 1,
+    });
   });
 });

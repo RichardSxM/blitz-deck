@@ -163,6 +163,7 @@ function summary(a: AwardResult | null): ResultSummary {
     reason: 'out',
     youWon: true,
     award: a,
+    bonusClaimed: false,
   };
 }
 

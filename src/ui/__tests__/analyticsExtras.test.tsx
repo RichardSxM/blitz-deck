@@ -25,7 +25,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
 }));
 jest.mock('@/services/appInfo', () => ({
-  getAppInfo: () => ({ version: '1.0.0', build: '7', isExpoGo: false }),
+  getAppInfo: () => ({ version: '1.0.0', build: '7', isExpoGo: false, isE2eBuild: false }),
 }));
 
 /** Every `[analytics] <name>` the dev build logged, in order. */
