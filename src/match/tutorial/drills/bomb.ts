@@ -71,8 +71,10 @@ export const bomb: Drill = {
         say('boom', "Boom! Pixel draws 4. Don't be the one holding it.", 'rival-chip:2'),
       ],
       fail: {
+        // Blowing on you, or on Nova when you pass it in the fuse's last moments, restarts the
+        // scene: only Pixel holding it at zero is the lesson's end.
         events: [
-          { type: 'bombExploded', where: (e) => e.type === 'bombExploded' && e.holder === 0 },
+          { type: 'bombExploded', where: (e) => e.type === 'bombExploded' && e.holder !== 2 },
         ],
         line: 'Boom! Pass it faster next time.',
       },

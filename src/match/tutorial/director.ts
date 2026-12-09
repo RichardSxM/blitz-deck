@@ -18,7 +18,7 @@ import {
   type DrillId,
 } from './constants';
 import { gateRunner, type GateInput } from './gate';
-import type { Allow, Drill, Goal, GoalMatch, Scene, Step } from './types';
+import type { Allow, Drill, Goal, GoalMatch, InputGoal, Scene, Step } from './types';
 
 export type TutorialEnd = 'finished' | 'skipped' | 'left' | 'replayDone';
 
@@ -76,6 +76,10 @@ function isEventGoal(goal: Goal): goal is GoalMatch {
 
 function matches(goal: GoalMatch, e: FilteredEvent): boolean {
   return e.type === goal.type && (goal.where?.(e) ?? true);
+}
+
+function inputMatches(want: InputGoal['input'], input: GateInput): boolean {
+  return typeof want === 'string' ? want === input : (want as readonly string[]).includes(input);
 }
 
 export function createDirector(deps: DirectorDeps): Director {
@@ -261,7 +265,7 @@ export function createDirector(deps: DirectorDeps): Director {
     // reach here (their inputs are silent), so this never drops a skip panel's hold.
     if (held) setHold(false);
     const goal = s.goal;
-    if (typeof goal === 'object' && 'input' in goal && goal.input === input) {
+    if (typeof goal === 'object' && 'input' in goal && inputMatches(goal.input, input)) {
       complete();
       showAfter(0);
     }

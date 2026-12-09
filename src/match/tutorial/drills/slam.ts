@@ -49,7 +49,8 @@ export const slam: Drill = {
           line: 'You hold its twin! Tap it now, even off turn.',
           target: `hand-card:${YOUR_C5}`,
           allow: { cards: [YOUR_C5], slam: true },
-          goal: { input: 'card' },
+          // The screen reader's Slam action claims the same twin (AC-16), so it passes too.
+          goal: { input: ['card', 'slam'] },
           hold: true,
           do: [{ tap: YOUR_C5 }],
         },
