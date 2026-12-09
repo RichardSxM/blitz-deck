@@ -1,7 +1,12 @@
-# Hot Potato Bomb (spec 0011: AC-10, AC-11, AC-14, AC-16). Open a seeded 2 seat Blitz match by
-# deep link, wait for the bomb token on your chip, do nothing (your timeouts keep the bomb), see
-# the 5 4 3 2 1 digits, then "BOOM!", and check the token is gone and your card count went up.
+# Hot Potato Bomb (spec 0011: AC-10, AC-14, AC-16). Open a seeded 2 seat Blitz match by deep
+# link, wait for your chip to say you hold the bomb, do nothing (your timeouts keep the bomb), then
+# see "BOOM!", and check your chip no longer holds it and your card count went up.
 # Run it on an EAS development build (the same as clock.yaml, slam.yaml and powers.yaml).
+#
+# The token (`bomb-token-0`) and its digits (`bomb-digits`) are hidden from accessibility and sit
+# inside your chip, which is one accessible element, so Maestro cannot see them. The flow reads
+# your chip's label instead ("holding the bomb" while you hold it). The 5 to 1 digits (AC-11) are
+# covered by `bombFeel.test.tsx` and the playtest.
 #
 # Seed 21 at 2 seats (Normal, random character): the rival lights the bomb on you about 3 s in
 # with a 20.2 s fuse, while you hold 7 cards (your first timeout draws one at about 10 s). The
@@ -23,30 +28,26 @@ tags:
 
 - openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=2&seed=21&mode=blitz'}
 
-# The rival lights it on you: the token lands on your chip (AC-10).
+# The rival lights it on you: your chip says you hold it, with 7 cards (AC-10).
 - extendedWaitUntil:
     visible:
-      id: bomb-token-0
+      id: player-chip-0
+      text: '.* 7 cards.*holding the bomb.*'
     timeout: 10000
-- assertVisible:
-    id: player-chip-0
-    text: '.* 7 cards.*'
 
-# Do nothing. In the last 5 s the digits show on the token (AC-11).
-- extendedWaitUntil:
-    visible:
-      id: bomb-digits
-    timeout: 25000
-
-# It blows on you: "BOOM! +4" pops (AC-14), the token goes, and the cards come in.
+# Do nothing. It blows on you: "BOOM! +4" pops (AC-14).
 - extendedWaitUntil:
     visible:
       id: callout-boom
-    timeout: 8000
-- assertNotVisible:
-    id: bomb-token
+    timeout: 30000
+
+# The cards come in, and your chip no longer holds the bomb. The chip is found first, so the
+# check that it no longer says "holding the bomb" cannot pass just because the chip is missing.
 - extendedWaitUntil:
     visible:
       id: player-chip-0
       text: '.* 16 cards.*'
     timeout: 3000
+- assertNotVisible:
+    id: player-chip-0
+    text: '.*holding the bomb.*'
