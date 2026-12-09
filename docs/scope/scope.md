@@ -287,13 +287,13 @@ code in `src/services/analytics.ts`, `src/stores/privacyStore.ts`, `src/ui/priva
 ### 18. Ads & remove ads purchase · GA · in-progress
 Between-match and optional rewarded ads (for example a bonus XP reward), plus a one time purchase that removes ads and can be restored.
 **Done when:** ads never interrupt a match; the purchase removes ads immediately and restores on reinstall; and the store's rules for ads and purchases are met.
-spec [0018](../specs/0018-ads-remove-ads-purchase/index.md) (AdMob with Google's UMP form, no ATT, `expo-iap` for a $2.99 Remove ads, fake ads and store in Expo Go; real ads and purchases wait for #20's builds and the paid store accounts)
+code in `src/services/ads.ts`, `src/services/purchases.ts`, `src/stores/adStore.ts`, `src/stores/purchaseStore.ts`, `src/ui/ads/` · spec [0018](../specs/0018-ads-remove-ads-purchase/index.md) (AdMob with Google's UMP form, no ATT, `expo-iap` for a $2.99 Remove ads, fake ads and store in Expo Go; real ads and purchases wait for #20's builds and the paid store accounts)
 - [x] Design it (spec): `/architect ads & remove ads purchase`
 - [ ] Build it: `/develop ads & remove ads purchase`
-  - [ ] Ad pacing and the reward with fake ads: stores, sessions, ads service, `/dev/ads`, double XP (AC-1, AC-2, AC-4 to AC-6, AC-14, AC-15, AC-17)
-  - [ ] Remove ads with the fake store, events and the Expo Go proof (AC-7 to AC-11, AC-13, AC-19)
-  - [ ] Real AdMob, UMP and `expo-iap`, plus your free AdMob account (AC-3, AC-12, AC-16, AC-21 part)
-  - [ ] Maestro, the dev build proof and launch readiness (AC-18, AC-20, AC-21) · waits on #20 and the paid store accounts
+  - [x] Ad pacing and the reward with fake ads: stores, sessions, ads service, `/dev/ads`, double XP (AC-1, AC-2, AC-4 to AC-6, AC-14, AC-15, AC-17) · 2026-12-09: built and proven in Jest, including the contract suite on both the fake and native adapters
+  - [ ] Remove ads with the fake store, events and the Expo Go proof (AC-7 to AC-11, AC-13, AC-19) · 2026-12-09: built and proven in Jest. Owed: the AC-19 Expo Go run on your iPhone (seed with `/dev/ads` first)
+  - [ ] Real AdMob, UMP and `expo-iap`, plus your free AdMob account (AC-3, AC-12, AC-16, AC-21 part) · 2026-12-09: native adapters, plugin config, SKAdNetwork list and the config test are built; every variant runs Google's sample IDs. Owed: your free AdMob account (app, two units, privacy messages), then paste the production IDs into `app.config.ts`
+  - [ ] Maestro, the dev build proof and launch readiness (AC-18, AC-20, AC-21) · waits on #20 and the paid store accounts · 2026-12-09: `e2e/ads.yaml` is written and passes `maestro check-syntax`; running it waits for the e2e build
 - [ ] Verify it: `/check verify ads & remove ads purchase`
 - [ ] Test it: `/test ads & remove ads purchase`
 - [ ] Review it (fresh model): `/check review ads & remove ads purchase`

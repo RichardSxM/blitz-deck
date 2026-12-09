@@ -1,7 +1,7 @@
 # 0018. Ads and the Remove ads purchase
 
 **Date**: 2026-12-08
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
