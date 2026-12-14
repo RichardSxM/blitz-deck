@@ -1,0 +1,19 @@
+# Answers the consent card (spec 0017 AC-15) with "No thanks", so a flow runs as before. Home
+# pushes the card just after its first focus, so wait briefly for it, then tap only if it is
+# there. Flows that open /match by link never see the card, and the optional wait and the `when`
+# guard let them pass. Run it right after every launchApp:
+#   - runFlow: subflows/consent.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+---
+- extendedWaitUntil:
+    visible:
+      id: consent-no
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: consent-no
+    commands:
+      - tapOn:
+          id: consent-no

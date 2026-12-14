@@ -24,6 +24,7 @@ tags:
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 
 - openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=42&mode=blitz'}
 - extendedWaitUntil:

@@ -3,6 +3,7 @@
 import * as fc from 'fast-check';
 
 import { STARTERS, UNLOCK_TRACK } from '@/match/progression';
+import * as analytics from '@/services/analytics';
 import * as sentry from '@/services/sentry';
 
 import {
@@ -306,5 +307,49 @@ describe('restart (AC-1)', () => {
     const store = load(kv).profileStore;
     expect(() => store.getState().awardMatch(win())).not.toThrow();
     expect(store.getState().xp).toBe(200);
+  });
+});
+
+describe('progression events (spec 0017 AC-10)', () => {
+  beforeEach(() => resetProfileForTests());
+
+  it('the tutorial award sends level_up and one unlock_earned with source tutorial', () => {
+    const track = jest.spyOn(analytics, 'track').mockImplementation(() => undefined);
+    profileStore.getState().awardTutorial();
+    expect(track.mock.calls.map(([e]) => e)).toEqual([
+      { name: 'level_up', props: { level_before: 1, level_after: 2 } },
+      { name: 'unlock_earned', props: { unlock: 'character:glitch', source: 'tutorial' } },
+    ]);
+    track.mockRestore();
+  });
+
+  it('a match crossing several levels sends one level_up, and one event per unlock', () => {
+    const track = jest.spyOn(analytics, 'track').mockImplementation(() => undefined);
+    // A Hard win from a fresh profile jumps from level 1 past level 2.
+    const award = profileStore.getState().awardMatch(win({ difficulty: 'hard' }));
+    expect(award.levelAfter - award.levelBefore).toBeGreaterThanOrEqual(2);
+    expect(award.unlocked.length).toBeGreaterThanOrEqual(2);
+    expect(track.mock.calls.map(([e]) => e)).toEqual([
+      {
+        name: 'level_up',
+        props: { level_before: award.levelBefore, level_after: award.levelAfter },
+      },
+      ...award.unlocked.map((unlock) => ({
+        name: 'unlock_earned',
+        props: { unlock, source: 'match' },
+      })),
+    ]);
+    track.mockRestore();
+  });
+
+  it('an award with no level gain sends nothing', () => {
+    profileStore.getState().awardTutorial();
+    const track = jest.spyOn(analytics, 'track').mockImplementation(() => undefined);
+    const award = profileStore
+      .getState()
+      .awardMatch(win({ mode: 'classic', difficulty: 'easy', place: 4, rivalPlaces: [1, 2, 3] }));
+    expect(award.levelAfter).toBe(award.levelBefore);
+    expect(track).not.toHaveBeenCalled();
+    track.mockRestore();
   });
 });

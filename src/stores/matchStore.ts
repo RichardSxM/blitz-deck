@@ -1,5 +1,6 @@
 // The match store (spec 0004, Data model sketch): seat 0's view and the table's controls,
-// written only by the match runner, at move speed. Per frame motion never lives here.
+// written only by the match runner, at move speed, except `claimBonus` (spec 0018 AC-6). Per
+// frame motion never lives here.
 
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -45,6 +46,11 @@ export interface ResultSummary {
    * Null for a drill, or when the runner has no profile (tests).
    */
   award: AwardResult | null;
+  /**
+   * Spec 0018 AC-6: the reward ad was used on this result. False from the runner; set only by
+   * `claimBonus`.
+   */
+  bonusClaimed: boolean;
 }
 
 /** Your part in a slam window (spec 0009, State transitions). */
@@ -166,6 +172,16 @@ export function createMatchStore(): MatchStoreApi {
 
 /** The one match store the `/match` screen's runner writes. */
 export const matchStore = createMatchStore();
+
+/**
+ * Spec 0018 AC-6: the reward ad's combined award. The one write to the match store that does
+ * not come from the runner. No result, or a bonus already claimed: no write.
+ */
+export function claimBonus(award: AwardResult, store: MatchStoreApi = matchStore): void {
+  const result = store.getState().result;
+  if (!result || result.bonusClaimed) return;
+  store.setState({ result: { ...result, award, bonusClaimed: true } });
+}
 
 /** Reads a slice of the match store. `render/` and `ui/` only read; the runner writes. */
 export function useMatchStore<T>(selector: (state: MatchStoreState) => T): T {

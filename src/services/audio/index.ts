@@ -13,7 +13,14 @@ import { settingsStore } from '@/stores/settingsStore';
 
 import { CUE_IDS, cueEntry, type CueId } from './cues';
 import { SAME_CUE_GAP_MS } from './mix';
-import { attachMusic, duckMusic, openMusicLoads, resetMusicForTests, wakeAudio } from './music';
+import {
+  attachMusic,
+  duckMusic,
+  muteMusicForAd,
+  openMusicLoads,
+  resetMusicForTests,
+  wakeAudio,
+} from './music';
 import type { AudioEngine, BackendName } from './types';
 
 export type { BackendName } from './types';
@@ -36,6 +43,10 @@ let booting: Promise<void> | null = null;
 let warned = false;
 let unwatchPrefs: (() => void) | null = null;
 const lastPlayed = new Map<CueId, number>();
+/** The SFX loop's gain as last asked for; while ducked for an ad it is saved, not applied. */
+let loopGain = 1;
+/** Spec 0018 AC-5: an ad is on screen, so the loop, the cues and the music are silent. */
+let adDucked = false;
 const listeners = new Set<() => void>();
 
 function warnOnce() {
@@ -159,7 +170,7 @@ export interface CueOptions {
  * ducks the music when `ducks`.
  */
 export function playCue(id: CueId, options: CueOptions = {}, now = performance.now()): void {
-  if (!engine || !settingsStore.getState().soundOn) return;
+  if (!engine || adDucked || !settingsStore.getState().soundOn) return;
   const last = lastPlayed.get(id);
   if (!options.repeat && last !== undefined && now - last < SAME_CUE_GAP_MS) return;
   lastPlayed.set(id, now);
@@ -178,16 +189,20 @@ export function playCue(id: CueId, options: CueOptions = {}, now = performance.n
 
 /** Starts the SFX loop (`bomb.fuse`). A no-op while sound is off. */
 export function startLoop(id: CueId, gain: number): void {
+  loopGain = gain;
   if (!engine || !settingsStore.getState().soundOn) return;
   try {
     wakeAudio();
-    engine.startLoop(id, gain);
+    engine.startLoop(id, adDucked ? 0 : gain);
   } catch (error) {
     fail(id, error);
   }
 }
 
 export function setLoopGain(gain: number): void {
+  loopGain = gain;
+  // While ducked, the new gain is saved and applied by `unduck()`.
+  if (adDucked) return;
   try {
     engine?.setLoopGain(gain);
   } catch (error) {
@@ -203,6 +218,33 @@ export function stopLoop(): void {
   }
 }
 
+/**
+ * Spec 0018 AC-5: an ad opened. Saves the loop gain, silences the loop, the cues and the music.
+ * Calling it again while ducked does nothing.
+ */
+export function duck(): void {
+  if (adDucked) return;
+  adDucked = true;
+  try {
+    engine?.setLoopGain(0);
+  } catch (error) {
+    fail('loop', error);
+  }
+  muteMusicForAd(true);
+}
+
+/** Spec 0018 AC-5: the ad closed or failed. Puts the saved loop gain and the music back. */
+export function unduck(): void {
+  if (!adDucked) return;
+  adDucked = false;
+  try {
+    engine?.setLoopGain(loopGain);
+  } catch (error) {
+    fail('loop', error);
+  }
+  muteMusicForAd(false);
+}
+
 /** Test only: forget the engine and every session flag. */
 export function resetAudioForTests(): void {
   resetMusicForTests();
@@ -212,6 +254,8 @@ export function resetAudioForTests(): void {
   name = 'none';
   booting = null;
   warned = false;
+  loopGain = 1;
+  adDucked = false;
   lastPlayed.clear();
   listeners.clear();
 }

@@ -30,7 +30,12 @@ function load({
 describe('getAppInfo', () => {
   it('reads the version, the build and a standalone build', () => {
     const { getAppInfo } = load({ version: '1.0.0', build: '42', environment: 'standalone' });
-    expect(getAppInfo()).toEqual({ version: '1.0.0', build: '42', isExpoGo: false });
+    expect(getAppInfo()).toEqual({
+      version: '1.0.0',
+      build: '42',
+      isExpoGo: false,
+      isE2eBuild: false,
+    });
   });
 
   it('flags Expo Go', () => {
@@ -40,6 +45,11 @@ describe('getAppInfo', () => {
 
   it('gives nulls when nothing is known', () => {
     const { getAppInfo } = load({ build: null, environment: 'bare' });
-    expect(getAppInfo()).toEqual({ version: null, build: null, isExpoGo: false });
+    expect(getAppInfo()).toEqual({
+      version: null,
+      build: null,
+      isExpoGo: false,
+      isE2eBuild: false,
+    });
   });
 });

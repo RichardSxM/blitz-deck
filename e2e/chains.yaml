@@ -19,6 +19,7 @@ tags:
   - chains
 ---
 - launchApp
+- runFlow: subflows/consent.yaml
 # Spec 0013 AC-20: the tutorial is done before this flow starts.
 - runFlow: subflows/skip-tutorial.yaml
 

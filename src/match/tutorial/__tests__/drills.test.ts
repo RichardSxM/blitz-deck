@@ -68,6 +68,10 @@ describe('twist drills (spec 0013)', () => {
       playDrill(h, drill.id, { reactMs: 300, idle: idleOnce(stepId) });
       expect(seen).toEqual([line]);
       expect(h.crumbs.filter((c) => c.message === 'scene retry')).toHaveLength(1);
+      // Spec 0017 AC-9: one retry event, with the crumb's drill, scene and mode.
+      const retries = h.tracked.filter((e) => e.name === 'tutorial_scene_retried');
+      expect(retries).toHaveLength(1);
+      expect(retries[0]).toMatchObject({ props: { drill: drill.id, mode: 'first' } });
       expect(h.reports).toEqual([]);
       expect(h.coach.getState().panel).toBe('drillDone');
       // The failed scene started twice, from the same deal, seed and first turn.

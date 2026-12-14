@@ -1,15 +1,33 @@
 /**
  * The Settings sheet (spec 0014 AC-2 to AC-5): the title with a close button, then the Sound
- * group (three neon toggles over `settingsStore`), the Help group (How to play) and the About
+ * group (three neon toggles over `settingsStore`), the Help group (How to play), the Privacy
+ * group (spec 0017 AC-4: the analytics and crash report switches, and the analytics ID; spec 0018
+ * AC-12: Ad privacy choices when Google requires it), the Purchases group (spec 0018 AC-7) and the About
  * group (the legal rows once #19 sets their URLs, AC-6, and the version line, AC-7). Each
  * toggle writes its pref first, then plays the `tap` cue, so turning Sound on is heard and
  * turning it off is silent. Navigation stays in the route.
  */
-import { Children, useRef, type ReactNode } from 'react';
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import {
+  analyticsId,
+  answerAnalytics,
+  CONSENT_VERSION,
+  consentSettled,
+  track,
+} from '@/services/analytics';
+import { openAdPrivacyForm, useAdPrivacyRequired } from '@/services/ads';
 import { getAppInfo } from '@/services/appInfo';
 import { isLegalUrl, LEGAL_URLS, openLegalPage, type LegalKind } from '@/services/legal';
+import {
+  buyRemoveAds,
+  openPurchasesScreen,
+  restorePurchases,
+  usePurchases,
+} from '@/services/purchases';
+import { setCrashReportsEnabled } from '@/services/sentry';
+import { usePrivacy } from '@/stores/privacyStore';
 import { useSettings } from '@/stores/settingsStore';
 import { Button } from '@/ui/Button';
 import { GameText } from '@/ui/GameText';
@@ -40,11 +58,16 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
   const setMusicOn = useSettings((s) => s.setMusicOn);
   const setHapticsOn = useSettings((s) => s.setHapticsOn);
 
-  /** The setter runs first, so the cue already reads the new prefs (AC-4). */
-  const withCue = (set: (on: boolean) => void) => (next: boolean) => {
-    set(next);
-    playPressCue('tap');
-  };
+  /**
+   * The setter runs first, so the cue already reads the new prefs (AC-4). Spec 0017 AC-11: each
+   * Sound group toggle also sends `setting_changed`.
+   */
+  const withCue =
+    (set: (on: boolean) => void, setting: 'sound' | 'music' | 'haptics') => (next: boolean) => {
+      set(next);
+      playPressCue('tap');
+      track({ name: 'setting_changed', props: { setting, value: next } });
+    };
 
   return (
     <ScrollView
@@ -75,19 +98,19 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
           label="Sound effects"
           testID="setting-sound"
           value={soundOn}
-          onChange={withCue(setSoundOn)}
+          onChange={withCue(setSoundOn, 'sound')}
         />
         <Toggle
           label="Music"
           testID="setting-music"
           value={musicOn}
-          onChange={withCue(setMusicOn)}
+          onChange={withCue(setMusicOn, 'music')}
         />
         <Toggle
           label="Haptics"
           testID="setting-haptics"
           value={hapticsOn}
-          onChange={withCue(setHapticsOn)}
+          onChange={withCue(setHapticsOn, 'haptics')}
         />
       </Group>
 
@@ -101,8 +124,152 @@ export function SettingsScreen({ onClose, onHowToPlay }: SettingsScreenProps) {
         />
       </Group>
 
+      <Privacy />
+
+      <Purchases />
+
       <About />
     </ScrollView>
+  );
+}
+
+// Spec 0018 AC-7, AC-12: the Purchases group's rows and the ad privacy row.
+export const REMOVE_ADS_LABEL = 'Remove ads';
+export const ADS_REMOVED_LABEL = 'Ads removed';
+export const PURCHASE_PENDING_LABEL = 'Purchase pending';
+export const RESTORE_LABEL = 'Restore purchase';
+export const AD_PRIVACY_LABEL = 'Ad privacy choices';
+
+export const ANALYTICS_ID_HINT = 'Quote this ID to have your stats deleted.';
+export const ANALYTICS_ID_NONE = 'Not sending from this build.';
+
+/**
+ * The Privacy group (spec 0017 AC-4, AC-5). Turning analytics on counts as consent and writes
+ * the same record as "Sure"; off writes the same as "No thanks". The ID row shows only while
+ * analytics is allowed, as selectable text, and refreshes once each answer has been applied
+ * (a no resets the ID). The privacy toggles play `tap` but never send a `setting_changed`.
+ */
+function Privacy() {
+  const scale = useScale();
+  const allowed = usePrivacy(
+    (s) => s.analytics === 'granted' && s.consentVersion === CONSENT_VERSION,
+  );
+  const crashReports = usePrivacy((s) => s.crashReports);
+  const adPrivacy = useAdPrivacyRequired();
+  const [id, setId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    // Reads after any answer still being applied (the consent calls are serialized).
+    void consentSettled().then(() => {
+      if (live) setId(allowed ? analyticsId() : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [allowed]);
+
+  return (
+    <Group label="Privacy">
+      <Toggle
+        label="Share gameplay stats"
+        testID="setting-analytics"
+        value={allowed}
+        onChange={(next) => {
+          void answerAnalytics(next);
+          playPressCue('tap');
+        }}
+      />
+      <Toggle
+        label="Send crash reports"
+        testID="setting-crash-reports"
+        value={crashReports}
+        onChange={(next) => {
+          setCrashReportsEnabled(next);
+          playPressCue('tap');
+        }}
+      />
+      {allowed && (
+        <View
+          testID="setting-analytics-id"
+          style={{ paddingVertical: space[2] * scale, gap: space[1] * scale }}
+        >
+          <GameText variant="body" color={color.ui.ink}>
+            Analytics ID
+          </GameText>
+          <GameText
+            variant="caption"
+            color={color.ui.ink}
+            selectable
+            testID="setting-analytics-id-value"
+          >
+            {id ?? ANALYTICS_ID_NONE}
+          </GameText>
+          <GameText variant="caption" color={color.ui.inkDim}>
+            {ANALYTICS_ID_HINT}
+          </GameText>
+        </View>
+      )}
+      {adPrivacy && (
+        <LinkRow
+          label={AD_PRIVACY_LABEL}
+          testID="setting-ad-privacy"
+          role="button"
+          onPress={() => void openAdPrivacyForm()}
+        />
+      )}
+    </Group>
+  );
+}
+
+/**
+ * The Purchases group (spec 0018 AC-7 to AC-9). The Remove ads row shows once the product has
+ * loaded, with the store's own price; it reads "Purchase pending" while a purchase waits, and
+ * "Ads removed" with a check (not tappable) once owned. Restore purchase is always there. The
+ * status line under the group is a polite live region (the service also announces it on iOS)
+ * and lives only while Settings is open.
+ */
+function Purchases() {
+  const scale = useScale();
+  const { adsRemoved, product, status, message } = usePurchases();
+
+  useEffect(() => openPurchasesScreen(), []);
+
+  return (
+    <Group
+      label="Purchases"
+      footer={
+        <GameText
+          variant="caption"
+          color={color.ui.inkDim}
+          testID="purchase-status"
+          accessibilityLiveRegion="polite"
+          style={{ minHeight: space[5] * scale }}
+        >
+          {message ?? ''}
+        </GameText>
+      }
+    >
+      {adsRemoved ? (
+        <InfoRow label={ADS_REMOVED_LABEL} testID="setting-remove-ads" icon="Check" />
+      ) : status === 'pending' ? (
+        <InfoRow label={PURCHASE_PENDING_LABEL} testID="setting-remove-ads" />
+      ) : product ? (
+        <LinkRow
+          label={REMOVE_ADS_LABEL}
+          value={product.displayPrice}
+          testID="setting-remove-ads"
+          role="button"
+          onPress={() => void buyRemoveAds('settings')}
+        />
+      ) : null}
+      <LinkRow
+        label={RESTORE_LABEL}
+        testID="setting-restore-purchases"
+        role="button"
+        onPress={() => void restorePurchases()}
+      />
+    </Group>
   );
 }
 
@@ -194,15 +361,20 @@ function Group({
   );
 }
 
-/** A full width tappable row: the label left, an optional icon right. Plays `tap` (AC-5, AC-6). */
+/**
+ * A full width tappable row: the label left, an optional value or icon right. Plays `tap`
+ * (AC-5, AC-6).
+ */
 function LinkRow({
   label,
+  value,
   testID,
   role,
   icon,
   onPress,
 }: {
   label: string;
+  value?: string;
   testID: string;
   role: 'button' | 'link';
   icon?: 'Question';
@@ -213,7 +385,7 @@ function LinkRow({
     <Pressable
       testID={testID}
       accessibilityRole={role}
-      accessibilityLabel={label}
+      accessibilityLabel={value ? `${label}, ${value}` : label}
       onPress={() => {
         playPressCue('tap');
         onPress();
@@ -231,8 +403,38 @@ function LinkRow({
       <GameText variant="body" color={color.ui.ink} style={styles.fill}>
         {label}
       </GameText>
+      {value !== undefined && (
+        <GameText variant="body" color={color.ui.ink} tabular>
+          {value}
+        </GameText>
+      )}
       {icon && <Icon name={icon} size={20} color={color.ui.inkDim} />}
     </Pressable>
+  );
+}
+
+/** A row that only informs (not tappable): the label left, an optional icon right. */
+function InfoRow({ label, testID, icon }: { label: string; testID: string; icon?: 'Check' }) {
+  const scale = useScale();
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={label}
+      style={[
+        styles.row,
+        {
+          minHeight: Math.max(size.hit.min, size.hit.min * scale),
+          gap: space[3] * scale,
+          paddingVertical: space[1] * scale,
+        },
+      ]}
+    >
+      <GameText variant="body" color={color.ui.ink} style={styles.fill}>
+        {label}
+      </GameText>
+      {icon && <Icon name={icon} size={20} color={color.ui.success} />}
+    </View>
   );
 }
 

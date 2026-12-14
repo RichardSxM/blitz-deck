@@ -24,6 +24,7 @@ tags:
 ---
 - launchApp:
     clearState: true
+- runFlow: subflows/consent.yaml
 
 # Pick Aegis on Home (AC-9, AC-10).
 - extendedWaitUntil:

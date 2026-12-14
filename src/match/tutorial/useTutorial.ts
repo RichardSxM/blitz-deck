@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
+import { track } from '@/services/analytics';
 import { playCue } from '@/services/audio';
 import { haptic } from '@/services/haptics';
 import { randomSeed } from '@/services/random';
@@ -92,6 +93,8 @@ export function useTutorial(
       onEnd: (end) => endRef.current(end),
       announce,
       breadcrumb: (message, data) => addBreadcrumb('tutorial', message, data),
+      // Spec 0017 AC-9: the funnel. The scene runners above never get `track` (AC-8).
+      track,
       onStepDone: (step) => {
         if (isYourAction(step)) {
           playCue('tutorial.step');

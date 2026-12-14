@@ -77,6 +77,7 @@ function summary(over: Partial<ResultSummary> = {}): ResultSummary {
     reason: 'out',
     youWon: false,
     award: null,
+    bonusClaimed: false,
     ...over,
   };
 }

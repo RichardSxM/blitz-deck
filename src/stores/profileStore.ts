@@ -23,6 +23,7 @@ import {
   type UnlockId,
   type XpLine,
 } from '@/match/progression';
+import { track } from '@/services/analytics';
 import { addBreadcrumb } from '@/services/sentry';
 
 import { kvStorage, setKeyValueForTests } from './persist';
@@ -71,6 +72,11 @@ export interface ProfileState extends ProfileRecord {
   awardMatch: (input: MatchAwardInput) => AwardResult;
   /** Null when the tutorial was already rewarded (AC-7). */
   awardTutorial: () => AwardResult | null;
+  /**
+   * Spec 0018 AC-6: the reward ad grants `old.total` again and returns the combined award.
+   * Null (no write) when `old.total <= 0`.
+   */
+  awardBonus: (old: AwardResult) => AwardResult | null;
   equip: (slot: EquipSlot, id: CardBackId | TableThemeId) => void;
   /** AC-12: the locker's Equip, both slots in one write. An unowned item keeps its slot. */
   equipLook: (look: ProfileRecord['equipped']) => void;
@@ -78,6 +84,8 @@ export interface ProfileState extends ProfileRecord {
   resetForDev: () => void;
   /** Dev only (AC-19): jump to the start of `level`; see `applyDevLevel`. */
   setLevelForDev: (level: number) => void;
+  /** Dev only (spec 0018 AC-17, `/dev/ads`): set the finished match count. */
+  setMatchesForDev: (matches: number) => void;
 }
 
 export const PROFILE_KEY = 'profile.v1';
@@ -250,6 +258,39 @@ export function applyTutorialAward(
 }
 
 /**
+ * Spec 0018 AC-6: the reward ad's bonus. Grants `old.total` again (so levels and unlocks happen
+ * as usual) and returns the combined award: the old lines plus `adBonus`, the old `xpBefore` and
+ * `levelBefore`, the new `xpAfter` and `levelAfter`, and the unlocks of both. `grant` is the bonus
+ * on its own (for the breadcrumb and events). Null when there is nothing to double.
+ */
+export function applyBonusAward(
+  record: ProfileRecord,
+  old: AwardResult,
+): { record: ProfileRecord; award: AwardResult; grant: AwardResult } | null {
+  const bonus = Math.floor(old.total);
+  if (!(bonus > 0)) return null;
+  const { owned, fresh, award } = grant(record, {
+    lines: [{ key: 'adBonus', xp: bonus }],
+    multiplier: 1,
+    total: bonus,
+  });
+  return {
+    grant: award,
+    award: {
+      lines: [...old.lines, { key: 'adBonus', xp: bonus }],
+      multiplier: old.multiplier,
+      total: old.total + bonus,
+      xpBefore: old.xpBefore,
+      levelBefore: old.levelBefore,
+      xpAfter: award.xpAfter,
+      levelAfter: award.levelAfter,
+      unlocked: [...old.unlocked, ...award.unlocked.filter((id) => !old.unlocked.includes(id))],
+    },
+    record: { ...record, xp: award.xpAfter, owned, fresh },
+  };
+}
+
+/**
  * Dev only (AC-19): the record at exactly the start of `level`. XP lands on the level's
  * threshold and `owned` becomes that level's items (so going down takes items back). Newly
  * gained items are marked fresh, equipped items you no longer own fall back to the defaults,
@@ -283,7 +324,10 @@ function recordOf(s: ProfileRecord): ProfileRecord {
   };
 }
 
-/** AC-18: one breadcrumb per award. */
+/**
+ * AC-18: one breadcrumb per award. Spec 0017 AC-10: beside it, one `level_up` for any level
+ * gain (even several levels at once) and one `unlock_earned` per unlock.
+ */
 function crumb(kind: 'match' | 'tutorial', award: AwardResult): void {
   addBreadcrumb('profile', `${kind} award`, {
     total: award.total,
@@ -291,6 +335,15 @@ function crumb(kind: 'match' | 'tutorial', award: AwardResult): void {
     levelAfter: award.levelAfter,
     unlocked: award.unlocked,
   });
+  if (award.levelAfter > award.levelBefore) {
+    track({
+      name: 'level_up',
+      props: { level_before: award.levelBefore, level_after: award.levelAfter },
+    });
+  }
+  for (const unlock of award.unlocked) {
+    track({ name: 'unlock_earned', props: { unlock, source: kind } });
+  }
 }
 
 /** The one profile store. The match runner awards; Home, the result panel and Profile read. */
@@ -309,6 +362,13 @@ export const profileStore = createStore<ProfileState>()(
         if (!next) return null;
         set(next.record);
         crumb('tutorial', next.award);
+        return next.award;
+      },
+      awardBonus: (old) => {
+        const next = applyBonusAward(recordOf(get()), old);
+        if (!next) return null;
+        set(next.record);
+        crumb('match', next.grant);
         return next.award;
       },
       equip: (slot, id) => {
@@ -335,6 +395,8 @@ export const profileStore = createStore<ProfileState>()(
       },
       resetForDev: () => set(defaultProfile()),
       setLevelForDev: (level) => set(applyDevLevel(recordOf(get()), level)),
+      setMatchesForDev: (matches) =>
+        set({ stats: { ...get().stats, matches: Math.max(0, Math.floor(matches)) } }),
     }),
     {
       name: PROFILE_KEY,

@@ -29,10 +29,10 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 14 | Tutorial | Release 3 | in-progress |
 | 15 | Settings | Release 3 | in-progress |
 | 16 | Profile, XP & unlocks | Release 4 | in-progress |
-| 17 | Analytics & crash reporting | Release 5 | planned |
-| 18 | Ads & remove ads purchase | Release 5 | planned |
+| 20 | Build & release pipeline | Release 5 | in-progress |
+| 17 | Analytics & crash reporting | Release 5 | in-progress |
+| 18 | Ads & remove ads purchase | Release 5 | in-progress |
 | 19 | Store listing & legal | Release 5 | planned |
-| 20 | Build & release pipeline | Release 5 | planned |
 
 ## Foundations
 
@@ -251,31 +251,58 @@ spec [0015](../specs/0015-profile-xp-unlocks/index.md) (art direction locked in 
   - [x] Profile screen and locker: `/profile`, track, locker with the mini table preview, stats, composed theme (AC-11, AC-12, AC-14) · 2026-12-06: built and proven in Jest (`src/ui/profile/__tests__/profile.test.tsx`); `looks.cardBack` and `looks.table` replace `themes`, with placeholder colors from the concept sheet for the six new items (tokens, DESIGN.md, drift and contrast tests updated now). The iPhone check in Expo Go is yours
   - [x] Illustrated art: SVG sources, `pnpm bake:art`, tokens and DESIGN.md, iPhone sign off on all six (AC-14, AC-15) · 2026-12-06: the six pieces are baked from `assets/art/src/` (deterministic, 41 s, 3.6 MB) and drawn by `CardBack`, `TableBackground` and the locker, proven in Jest (`src/render/effects/__tests__/lookArt.test.tsx`). The backs use an even odd margin instead of a clipPath, since resvg 2.6 panics on those clipped layers. Rooftop's `bgCenter` is now the floor color, and the contrast test also checks each table's center. Your iPhone sign off on all six is still owed
   - [ ] Feel and proof: animated reveal, cues and haptic, Reduce Motion, curve simulation, Deep Tide perf run, Maestro flow, Impeccable critique (AC-8, AC-9, AC-16, AC-17, AC-20) · 2026-12-07: the reveal (`src/ui/progress/reveal.ts`, `useAwardReveal.ts`), the `progress.levelUp` and `progress.unlock` cues, the success haptic, Reduce Motion and the announcement are built and proven in Jest (`src/ui/progress/__tests__/reveal.test.tsx`). The curve suite (`src/match/__tests__/arenaCurve.test.ts`) missed AC-17 (level 9 in 21 to 35 min), so the curve was retuned with your approval to `40 + 200(n − 2) + 60(n − 2)(n − 3)` (`CURVE` in `progression.ts`); all 12 simulated players now land in the windows; spec 0015 AC-2 now records it. `e2e/profile.yaml` written and syntax checked. Dev tools gained Level down / Level up (`setLevelForDev`, AC-19). 2026-12-07: your iPhone check passed. Owed: the Deep Tide perf run, the Maestro run (dev build) and the Impeccable critique (simulator)
-- [ ] Verify it: `/check verify profile, XP & unlocks`
+- [ ] Verify it: `/check verify profile, XP & unlocks` · 2026-12-07: command steps and the Expo Go steps on your iPhone pass (`verify.md`); the restart, Sentry breadcrumb and dev build steps wait on #20's dev build. A fresh model review also ran (`docs/reviews/2026-12-07-feat-profile-xp-unlocks.md`, Approve with nits, all four fixed); merged in PR #9
 - [x] Test it: `/test profile, XP & unlocks` · 2026-12-07: 1642 of 1643 tests passing outside the arena (1 skipped), `pnpm check` clean; gap pass added a unit suite for the progression words (`words.ts`: the multiplier tier from the award, the badge and to next labels, the announcement, every track item named). AC-1, AC-16, AC-18 and AC-20 stay manual for `/check verify` on a dev build
 
 ## Release 5: Launch
 
-### 17. Analytics & crash reporting · needs a decision
+### 20. Build & release pipeline · in-progress
+Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
+**Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
+Moved first in Release 5 (replan 2026-12-07, your call): #5 and #7 to #16 are built, and their last proof (Maestro runs, restart checks, dev build perf runs, the held EAS dev build from spec 0012) waits on a dev build this feature makes. Keep it within the free EAS tier. Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
+spec [0016](../specs/0016-build-release-pipeline/index.md) (stages 1 to 4 are free and run now on the new Mac; store builds wait for the Apple Developer account, OTA for launch, Android for a device or the Play account)
+- [x] Design it (spec): `/architect build & release pipeline`
+- [ ] Build it: `/develop build & release pipeline`
+  - [ ] Identity, new Mac and local builds: `com.blitzdeck.game`, `setup:check`, dev and e2e simulator builds, freshness records and `devbuild:status` (AC-1 to AC-6)
+  - [ ] E2e runner and smoke run: flow fixes, `pnpm e2e:ios`, `e2e/match.yaml` passing on the new Mac (AC-7 to AC-9)
+  - [ ] CI: GitHub Actions checks and full Jest on every pull request and push to `main` (AC-10)
+  - [ ] Store builds and OTA: `pnpm release` to TestFlight, iPhone dev build, then `expo-updates` at launch (AC-11 to AC-14) · waits on the Apple Developer account
+  - [ ] Android: Play internal track and the mid range perf gate (AC-15) · waits on a device or the Play account
+- [ ] Verify it: `/check verify build & release pipeline`
+- [ ] Test it: `/test build & release pipeline`
+
+### 17. Analytics & crash reporting · in-progress
 Track sessions, match length, win rates, twist usage and tutorial drop off, and report crashes.
 **Done when:** key events show up in a dashboard; crashes arrive with readable stack traces; and tracking respects consent rules.
-- [ ] Design it (spec): `/architect analytics & crash reporting`
+code in `src/services/analytics.ts`, `src/stores/privacyStore.ts`, `src/ui/privacy/` · spec [0017](../specs/0017-analytics-consent/index.md) (PostHog EU, off until a yes; most of it is checkable in Expo Go now, only the Maestro runs and the `Info.plist` check wait for #20's builds; UMP and ATT moved to #18)
+- [x] Design it (spec): `/architect analytics & crash reporting`
+- [ ] Build it: `/develop analytics & crash reporting`
+  - [x] Consent and crash switch: privacy record, analytics service and lint rule, Sentry gate, consent card, Settings Privacy group, Maestro subflow and `e2e/consent.yaml` (AC-1 to AC-7, AC-13 to AC-15) · 2026-12-08: built and proven in Jest; the Maestro runs wait for a dev build. Two changes to settle in spec 0017 with `/architect`: the PostHog client is created only after a yes (your call, because SDK 5.0.2 fetches its remote config even while opted out), and since `reset()` keeps the event queue, a "no" empties it (`analyticsQueue.test.ts`, run against the real SDK)
+  - [ ] First real data: your PostHog EU account (a production org and a test org, one project each), keys, `start:go:analytics`, match events, then the Expo Go proof (AC-8, AC-12, AC-17, AC-19) · 2026-12-08: keys per variant, `start:go:analytics` and the match events are built and proven in Jest (`runnerAnalytics.test.ts`). Owed: the AC-19 Expo Go run on your iPhone, and connecting the PostHog MCP (it needs authorizing in your claude.ai connector settings)
+  - [x] Funnels and extras: tutorial, progression, settings, picker and screen events (AC-9 to AC-11) · 2026-12-08: built and proven in Jest
+  - [ ] Dashboard and checks: "Blitz Deck health" through the PostHog MCP, the IP discard check, the no tracking check (AC-16 to AC-18) · the `Info.plist` part waits on #20 · 2026-12-08: the AC-18 check of `package.json`, `app.config.ts` and the new packages found nothing. The dashboard and the country check wait for the PostHog MCP
+- [ ] Verify it: `/check verify analytics & crash reporting`
+- [ ] Test it: `/test analytics & crash reporting`
 
-### 18. Ads & remove ads purchase · needs a decision · GA
+### 18. Ads & remove ads purchase · GA · in-progress
 Between-match and optional rewarded ads (for example a bonus XP reward), plus a one time purchase that removes ads and can be restored.
 **Done when:** ads never interrupt a match; the purchase removes ads immediately and restores on reinstall; and the store's rules for ads and purchases are met.
-- [ ] Design it (spec): `/architect ads & remove ads purchase`
+code in `src/services/ads.ts`, `src/services/purchases.ts`, `src/stores/adStore.ts`, `src/stores/purchaseStore.ts`, `src/ui/ads/` · spec [0018](../specs/0018-ads-remove-ads-purchase/index.md) (AdMob with Google's UMP form, no ATT, `expo-iap` for a $2.99 Remove ads, fake ads and store in Expo Go; real ads and purchases wait for #20's builds and the paid store accounts)
+- [x] Design it (spec): `/architect ads & remove ads purchase`
+- [ ] Build it: `/develop ads & remove ads purchase`
+  - [x] Ad pacing and the reward with fake ads: stores, sessions, ads service, `/dev/ads`, double XP (AC-1, AC-2, AC-4 to AC-6, AC-14, AC-15, AC-17) · 2026-12-09: built and proven in Jest, including the contract suite on both the fake and native adapters
+  - [ ] Remove ads with the fake store, events and the Expo Go proof (AC-7 to AC-11, AC-13, AC-19) · 2026-12-09: built and proven in Jest. Owed: the AC-19 Expo Go run on your iPhone (seed with `/dev/ads` first)
+  - [ ] Real AdMob, UMP and `expo-iap`, plus your free AdMob account (AC-3, AC-12, AC-16, AC-21 part) · 2026-12-09: native adapters, plugin config, SKAdNetwork list and the config test are built; every variant runs Google's sample IDs. Owed: your free AdMob account (app, two units, privacy messages), then paste the production IDs into `app.config.ts`
+  - [ ] Maestro, the dev build proof and launch readiness (AC-18, AC-20, AC-21) · waits on #20 and the paid store accounts · 2026-12-09: `e2e/ads.yaml` is written and passes `maestro check-syntax`; running it waits for the e2e build
+- [ ] Verify it: `/check verify ads & remove ads purchase`
+- [ ] Test it: `/test ads & remove ads purchase`
+- [ ] Review it (fresh model): `/check review ads & remove ads purchase`
+- [ ] Document it: `/document`
 
 ### 19. Store listing & legal
 Privacy policy, terms, age rating questionnaires, app icon, screenshots and store descriptions for both stores.
 **Done when:** both store listings are complete and the privacy disclosures match what analytics and ads actually collect.
 - [ ] Build it: `/develop store listing & legal`
-
-### 20. Build & release pipeline · needs a decision
-Signed builds, internal testing tracks, over the air updates, and versioning for iOS and Android.
-**Done when:** one command produces store ready builds for both platforms, and testers can install a build in minutes.
-Carries the deferred Android checks: the 60fps stress scene on a ~2021 mid range Android (spec 0003 Follow-up) and the render spike's Android check (spec 0001). Also carries the first run of the match table's Maestro flow `e2e/match.yaml` (spec 0004).
-- [ ] Design it (spec): `/architect build & release pipeline`
 
 ## Deferred
 Out of scope for the current build pass, kept so the plan stays honest.

@@ -6,9 +6,12 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import Home from '@/app/index';
+import * as ads from '@/services/ads';
 import { reportError } from '@/services/sentry';
+import { defaultPrivacy, privacyStore } from '@/stores/privacyStore';
 import { resetSetupForTests } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
+import { resetConsentPresentedForTests } from '@/ui/privacy/consentGate';
 import { size } from '@/ui/theme';
 
 const mockPush = jest.fn();
@@ -46,6 +49,86 @@ beforeEach(() => {
   resetSetupForTests();
   // Spec 0013 AC-20: these tests are about the match; the tutorial is already done.
   tutorialStore.setState({ status: 'done', nextDrill: null, outcome: 'finished' });
+  // Spec 0017: consent is already answered, so the card stays out of the way.
+  privacyStore.setState({
+    ...defaultPrivacy,
+    analytics: 'denied',
+    consentVersion: 1,
+    answeredAt: 1,
+  });
+  resetConsentPresentedForTests();
+});
+
+describe('the consent card (spec 0017 AC-1)', () => {
+  beforeEach(() => privacyStore.setState({ ...defaultPrivacy }));
+
+  it('is pushed on the first focus while unanswered, before anything else opens', async () => {
+    await render(<Home />);
+    expect(mockPush).toHaveBeenCalledWith('/consent');
+    expect(mockPush).toHaveBeenCalledTimes(1);
+
+    // A Play tap while the push is pending does nothing.
+    await userEvent.setup().press(screen.getByTestId('play-button'));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not pushed again by the focus that follows closing it', async () => {
+    await render(<Home />);
+    mockPush.mockClear();
+    await act(async () => mockFocus.current?.());
+    expect(mockPush).not.toHaveBeenCalled();
+    // And Home works again.
+    await userEvent.setup().press(screen.getByTestId('play-button'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/match' }));
+  });
+
+  it('asks again after a yes to an older consent version', async () => {
+    privacyStore.setState({ analytics: 'granted', consentVersion: 0 as never, answeredAt: 1 });
+    await render(<Home />);
+    expect(mockPush).toHaveBeenCalledWith('/consent');
+  });
+
+  it('never asks after a no', async () => {
+    privacyStore.setState({ analytics: 'denied', consentVersion: 1, answeredAt: 1 });
+    await render(<Home />);
+    expect(mockPush).not.toHaveBeenCalledWith('/consent');
+  });
+
+  it('clears both guards and reports when the push throws', async () => {
+    mockPush.mockImplementationOnce(() => {
+      throw new Error('no navigator');
+    });
+    await render(<Home />);
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      area: 'home',
+      action: 'consent',
+    });
+    // Play is not locked, and the next focus tries the card again.
+    await act(async () => mockFocus.current?.());
+    expect(mockPush).toHaveBeenLastCalledWith('/consent');
+  });
+});
+
+describe("Google's ad consent form (spec 0018 AC-3)", () => {
+  it('is tried on focus once the #17 card is answered', async () => {
+    const form = jest.spyOn(ads, 'maybeShowConsentForm').mockResolvedValue();
+    await render(<Home />);
+    expect(form).toHaveBeenCalledTimes(1);
+    form.mockRestore();
+  });
+
+  it('is skipped while the #17 card is opening, and tried on the focus after it closes', async () => {
+    privacyStore.setState({ ...defaultPrivacy });
+    const form = jest.spyOn(ads, 'maybeShowConsentForm').mockResolvedValue();
+    await render(<Home />);
+    expect(mockPush).toHaveBeenCalledWith('/consent');
+    expect(form).not.toHaveBeenCalled();
+    // The card answered, then Home focuses again.
+    privacyStore.setState({ analytics: 'denied', consentVersion: 1, answeredAt: 1 });
+    await act(async () => mockFocus.current?.());
+    expect(form).toHaveBeenCalledTimes(1);
+    form.mockRestore();
+  });
 });
 
 describe('Home route', () => {

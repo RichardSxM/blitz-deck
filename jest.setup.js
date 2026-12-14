@@ -27,6 +27,10 @@ jest.mock('@sentry/react-native', () => ({
   addBreadcrumb: jest.fn(),
 }));
 
+// Spec 0018 AC-1: the ads and purchases services run their fake adapters under Jest. A test of
+// the selector itself or of a native adapter unmocks or overrides this.
+jest.mock('@/services/adapterChoice', () => ({ chooseAdapter: () => 'fake' }));
+
 // Safe area insets without a native provider (the library's own mock).
 jest.mock(
   'react-native-safe-area-context',

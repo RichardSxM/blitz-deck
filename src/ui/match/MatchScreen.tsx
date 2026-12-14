@@ -43,6 +43,7 @@ import { PowerBanner } from './PowerBanner';
 import { ResultPanel } from './ResultPanel';
 import { HandClock } from './ShotClock';
 import { TurnBanner } from './TurnBanner';
+import { useAdGate } from './useAdGate';
 import { useMatchLifecycle } from './useMatchLifecycle';
 
 const KEEP_WIDTH = 104;
@@ -198,6 +199,8 @@ export function MatchScreen({
 
   useMatchLifecycle(runner, onHome);
   useAimGuard();
+  // Spec 0018 AC-4: only the result panel's two exits can play a between match ad.
+  const adGate = useAdGate();
 
   // Spec 0012 AC-3: sound and haptics subscribe before the runner starts, so they hear `dealt`.
   useEffect(() => startFeedback(runner), [runner]);
@@ -235,7 +238,12 @@ export function MatchScreen({
           {!hideResult && <MatchEnd />}
           <PauseButton runner={runner} />
           <ColorPicker runner={runner} />
-          {!hideResult && <ResultPanel onRematch={() => runner.restart()} onHome={onHome} />}
+          {!hideResult && (
+            <ResultPanel
+              onRematch={() => adGate('rematch', () => runner.restart())}
+              onHome={() => adGate('home', onHome)}
+            />
+          )}
           <PauseOverlay
             runner={runner}
             onQuit={onHome}

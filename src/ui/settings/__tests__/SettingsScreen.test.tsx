@@ -24,7 +24,7 @@ beforeEach(() => {
   settingsStore.setState(defaultAudioPrefs);
   jest.restoreAllMocks();
   jest.clearAllMocks();
-  appInfo.mockReturnValue({ version: '1.0.0', build: '7', isExpoGo: false });
+  appInfo.mockReturnValue({ version: '1.0.0', build: '7', isExpoGo: false, isE2eBuild: false });
   openPage.mockResolvedValue(undefined);
   LEGAL_URLS.privacy = null;
   LEGAL_URLS.terms = null;
@@ -157,7 +157,7 @@ describe('SettingsScreen About group (AC-6, AC-7)', () => {
   });
 
   it('shows the version without a build in Expo Go', async () => {
-    appInfo.mockReturnValue({ version: '1.0.0', build: '310', isExpoGo: true });
+    appInfo.mockReturnValue({ version: '1.0.0', build: '310', isExpoGo: true, isE2eBuild: false });
     await renderSheet();
     expect(screen.getByTestId('settings-version')).toHaveTextContent('Blitz Deck 1.0.0');
     expect(screen.getByTestId('settings-version')).not.toHaveTextContent(/build/);

@@ -125,3 +125,46 @@ describe('basics drill (spec 0013)', () => {
     expect(h.crumbs.at(-1)?.data).toMatchObject({ drill: 'basics', mode: 'first' });
   });
 });
+
+describe('tutorial funnel events (spec 0017 AC-9)', () => {
+  const names = (h: ReturnType<typeof makeHeadless>) => h.tracked.map((e) => e.name);
+
+  it('a finished drill sends started then finished, with the crumb data', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(names(h)).toEqual(['tutorial_drill_started', 'tutorial_drill_finished']);
+    for (const e of h.tracked) {
+      expect(e).toMatchObject({ props: { drill: 'basics', scene: 0, mode: 'first' } });
+    }
+  });
+
+  it('skip sends tutorial_skipped, leave sends tutorial_left', () => {
+    const skipped = makeHeadless([basics]);
+    skipped.director.start('basics');
+    skipped.sched.advance(2000);
+    skipped.director.skip();
+    skipped.director.confirmSkip();
+    expect(names(skipped)).toEqual(['tutorial_drill_started', 'tutorial_skipped']);
+
+    const left = makeHeadless([basics]);
+    left.director.start('basics');
+    left.sched.advance(2000);
+    left.director.leave();
+    expect(names(left)).toEqual(['tutorial_drill_started', 'tutorial_left']);
+  });
+
+  it('a replay carries mode replay', () => {
+    const h = makeHeadless([basics], { mode: 'replay' });
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(h.tracked.map((e) => ('props' in e ? e.props : null))).toEqual([
+      { drill: 'basics', scene: 0, mode: 'replay' },
+      { drill: 'basics', scene: 0, mode: 'replay' },
+    ]);
+  });
+
+  it('the scene runners send no match events', () => {
+    const h = makeHeadless([basics]);
+    playDrill(h, 'basics', { reactMs: 300 });
+    expect(names(h).some((n) => n.startsWith('match_'))).toBe(false);
+  });
+});

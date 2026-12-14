@@ -12,6 +12,7 @@ tags:
   - match
 ---
 - launchApp
+- runFlow: subflows/consent.yaml
 # Spec 0013 AC-20: the tutorial is done before this flow starts.
 - runFlow: subflows/skip-tutorial.yaml
 # Start from home with Play: a cold launch deals 4 seats at Normal (AC-1, spec 0006 AC-4).

@@ -1,13 +1,14 @@
 /**
  * `Icon`: UI control icons from Phosphor (MIT). Only the names below are allowed, and each is
- * imported on its own (never from the package root) so the bundle carries only these sixteen
+ * imported on its own (never from the package root) so the bundle carries only these seventeen
  * (Shuffle and the four before it are the character emblems, spec 0008; Lock marks a locked
- * item, spec 0015). Decorative by default: the control
+ * item, spec 0015; Check marks Ads removed, spec 0018). Decorative by default: the control
  * around it carries the accessible label.
  */
 import type { IconWeight } from 'phosphor-react-native';
 import { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { FireIcon } from 'phosphor-react-native/src/icons/Fire';
 import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 import { HandGrabbingIcon } from 'phosphor-react-native/src/icons/HandGrabbing';
@@ -43,6 +44,8 @@ const ICONS = {
   ShieldChevron: ShieldChevronIcon,
   Shuffle: ShuffleIcon,
   Lock: LockSimpleIcon,
+  // Spec 0018 AC-7: "Ads removed".
+  Check: CheckIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

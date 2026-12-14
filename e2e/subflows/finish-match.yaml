@@ -1,0 +1,32 @@
+# Plays a seeded 4 seat match to the result panel by drawing every turn (drawing is always legal,
+# and Keep is tapped when it shows), as `e2e/match.yaml` does. A bot wins, so the run is
+# repeatable.
+#
+#   - runFlow: subflows/finish-match.yaml
+appId: ${APP_ID || 'com.example.blitzdeck.dev'}
+---
+- openLink: ${MATCH_URL || 'blitzdeck-dev://match?seats=4&seed=42'}
+- extendedWaitUntil:
+    visible:
+      id: draw-pile
+    timeout: 5000
+- repeat:
+    while:
+      notVisible:
+        id: result-panel
+    times: 400
+    commands:
+      - tapOn:
+          id: draw-pile
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: keep-button
+          commands:
+            - tapOn:
+                id: keep-button
+- extendedWaitUntil:
+    visible:
+      id: result-panel
+    timeout: 10000

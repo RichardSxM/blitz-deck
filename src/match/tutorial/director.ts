@@ -3,6 +3,7 @@
 // inputs and Next taps, holds the clock while a held step shows, and writes the coach store the
 // bubble, spotlight and panels read. No rendering here, so the headless suite drives it as is.
 
+import type { AnalyticsEvent, TutorialProps } from '@/services/analyticsEvents';
 import type { CoachMode, CoachStoreApi } from '@/stores/coachStore';
 import { initialCoachState } from '@/stores/coachStore';
 import { initialMatchState, type MatchStoreApi } from '@/stores/matchStore';
@@ -45,6 +46,8 @@ export interface DirectorDeps {
   onEnd(end: TutorialEnd): void;
   announce?(text: string): void;
   breadcrumb?(message: string, data: Record<string, unknown>): void;
+  /** Spec 0017 AC-9: the tutorial funnel events, sent beside five of the breadcrumbs. */
+  track?(event: AnalyticsEvent): void;
   /** A step's goal was met (the `tutorial.step` cue, AC-17). */
   onStepDone?(step: Step): void;
   /**
@@ -114,6 +117,18 @@ export function createDirector(deps: DirectorDeps): Director {
       step: step()?.id ?? null,
       mode: deps.mode,
     });
+  }
+
+  type TutorialEventName = Extract<AnalyticsEvent, { props: TutorialProps }>['name'];
+
+  /** Spec 0017 AC-9: the same drill, scene and mode the breadcrumbs carry. Never throws. */
+  function tell(name: TutorialEventName): void {
+    const props: TutorialProps = { drill: drill?.id ?? null, scene: sceneIndex, mode: deps.mode };
+    try {
+      deps.track?.({ name, props });
+    } catch {
+      // Analytics never breaks the tutorial.
+    }
   }
 
   function setHold(on: boolean): void {
@@ -240,6 +255,7 @@ export function createDirector(deps: DirectorDeps): Director {
     });
     deps.announce?.(line);
     crumb('scene retry');
+    tell('tutorial_scene_retried');
     failTimer = deps.setTimer(() => {
       failTimer = null;
       startScene();
@@ -344,6 +360,7 @@ export function createDirector(deps: DirectorDeps): Director {
     if (!d) return;
     setHold(true);
     crumb('drill finish');
+    tell('tutorial_drill_finished');
     if (deps.mode === 'replay') {
       deps.onEnd('replayDone');
       return;
@@ -374,6 +391,7 @@ export function createDirector(deps: DirectorDeps): Director {
     coach.setState({ drill: id, line: null, lineDim: false, doneLine: null, lastDrill: false });
     deps.progress?.startDrill(id);
     crumb('drill start');
+    tell('tutorial_drill_started');
     startScene();
   }
 
@@ -427,6 +445,7 @@ export function createDirector(deps: DirectorDeps): Director {
       if (coach.getState().panel !== 'skipConfirm') return;
       deps.progress?.skip();
       crumb('skip');
+      tell('tutorial_skipped');
       finish('skipped');
     },
 
@@ -438,6 +457,7 @@ export function createDirector(deps: DirectorDeps): Director {
 
     leave() {
       crumb('leave');
+      tell('tutorial_left');
       finish('left');
     },
 

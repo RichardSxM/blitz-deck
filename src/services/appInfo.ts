@@ -9,6 +9,8 @@ export interface AppInfo {
   version: string | null;
   build: string | null;
   isExpoGo: boolean;
+  /** Spec 0018 AC-1: the e2e build (`E2E_BUILD=1`, spec 0016) runs the fake ads and store. */
+  isE2eBuild: boolean;
 }
 
 export function getAppInfo(): AppInfo {
@@ -16,5 +18,6 @@ export function getAppInfo(): AppInfo {
     version: Constants.expoConfig?.version ?? null,
     build: Application.nativeBuildVersion ?? null,
     isExpoGo: Constants.executionEnvironment === ExecutionEnvironment.StoreClient,
+    isE2eBuild: Constants.expoConfig?.extra?.e2eBuild === true,
   };
 }

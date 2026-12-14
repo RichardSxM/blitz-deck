@@ -31,8 +31,8 @@ describe('Panel', () => {
 });
 
 describe('Icon', () => {
-  it('allows exactly the sixteen approved icons (spec 0008 adds the five emblems, spec 0015 the lock)', () => {
-    expect(ICON_NAMES).toHaveLength(16);
+  it('allows exactly the seventeen approved icons (spec 0008 adds the five emblems, spec 0015 the lock, spec 0018 the check)', () => {
+    expect(ICON_NAMES).toHaveLength(17);
   });
 
   it.each(ICON_NAMES)('%s renders hidden from screen readers', async (name) => {

@@ -181,6 +181,7 @@ describe('the result line (AC-14)', () => {
     reason: 'out',
     youWon: true,
     award: null,
+    bonusClaimed: false,
   });
 
   it.each([

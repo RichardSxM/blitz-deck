@@ -5,13 +5,17 @@ import { reportError } from '@/services/sentry';
 import type { CharacterPick, Difficulty, MatchMode } from '@/stores/setupStore';
 import { tutorialStore } from '@/stores/tutorialStore';
 import { HomeScreen } from '@/ui/home/HomeScreen';
+import { maybeShowConsentForm } from '@/services/ads';
+import { needsConsent } from '@/services/analytics';
+import { presentConsentIfNeeded } from '@/ui/privacy/consentGate';
 import { useMusicScene } from '@/ui/useMusicScene';
 
 /**
  * `/` (spec 0006): the home screen. Play pushes `/match` with the lit setup and no seed (the
  * runner draws it). A tap burst pushes once: the guard reopens only when home regains focus,
  * or at once if the push throws (AC-6). Until the tutorial is done (finished or skipped), Play
- * opens `/tutorial` instead (spec 0013 AC-11).
+ * opens `/tutorial` instead (spec 0013 AC-11). On first focus it presents the consent card when
+ * the privacy record needs an answer (spec 0017 AC-1).
  */
 export default function Home() {
   const pressed = useRef(false);
@@ -21,6 +25,11 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       pressed.current = false;
+      // Spec 0017 AC-1: the consent card comes first, holding the guard so nothing else opens.
+      const cardOpening = presentConsentIfNeeded(pressed, () => router.push('/consent'));
+      // Spec 0018 AC-3: Google's ad consent form, from session 2, only with no card pending.
+      // A skipped focus keeps the session's one try (closing the card refocuses Home).
+      if (!cardOpening && !needsConsent() && !pressed.current) void maybeShowConsentForm();
     }, []),
   );
 

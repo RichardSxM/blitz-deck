@@ -13,7 +13,17 @@ import { announce } from '@/services/screenReader';
 import type { AwardResult } from '@/stores/profileStore';
 import { useMotion } from '@/ui/theme';
 
-import { applyStep, finalState, revealSteps, startState, type RevealState } from './reveal';
+import {
+  appendedFinal,
+  appendedStart,
+  appendSteps,
+  applyStep,
+  bonusSplit,
+  finalState,
+  revealSteps,
+  startState,
+  type RevealState,
+} from './reveal';
 import { awardAnnouncement } from './words';
 
 function levelUpFeedback(): void {
@@ -21,27 +31,42 @@ function levelUpFeedback(): void {
   haptic('success');
 }
 
-export function useAwardReveal(award: AwardResult, lineCount: number): RevealState {
+/**
+ * `appended` (spec 0018 AC-6): the award already showed and the reward ad's bonus was added. The
+ * reveal starts from the old award and plays only the bonus.
+ */
+export function useAwardReveal(
+  award: AwardResult,
+  lineCount: number,
+  appended = false,
+): RevealState {
   const { reduced } = useMotion();
-  const [state, setState] = useState<RevealState>(() =>
-    reduced ? finalState(award, lineCount) : startState(),
-  );
+  const split = appended ? bonusSplit(award) : null;
+  const [state, setState] = useState<RevealState>(() => {
+    if (split)
+      return reduced ? appendedFinal(award, split, lineCount) : appendedStart(split, lineCount);
+    return reduced ? finalState(award, lineCount) : startState();
+  });
 
   useEffect(() => {
-    // One award per mount: the result panel and the done card unmount between awards.
+    // One award per mount: the result panel and the done card unmount between awards, and the
+    // appended block is a new mount too.
     announce(awardAnnouncement(award));
+    const from = appended ? bonusSplit(award) : null;
+    const levelFrom = from ? from.levelFrom : award.levelBefore;
     if (reduced) {
-      if (award.levelAfter > award.levelBefore) levelUpFeedback();
+      if (award.levelAfter > levelFrom) levelUpFeedback();
       return;
     }
-    const timers = revealSteps(award, lineCount).map((step) =>
+    const steps = from ? appendSteps(award, from) : revealSteps(award, lineCount);
+    const timers = steps.map((step) =>
       setTimeout(() => {
         setState((s) => applyStep(s, step));
         if (step.kind === 'levelUp') levelUpFeedback();
       }, step.at),
     );
     return () => timers.forEach(clearTimeout);
-  }, [award, lineCount, reduced]);
+  }, [award, lineCount, reduced, appended]);
 
   return state;
 }

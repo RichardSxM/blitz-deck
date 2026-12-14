@@ -1,6 +1,7 @@
 // A headless tutorial (spec 0013 AC-19): the real director, gate and runner on a fake clock, with
 // a scripted human that performs each step's `do` inputs as soon as the step shows.
 
+import type { AnalyticsEvent } from '@/services/analyticsEvents';
 import { createCoachStore, type CoachStoreApi } from '@/stores/coachStore';
 import { createMatchStore, type MatchStoreApi } from '@/stores/matchStore';
 
@@ -26,6 +27,8 @@ export interface Headless {
   runner: () => MatchRunner | null;
   reports: { error: Error; context: MatchErrorContext }[];
   crumbs: { message: string; data?: Record<string, unknown> }[];
+  /** Analytics events from the director (spec 0017 AC-9). */
+  tracked: AnalyticsEvent[];
   ends: TutorialEnd[];
   progress: string[];
   announced: string[];
@@ -54,6 +57,7 @@ export function makeHeadless(
     runner: () => current,
     reports: [],
     crumbs: [],
+    tracked: [],
     ends: [],
     progress: [],
     announced: [],
@@ -98,6 +102,7 @@ export function makeHeadless(
     onEnd: (end) => h.ends.push(end),
     announce: (text) => h.announced.push(text),
     breadcrumb: (message, data) => h.crumbs.push({ message, data }),
+    track: (event) => h.tracked.push(event),
     onStepDone: () => {
       h.stepsDone += 1;
     },
