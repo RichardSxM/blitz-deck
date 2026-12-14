@@ -77,7 +77,12 @@ function syncContext() {
   suspended = want;
   contextOp = contextOp
     .then(() => (want ? target.suspend() : target.resume()))
-    .catch((error: unknown) => fail('context', error));
+    .catch((error: unknown) => {
+      fail('context', error);
+      // A refused resume (iOS still holds the session) leaves the context suspended. Mark it so,
+      // unless a newer call already moved on, so the next cue or foreground tries again.
+      if (!want && engine === target && !suspended) suspended = true;
+    });
 }
 
 function hold(reason: Hold) {
@@ -212,7 +217,10 @@ function onAppState(state: AppStateStatus) {
   if (state === 'background') {
     hold('background');
   } else if (state === 'active') {
-    // AC-14: resume, check other audio again (AC-10), bring the scene loop back.
+    // AC-14: resume, check other audio again (AC-10), bring the scene loop back. iOS does not
+    // always send an interruption's `ended` (it can end while the app is suspended), so being
+    // active again also ends the interruption hold; a resume iOS still refuses is retried.
+    holds.delete('interruption');
     release('background');
     apply(MUSIC_TOGGLE_FADE_MS, true);
   }

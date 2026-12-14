@@ -332,6 +332,37 @@ describe('the lifecycle (AC-14)', () => {
     expect(engine.resume).not.toHaveBeenCalled();
   });
 
+  it('resumes on return to the foreground when the interruption never sent ended', async () => {
+    await boot();
+    setMusicScene('match');
+    await flush();
+    engine.interrupt(true);
+    appListener?.('background');
+    await flush();
+    expect(engine.suspend).toHaveBeenCalledTimes(1);
+    // iOS ended the interruption while the app was suspended, and never told us.
+    appListener?.('active');
+    await flush();
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    expect(engine.currentMusic()).toBe('music.match');
+  });
+
+  it('tries the resume again after iOS refuses it', async () => {
+    await boot();
+    setMusicScene('match');
+    await flush();
+    engine.interrupt(true);
+    await flush();
+    engine.resume.mockImplementationOnce(() => Promise.reject(new Error('session busy')));
+    engine.interrupt(false);
+    await flush();
+    expect(engine.resume).toHaveBeenCalledTimes(1);
+    // The next cue tries again.
+    wakeAudio();
+    await flush();
+    expect(engine.resume).toHaveBeenCalledTimes(2);
+  });
+
   it('suspends when idle with no music and no match, and the next cue wakes it', async () => {
     settingsStore.setState({ musicOn: false });
     await boot();
