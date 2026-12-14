@@ -15,7 +15,10 @@ export interface GoalMatch {
   where?: (e: FilteredEvent) => boolean;
 }
 
-export type InputGoal = { input: 'blitz' | 'card' | 'draw' };
+export type GoalInput = 'blitz' | 'card' | 'draw' | 'slam';
+
+/** Passes when the gate forwards this input, or any one of a list (a card tap or its Slam). */
+export type InputGoal = { input: GoalInput | readonly GoalInput[] };
 
 /** `'next'` is a tap on the bubble's Next. An input goal passes when the gate forwards it. */
 export type Goal = 'next' | InputGoal | GoalMatch;

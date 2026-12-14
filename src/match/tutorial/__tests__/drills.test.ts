@@ -13,6 +13,9 @@ import type { Drill } from '../types';
 import type { FilteredEvent } from '../../events';
 import { makeHeadless, playDrill } from './support/headless';
 
+/** A reaction late enough that you pass the 8 s bomb inside Nova's think, so it blows on Nova. */
+const BOMB_LATE_MS = 8200;
+
 /** Each scene start's opening events (deal to first turn), without times. */
 function openings(events: readonly FilteredEvent[]): unknown[] {
   const out: unknown[] = [];
@@ -81,6 +84,44 @@ describe('twist drills (spec 0013)', () => {
     expect(h.match.getState().onHold).toBe(true);
     expect(h.coach.getState().panel).toBe('drillDone');
     expect(h.events.filter((e) => e.type === 'slamWon' && e.seat === 0)).toHaveLength(2);
+  });
+
+  it.each([false, true])(
+    'finishes both slam scenes with the Slam action alone (AC-16, screen reader %s)',
+    (screenReaderOn) => {
+      // Every card tap swapped for the accessibility Slam action.
+      const bySlam: Drill = {
+        ...slam,
+        scenes: slam.scenes.map((sc) => ({
+          ...sc,
+          steps: sc.steps.map((s) => ({
+            ...s,
+            do: s.do.map((d) => ('tap' in d ? { slam: true as const } : d)),
+          })),
+        })),
+      };
+      const drills = DRILLS.map((d) => (d.id === 'slam' ? bySlam : d));
+      const h = makeHeadless(drills, { screenReaderOn });
+      playDrill(h, 'slam', { reactMs: 300 });
+      expect(h.reports).toEqual([]);
+      expect(h.crumbs.filter((c) => c.message === 'scene retry')).toEqual([]);
+      expect(h.coach.getState().panel).toBe('drillDone');
+      expect(h.events.filter((e) => e.type === 'slamWon' && e.seat === 0)).toHaveLength(2);
+    },
+  );
+
+  it('restarts the bomb scene when a late pass makes it blow on Nova', () => {
+    const h = makeHeadless(DRILLS);
+    const seen: string[] = [];
+    h.coach.subscribe((c) => {
+      if (c.panel === 'fail' && c.line !== null) seen.push(c.line);
+    });
+    // Pass in the fuse's last moments, so Nova still holds it at zero.
+    playDrill(h, 'bomb', { reactMs: BOMB_LATE_MS, maxMs: 30_000 });
+    expect(h.events.some((e) => e.type === 'bombExploded' && e.holder === 1)).toBe(true);
+    expect(seen[0]).toBe('Boom! Pass it faster next time.');
+    expect(h.crumbs.filter((c) => c.message === 'scene retry').length).toBeGreaterThan(0);
+    expect(h.reports).toEqual([]);
   });
 
   it('fits all five drills in 160 s of nominal time (AC-19)', () => {
